@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Updated**: 2026-12-23 (added Docker for development, then an admin role with location approval and an admin analytics dashboard)
+**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries)
 
 **Status**: Draft
 
@@ -14,11 +14,13 @@
 
 **Update 2**: "update the spec to have an admin account. the admin account will be the one to approve the suggestions of the added locations. instead of the upvote downvote, there will be a check and x button. check mean approve, and x means disapprove. when clicking either one, a confirmation dialog will open to proceed or cancel. the dialog also includes a countdown progress bar that cancels when it runs out, 10 seconds. the dashboard will also be different, instead of the usual poop logs, it will be analytics of users registered linechart, count of daily users, count of new users today, a bar chart of users logged in or has used the app per day, per month, per year. a total locations, a number of current suggested locations."
 
+**Update 3**: "in the dashboard, there's a Log new Entry button that adds a new log. this will use a drawer that appears from the bottom, in that drawer, the user will be prompted to where. it's either Home, Unpinned Location, or a the nearest pinned location. the Home and Unpinned Location are not linked to the locations. they are treated as somewhat placeholders if the user cant find the correct location. the Home and Unpinned Location are always the first 2 in the list. this drawer is similar to suggestions location drawer, but it shows the list of nearest locations instead. there will be a Save entry button in the bottom, full width. and if the user selects the Unpinned Location, after saving the entry, a dialog will appear to either add and pin a location. if Add, then it will redirect to the add button in the maps tab. if No Thanks, then it will just close."
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Log poops and see how many I have had (Priority: P1)
 
-A person opens the app on their phone and lands on the Dashboard. They record a poop, then see a summary card with how many times they have pooped in a chosen period, and a history list of their entries. This works without an account. (Admin accounts see a different Dashboard, described in User Story 7.)
+A person opens the app on their phone and lands on the Dashboard. They tap the Log new entry button to record a poop (User Story 2 covers choosing where), then see a summary card with how many times they have pooped in a chosen period, and a history list of their entries. This works without an account. (Admin accounts see a different Dashboard, described in User Story 8.)
 
 **Why this priority**: Tracking is the core of the product and the only part that needs no account, no network, and no other users. On its own it is a usable app.
 
@@ -26,16 +28,44 @@ A person opens the app on their phone and lands on the Dashboard. They record a 
 
 **Acceptance Scenarios**:
 
-1. **Given** a user on the Dashboard, **When** they record a poop, **Then** a new entry with the current date and time appears at the top of the history and the count on the summary card goes up by one.
+1. **Given** a user on the Dashboard, **When** they tap Log new entry, choose a place, and tap Save entry, **Then** a new entry with the current date and time appears at the top of the history and the count on the summary card goes up by one.
 2. **Given** entries exist across several days, **When** the user picks "Today", "This week", "This month", or "This year", **Then** the card shows only the number of entries inside that period, and the history shows the same entries.
 3. **Given** the user picks "Specific date range", **When** they choose a start date and an end date, **Then** the card and history cover only entries from the start date through the end date, both days included.
 4. **Given** a user who is not signed in, **When** they log entries and close the app, **Then** the entries are still there on the next launch, with no network connection needed.
-5. **Given** a user who has never logged anything, **When** they open the Dashboard, **Then** the card shows zero and the history shows an empty message that points to the way to record a poop.
+5. **Given** a user who has never logged anything, **When** they open the Dashboard, **Then** the card shows zero and the history shows an empty message that points to the Log new entry button.
 6. **Given** an entry the user logged by mistake, **When** they delete it from the history, **Then** it disappears and the card count goes down by one.
+7. **Given** entries with different places, **When** the user views the history, **Then** each row shows the date and time and where the entry happened: Home, Unpinned Location, or the name of the pinned toilet location.
 
 ---
 
-### User Story 2 - See my pattern on a calendar and a chart (Priority: P2)
+### User Story 2 - Say where I pooped when I log (Priority: P1)
+
+When a user taps Log new entry, a drawer asks where they are. The list starts with Home and Unpinned Location, followed by the nearest pinned toilets. The user picks one and saves. If they picked Unpinned Location, the app then offers to add that place as a new toilet suggestion.
+
+**Why this priority**: It is the main way entries are created, so it belongs with the core tracking. Home and Unpinned Location mean a user is never blocked from logging because a toilet is missing from the map.
+
+**Independent Test**: With a few approved locations around a known position, open the drawer, check the order of the list, save one entry for each kind of place, and check the history, the toilet's "entered here" number, and the follow-up dialog.
+
+**Acceptance Scenarios**:
+
+1. **Given** a user on the Dashboard, **When** they tap Log new entry, **Then** a drawer rises from the bottom and covers the full screen. It asks where the user is, has a way to close it, shows a list of places, and has a full-width Save entry button at the bottom.
+2. **Given** the drawer is open, **When** the list is shown, **Then** Home is the first row, Unpinned Location is the second row, and the nearest approved toilet locations follow, ordered from nearest to farthest.
+3. **Given** a pinned toilet row, **When** it is shown, **Then** it has a toilet icon, the location text cut off with an ellipsis if long, and its distance from the user.
+4. **Given** the drawer, **When** no place has been chosen, **Then** the Save entry button is disabled.
+5. **Given** the drawer, **When** the user taps a row, **Then** only that row shows as selected and Save entry is enabled. Tapping another row moves the selection.
+6. **Given** Home is selected, **When** the user taps Save entry, **Then** the entry is saved with the place Home, the drawer closes, and the entry appears in the history. It is not linked to any toilet location.
+7. **Given** a pinned toilet is selected and the user is signed in, **When** they tap Save entry, **Then** the entry is saved and linked to that toilet, and the toilet's "entered here" number includes the user.
+8. **Given** Unpinned Location is selected, **When** the user taps Save entry, **Then** the entry is saved with the place Unpinned Location, the drawer closes, and a dialog asks whether to add and pin a location, with an Add button and a No Thanks button.
+9. **Given** that dialog, **When** the user taps Add, **Then** the app opens the Map tab and starts the add flow exactly as if the user had tapped the add button there.
+10. **Given** that dialog, **When** the user taps No Thanks, **Then** the dialog closes and the user stays on the Dashboard.
+11. **Given** a user who is not signed in has saved an Unpinned Location entry, **When** they tap Add, **Then** they are asked to sign in and the add flow does not start.
+12. **Given** the device's location is unavailable, no approved toilets are nearby, or there is no network, **When** the drawer opens, **Then** the list shows only Home and Unpinned Location with a short note, and the user can still save an entry.
+13. **Given** the drawer is open, **When** the user closes it without saving, **Then** no entry is created.
+14. **Given** an entry saved as Unpinned Location, **When** the user later suggests a toilet in its place, **Then** the entry stays Unpinned Location and is not linked to the new suggestion.
+
+---
+
+### User Story 3 - See my pattern on a calendar and a chart (Priority: P2)
 
 Below the history, the user sees a calendar that marks the days they pooped and a line chart that shows how many times per day they pooped over a week, a month, or a year.
 
@@ -55,7 +85,7 @@ Below the history, the user sees a calendar that marks the days they pooped and 
 
 ---
 
-### User Story 3 - Find toilets on the map (Priority: P2)
+### User Story 4 - Find toilets on the map (Priority: P2)
 
 On the Map tab, the user sees a full-screen map with toilet icons for every approved toilet location. They can search, zoom, tap a toilet to read its details, and mark that they pooped there.
 
@@ -69,16 +99,17 @@ On the Map tab, the user sees a full-screen map with toilet icons for every appr
 2. **Given** several toilets close together, **When** the user zooms out, **Then** they merge into one toilet icon with a badge showing how many toilets it stands for, and zooming back in splits them again.
 3. **Given** a toilet icon, **When** the user taps it, **Then** a drawer rises from the bottom and covers half the screen, showing the toilet's details: whether it has a bidet, the floor number, nearby landmarks, other details, and photos.
 4. **Given** the details drawer, **When** it opens, **Then** a toilet icon sits at the top right with the text "N have entered here", where N is the number of people who marked this toilet.
-5. **Given** a signed-in user who is not an admin and has not marked a toilet, **When** they tap the top-right toilet icon, **Then** it switches to its active state, N goes up by one, and a poop entry linked to that toilet is added to their history.
-6. **Given** a signed-in user who is not an admin and has marked a toilet, **When** they tap the icon again, **Then** it switches off, N goes down by one, and the linked entry is removed.
-7. **Given** a user who is not signed in, **When** they tap the top-right toilet icon, **Then** they are asked to sign in and no count changes.
-8. **Given** the user types in the search bar, **When** they submit, **Then** the map moves to the matching place or toilet location.
-9. **Given** an area with no approved toilets, **When** the user views it, **Then** the map shows no icons and a short message says no toilets are saved nearby.
-10. **Given** a location that is pending or disapproved, **When** any user looks at the map, **Then** that location is not shown on it.
+5. **Given** a signed-in user who is not an admin and has no entry at this toilet, **When** they tap the top-right toilet icon, **Then** it switches to its active state, N goes up by one, and a poop entry linked to that toilet is added to their history.
+6. **Given** a signed-in user who already has entries at this toilet, **When** they open its details, **Then** the icon is active and N includes them, whether the entries came from this icon or from the Log new entry drawer.
+7. **Given** a signed-in user with entries at this toilet, **When** they tap the active icon, **Then** their most recent entry linked to this toilet is removed. If it was their only one, the icon switches off and N goes down by one.
+8. **Given** a user who is not signed in, **When** they tap the top-right toilet icon, **Then** they are asked to sign in and no count changes.
+9. **Given** the user types in the search bar, **When** they submit, **Then** the map moves to the matching place or toilet location.
+10. **Given** an area with no approved toilets, **When** the user views it, **Then** the map shows no icons and a short message says no toilets are saved nearby.
+11. **Given** a location that is pending or disapproved, **When** any user looks at the map, **Then** that location is not shown on it.
 
 ---
 
-### User Story 4 - Suggest a toilet location (Priority: P3)
+### User Story 5 - Suggest a toilet location (Priority: P3)
 
 A signed-in user taps the add button, drops a pin where a toilet is, fills in a short form, and submits it as a suggestion. An admin reviews it before it appears on the map for everyone.
 
@@ -102,7 +133,7 @@ A signed-in user taps the add button, drops a pin where a toilet is, fills in a 
 
 ---
 
-### User Story 5 - Browse locations and follow my suggestions (Priority: P3)
+### User Story 6 - Browse locations and follow my suggestions (Priority: P3)
 
 A circular button beside the search bar opens a full-screen list of locations. Each row shows its approval status, so a user can follow their own suggestions, and tapping a row shows all of its details.
 
@@ -124,7 +155,7 @@ A circular button beside the search bar opens a full-screen list of locations. E
 
 ---
 
-### User Story 6 - Admin approves or disapproves suggestions (Priority: P3)
+### User Story 7 - Admin approves or disapproves suggestions (Priority: P3)
 
 An admin opens the locations list and sees check and X buttons on each pending suggestion. Check approves it, X disapproves it. Each choice opens a confirmation dialog with a 10 second countdown, and the choice is applied only if the admin confirms in time.
 
@@ -148,7 +179,7 @@ An admin opens the locations list and sees check and X buttons on each pending s
 
 ---
 
-### User Story 7 - Admin sees how the app is used (Priority: P3)
+### User Story 8 - Admin sees how the app is used (Priority: P3)
 
 When an admin is signed in, the Dashboard shows usage analytics in place of the personal poop tracking views: key counts for users and locations, a line chart of registered users, and a bar chart of active users.
 
@@ -172,7 +203,7 @@ When an admin is signed in, the Dashboard shows usage analytics in place of the 
 
 ---
 
-### User Story 8 - Settings, account, and appearance (Priority: P3)
+### User Story 9 - Settings, account, and appearance (Priority: P3)
 
 The Settings tab holds account settings, a dark mode switch, and either a logout button or sign in and sign up buttons. The bottom tab bar lets the user move between Dashboard, Map, and Settings.
 
@@ -226,111 +257,123 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 
 **Dashboard for regular and signed-out users: tracking**
 
-- **FR-005**: Users MUST be able to record a poop from the Dashboard, which stores an entry with the current date and time.
+- **FR-005**: The Dashboard MUST show a Log new entry button. Saving an entry through it MUST store the current date and time and the chosen place.
 - **FR-006**: Users MUST be able to delete an entry from their history.
 - **FR-007**: The Dashboard MUST show a card with the number of entries inside the selected period.
 - **FR-008**: The period MUST be selectable as This year, This month, This week, Today, or a custom start and end date.
-- **FR-009**: The Dashboard MUST show a history list of entries in the selected period, newest first, below the card.
+- **FR-009**: The Dashboard MUST show a history list of entries in the selected period, newest first, below the card. Each row MUST show the date and time and the place: Home, Unpinned Location, or the name of the pinned toilet location.
 - **FR-010**: The Dashboard MUST show a calendar below the history. A day with at least one entry MUST show a poop icon, and a day with more than one entry MUST also show a badge with the count.
 - **FR-011**: Users MUST be able to move the calendar between months.
 - **FR-012**: The Dashboard MUST show a line chart below the calendar with days on the horizontal axis and the number of poops per day on the vertical axis.
 - **FR-013**: The chart MUST offer only weekly, monthly, and yearly views.
 
+**Dashboard: logging an entry**
+
+- **FR-014**: Tapping Log new entry MUST open a drawer from the bottom that covers the full screen, asks where the user is, has a way to close it without saving, and has a full-width Save entry button at the bottom.
+- **FR-015**: The drawer's list MUST show Home as the first row and Unpinned Location as the second row at all times, followed by up to 10 of the nearest approved toilet locations, ordered from nearest to farthest.
+- **FR-016**: Each pinned toilet row MUST show a toilet icon, the location text cut off with an ellipsis when it is too long, and its distance from the user.
+- **FR-017**: Home and Unpinned Location MUST be placeholders. They MUST NOT be linked to any location record and MUST NOT count toward any toilet's "entered here" number or any location total.
+- **FR-018**: Exactly one place MUST be chosen before saving. The Save entry button MUST be disabled until a place is chosen.
+- **FR-019**: When the device's location is unavailable, no approved toilets are nearby, or there is no network, the list MUST show only Home and Unpinned Location with a short note, and saving MUST still work.
+- **FR-020**: Saving MUST create one entry, close the drawer, and add the entry to the history and the card count. Repeated taps on Save entry MUST NOT create more than one entry.
+- **FR-021**: After an entry is saved with Unpinned Location, the app MUST show a dialog asking whether to add and pin a location, with an Add button and a No Thanks button.
+- **FR-022**: Tapping Add MUST open the Map tab and start the add flow exactly as if the add button had been tapped. For a user who is not signed in, it MUST ask them to sign in instead. Tapping No Thanks MUST close the dialog and change nothing.
+- **FR-023**: An entry saved as Unpinned Location MUST stay Unpinned Location. The system MUST NOT link it to a location suggested later.
+
 **Dashboard: storage and accounts**
 
-- **FR-014**: Entries made while signed out MUST be stored on the device and MUST remain available after the app restarts and without a network connection.
-- **FR-015**: Entries made while signed in MUST be stored in the user's account and be available on any device where the user signs in.
-- **FR-016**: When a user signs in or signs up on a device that holds locally stored entries, the system MUST add those entries to the account without losing or duplicating any.
+- **FR-024**: Entries made while signed out MUST be stored on the device and MUST remain available after the app restarts and without a network connection.
+- **FR-025**: Entries made while signed in MUST be stored in the user's account and be available on any device where the user signs in.
+- **FR-026**: When a user signs in or signs up on a device that holds locally stored entries, the system MUST add those entries to the account without losing or duplicating any.
 
 **Roles**
 
-- **FR-017**: Every account MUST have one of two roles: regular user or admin. Signed-out visitors act as regular users with no account.
-- **FR-018**: Self sign-up MUST always create a regular user. Admin accounts MUST be created by the project team outside the app, and the app MUST NOT offer any way to become an admin.
-- **FR-019**: The system MUST decide what an account may see and do from its role on the server side, so that a regular user cannot reach admin screens or actions by any means in the app.
+- **FR-027**: Every account MUST have one of two roles: regular user or admin. Signed-out visitors act as regular users with no account.
+- **FR-028**: Self sign-up MUST always create a regular user. Admin accounts MUST be created by the project team outside the app, and the app MUST NOT offer any way to become an admin.
+- **FR-029**: The system MUST decide what an account may see and do from its role on the server side, so that a regular user cannot reach admin screens or actions by any means in the app.
 
 **Map: browsing**
 
-- **FR-020**: The Map tab MUST show a full-screen interactive map with a floating, pill-shaped, full-width search bar at the top and a search icon at its right inside.
-- **FR-021**: The map MUST show a toilet icon for each approved toilet location and MUST NOT show pending or disapproved ones.
-- **FR-022**: When toilets are close together at the current zoom level, the map MUST combine them into one toilet icon with a badge giving how many toilets it holds, and MUST split them again as the user zooms in.
-- **FR-023**: Tapping a toilet icon MUST open a drawer from the bottom covering half the screen with the toilet's details: bidet availability, floor number, nearby landmarks, other details, and photos.
-- **FR-024**: The details drawer MUST show a toilet icon at the top right with the text "N have entered here", where N is the number of users who marked that toilet.
-- **FR-025**: A signed-in user who is not an admin MUST be able to toggle that icon on to mark that they pooped at the toilet, and off to undo it. Turning it on MUST add a linked entry to their history, and turning it off MUST remove that entry.
-- **FR-026**: The search bar MUST find places by name or address and approved toilet locations, and MUST move the map to the chosen result.
+- **FR-030**: The Map tab MUST show a full-screen interactive map with a floating, pill-shaped, full-width search bar at the top and a search icon at its right inside.
+- **FR-031**: The map MUST show a toilet icon for each approved toilet location and MUST NOT show pending or disapproved ones.
+- **FR-032**: When toilets are close together at the current zoom level, the map MUST combine them into one toilet icon with a badge giving how many toilets it holds, and MUST split them again as the user zooms in.
+- **FR-033**: Tapping a toilet icon MUST open a drawer from the bottom covering half the screen with the toilet's details: bidet availability, floor number, nearby landmarks, other details, and photos.
+- **FR-034**: The details drawer MUST show a toilet icon at the top right with the text "N have entered here", where N is the number of different users who have at least one entry linked to that toilet.
+- **FR-035**: The icon MUST show as active for a signed-in user who has at least one entry linked to that toilet. A signed-in user who is not an admin MUST be able to tap an inactive icon to add an entry linked to that toilet, and to tap an active icon to remove their most recent entry linked to that toilet.
+- **FR-036**: The search bar MUST find places by name or address and approved toilet locations, and MUST move the map to the chosen result.
 
 **Map: suggesting locations**
 
-- **FR-027**: Only signed-in users MUST be able to suggest a toilet location. A signed-out user who tries MUST be asked to sign in.
-- **FR-028**: A floating button at the bottom right, showing a toilet with a small plus, MUST start the add flow.
-- **FR-029**: When the add flow starts, the button icon MUST change to an X, the search bar, the locations button, and the tab bar MUST slide out of view, and a prompt in the center of the screen MUST ask the user to pin a location.
-- **FR-030**: The user MUST be able to place a pin by tapping the map and to move it by tapping elsewhere. Once a pin exists, the button icon MUST change to a checkmark.
-- **FR-031**: Tapping the X MUST cancel the flow, discard the pin, and restore all hidden controls.
-- **FR-032**: Tapping the checkmark MUST open a full-screen drawer with a form containing: a has-bidet checkbox, a floor number, a nearby field, an other-details field, optional photos, and a full-width "Add Location" button at the bottom.
-- **FR-033**: The pin MUST be the only required input. All form fields and photos MUST be optional.
-- **FR-034**: On success, the system MUST save the location as a pending suggestion, close the drawer, show a toast from the top saying it was submitted for approval, and restore all hidden controls. A pending suggestion MUST NOT appear on the map.
-- **FR-035**: A location submitted by an admin MUST be approved immediately.
-- **FR-036**: On failure, the system MUST keep the drawer open with the user's input intact and show an error message.
+- **FR-037**: Only signed-in users MUST be able to suggest a toilet location. A signed-out user who tries MUST be asked to sign in.
+- **FR-038**: A floating button at the bottom right, showing a toilet with a small plus, MUST start the add flow.
+- **FR-039**: When the add flow starts, the button icon MUST change to an X, the search bar, the locations button, and the tab bar MUST slide out of view, and a prompt in the center of the screen MUST ask the user to pin a location.
+- **FR-040**: The user MUST be able to place a pin by tapping the map and to move it by tapping elsewhere. Once a pin exists, the button icon MUST change to a checkmark.
+- **FR-041**: Tapping the X MUST cancel the flow, discard the pin, and restore all hidden controls.
+- **FR-042**: Tapping the checkmark MUST open a full-screen drawer with a form containing: a has-bidet checkbox, a floor number, a nearby field, an other-details field, optional photos, and a full-width "Add Location" button at the bottom.
+- **FR-043**: The pin MUST be the only required input. All form fields and photos MUST be optional.
+- **FR-044**: On success, the system MUST save the location as a pending suggestion, close the drawer, show a toast from the top saying it was submitted for approval, and restore all hidden controls. A pending suggestion MUST NOT appear on the map.
+- **FR-045**: A location submitted by an admin MUST be approved immediately.
+- **FR-046**: On failure, the system MUST keep the drawer open with the user's input intact and show an error message.
 
 **Locations list**
 
-- **FR-037**: A floating circular icon button to the left of the search bar MUST open a full-screen drawer listing locations.
-- **FR-038**: For a regular user, the list MUST contain all approved locations and the user's own suggestions in any status. For an admin, it MUST contain all locations, with pending suggestions first. For a signed-out visitor, it MUST contain all approved locations.
-- **FR-039**: Each row MUST show a toilet icon and the location text, and MUST truncate the text with an ellipsis when it is too long. A regular user's row MUST also show its status: Pending, Approved, or Disapproved.
-- **FR-040**: Tapping a row MUST replace the drawer content with that location's details: a map showing the pin, the has-bidet answer, floor number, nearby, other details, photos, and status, plus a back button that returns to the list.
-- **FR-041**: Status changes MUST appear on every open list in real time, without a manual refresh.
+- **FR-047**: A floating circular icon button to the left of the search bar MUST open a full-screen drawer listing locations.
+- **FR-048**: For a regular user, the list MUST contain all approved locations and the user's own suggestions in any status. For an admin, it MUST contain all locations, with pending suggestions first. For a signed-out visitor, it MUST contain all approved locations.
+- **FR-049**: Each row MUST show a toilet icon and the location text, and MUST truncate the text with an ellipsis when it is too long. A regular user's row MUST also show its status: Pending, Approved, or Disapproved.
+- **FR-050**: Tapping a row MUST replace the drawer content with that location's details: a map showing the pin, the has-bidet answer, floor number, nearby, other details, photos, and status, plus a back button that returns to the list.
+- **FR-051**: Status changes MUST appear on every open list in real time, without a manual refresh.
 
 **Admin review**
 
-- **FR-042**: In an admin's list, each pending suggestion MUST show a check button, which approves it, and an X button, which disapproves it. Locations that are already decided MUST show their status and no buttons. No other role MUST see these buttons.
-- **FR-043**: Tapping check or X MUST open a confirmation dialog that names the location, states whether it will be approved or disapproved, and has a Proceed button, a Cancel button, and a progress bar that counts down from 10 seconds.
-- **FR-044**: Tapping Proceed before the countdown ends MUST apply the decision and close the dialog. Tapping Cancel MUST close the dialog and change nothing. When the countdown reaches zero, the dialog MUST close by itself and the action MUST be cancelled, with nothing changed.
-- **FR-045**: Approving a suggestion MUST make the location visible on the map to everyone. Disapproving a suggestion MUST keep it off the map for good, and MUST leave it visible to its submitter with a Disapproved status.
-- **FR-046**: Only one admin decision MUST apply to a suggestion. If another admin decides first, a later confirmation MUST change nothing and tell the admin that it was already decided.
-- **FR-047**: Only one confirmation dialog MUST be open at a time.
+- **FR-052**: In an admin's list, each pending suggestion MUST show a check button, which approves it, and an X button, which disapproves it. Locations that are already decided MUST show their status and no buttons. No other role MUST see these buttons.
+- **FR-053**: Tapping check or X MUST open a confirmation dialog that names the location, states whether it will be approved or disapproved, and has a Proceed button, a Cancel button, and a progress bar that counts down from 10 seconds.
+- **FR-054**: Tapping Proceed before the countdown ends MUST apply the decision and close the dialog. Tapping Cancel MUST close the dialog and change nothing. When the countdown reaches zero, the dialog MUST close by itself and the action MUST be cancelled, with nothing changed.
+- **FR-055**: Approving a suggestion MUST make the location visible on the map to everyone. Disapproving a suggestion MUST keep it off the map for good, and MUST leave it visible to its submitter with a Disapproved status.
+- **FR-056**: Only one admin decision MUST apply to a suggestion. If another admin decides first, a later confirmation MUST change nothing and tell the admin that it was already decided.
+- **FR-057**: Only one confirmation dialog MUST be open at a time.
 
 **Admin Dashboard**
 
-- **FR-048**: When an admin is signed in, the Dashboard MUST show usage analytics in place of the poop count card, history, calendar, and personal chart.
-- **FR-049**: The analytics MUST include a count of users active today, meaning different users who signed in or used the app since the start of today.
-- **FR-050**: The analytics MUST include a count of new users registered today.
-- **FR-051**: The analytics MUST include a count of total locations, meaning approved locations.
-- **FR-052**: The analytics MUST include a count of current suggested locations, meaning locations still pending.
-- **FR-053**: The analytics MUST include a line chart of the total number of registered users over time, with a per day, per month, and per year view.
-- **FR-054**: The analytics MUST include a bar chart of the number of different users who signed in or used the app, with a per day, per month, and per year view.
-- **FR-055**: The system MUST record, once per user per day, that a signed-in user used the app, so that the active user figures can be calculated.
-- **FR-056**: The analytics MUST show totals and counts only and MUST NOT expose any individual user's activity or personal details.
-- **FR-057**: The analytics figures MUST be no more than one minute out of date.
+- **FR-058**: When an admin is signed in, the Dashboard MUST show usage analytics in place of the poop count card, history, calendar, and personal chart.
+- **FR-059**: The analytics MUST include a count of users active today, meaning different users who signed in or used the app since the start of today.
+- **FR-060**: The analytics MUST include a count of new users registered today.
+- **FR-061**: The analytics MUST include a count of total locations, meaning approved locations.
+- **FR-062**: The analytics MUST include a count of current suggested locations, meaning locations still pending.
+- **FR-063**: The analytics MUST include a line chart of the total number of registered users over time, with a per day, per month, and per year view.
+- **FR-064**: The analytics MUST include a bar chart of the number of different users who signed in or used the app, with a per day, per month, and per year view.
+- **FR-065**: The system MUST record, once per user per day, that a signed-in user used the app, so that the active user figures can be calculated.
+- **FR-066**: The analytics MUST show totals and counts only and MUST NOT expose any individual user's activity or personal details.
+- **FR-067**: The analytics figures MUST be no more than one minute out of date.
 
 **Settings and accounts**
 
-- **FR-058**: The Settings tab MUST list Account settings, a dark mode switch, and a full-width Logout button.
-- **FR-059**: When no user is signed in, the Logout button MUST be replaced by a row containing Sign in and Sign up buttons.
-- **FR-060**: Turning on dark mode MUST change the whole app to the dark variant immediately, and the choice MUST persist across launches.
-- **FR-061**: Users MUST be able to create an account, sign in, and sign out. Admins MUST use the same sign-in form as everyone else.
-- **FR-062**: Signed-in users MUST be able to view and change their display name and password in Account settings.
-- **FR-063**: After sign-out, the device MUST show only entries that were stored locally while signed out.
+- **FR-068**: The Settings tab MUST list Account settings, a dark mode switch, and a full-width Logout button.
+- **FR-069**: When no user is signed in, the Logout button MUST be replaced by a row containing Sign in and Sign up buttons.
+- **FR-070**: Turning on dark mode MUST change the whole app to the dark variant immediately, and the choice MUST persist across launches.
+- **FR-071**: Users MUST be able to create an account, sign in, and sign out. Admins MUST use the same sign-in form as everyone else.
+- **FR-072**: Signed-in users MUST be able to view and change their display name and password in Account settings.
+- **FR-073**: After sign-out, the device MUST show only entries that were stored locally while signed out.
 
 **Development environment**
 
-- **FR-064**: A developer MUST be able to start every supporting service the app needs during development (the shared database and any backend services) with one command, using Docker, without installing those services by hand.
-- **FR-065**: The development environment MUST start with the database set up and filled with sample data: a test regular account, a test admin account, a handful of approved toilet locations, and several pending suggestions, so every screen can be tried right away.
-- **FR-066**: A developer MUST be able to stop the environment with one command and reset it to the sample-data state with one command.
-- **FR-067**: The steps to start, stop, and reset the environment MUST be written down in the project's README.
+- **FR-074**: A developer MUST be able to start every supporting service the app needs during development (the shared database and any backend services) with one command, using Docker, without installing those services by hand.
+- **FR-075**: The development environment MUST start with the database set up and filled with sample data: a test regular account, a test admin account, a handful of approved toilet locations, and several pending suggestions, so every screen can be tried right away.
+- **FR-076**: A developer MUST be able to stop the environment with one command and reset it to the sample-data state with one command.
+- **FR-077**: The steps to start, stop, and reset the environment MUST be written down in the project's README.
 
 ### Key Entities
 
-- **User account**: A person who signed up. Has a display name, sign-in credentials, and a role of regular user or admin. Owns their poop entries, suggested locations, and "entered here" marks.
-- **Poop entry**: One recorded poop. Has a date and time and belongs either to a signed-out device or to a user account. May link to the toilet location where it happened.
-- **Toilet location**: A pin on the map suggested by a user. Has coordinates, a readable location text, whether it has a bidet, a floor number, nearby landmarks, other details, optional photos, the user who suggested it, a status (Pending, Approved, or Disapproved), the admin who decided it and when, and a count of "entered here" marks.
+- **User account**: A person who signed up. Has a display name, sign-in credentials, and a role of regular user or admin. Owns their poop entries and suggested locations.
+- **Poop entry**: One recorded poop. Has a date and time and belongs either to a signed-out device or to a user account. Has a place: Home, Unpinned Location, or a link to the approved toilet location where it happened.
+- **Toilet location**: A pin on the map suggested by a user. Has coordinates, a readable location text, whether it has a bidet, a floor number, nearby landmarks, other details, optional photos, the user who suggested it, a status (Pending, Approved, or Disapproved), the admin who decided it and when, and an "entered here" number, which is the count of different users with at least one entry linked to it.
 - **Photo**: An image attached to a toilet location.
-- **Visit mark**: A record that one regular user pooped at one approved toilet location. It links the user, the location, and the poop entry it created.
 - **Activity record**: A record that one signed-in user used the app on one day. It holds only the user and the day, and it feeds the active user figures.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: A user can record a poop in no more than 2 taps from the Dashboard, and the new entry shows in the history and count in under 1 second.
+- **SC-001**: A user can record a poop in no more than 3 taps from the Dashboard (Log new entry, choose a place, Save entry), and the new entry shows in the history and count in under 1 second.
 - **SC-002**: 90% of first-time users record their first entry without any help or instructions.
 - **SC-003**: A signed-out user's entries survive 100% of app restarts and work with no network connection.
 - **SC-004**: After a user signs in or signs up, 100% of the entries made on that device while signed out appear in the account, with none duplicated.
@@ -345,7 +388,9 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **SC-013**: 100% of approvals and disapprovals require a confirmation, and 0 decisions are applied when the dialog is cancelled or its 10 second countdown runs out.
 - **SC-014**: Every figure and chart on the admin Dashboard matches the underlying records exactly, with zero mismatched counts.
 - **SC-015**: The admin Dashboard shows all its figures within 3 seconds of opening.
-- **SC-016**: 0 regular or signed-out users can see admin analytics or apply a decision to a suggestion.
+- **SC-016**: In 100% of openings, the Log new entry drawer lists Home first and Unpinned Location second.
+- **SC-017**: In 100% of openings, the pinned toilets in the drawer are ordered from nearest to farthest, with no ordering mistakes.
+- **SC-018**: 0 regular or signed-out users can see admin analytics or apply a decision to a suggestion.
 
 ## Assumptions
 
@@ -362,7 +407,13 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - A user counts as active on a day if they signed in or used the app while signed in on that day, and each user counts once per day. Use by signed-out visitors is not counted, since they have no account.
 - Admin analytics use one fixed time zone to decide where a day starts. The default is UTC until a different one is chosen.
 - The location text shown in the list comes from the pin's address or place name, and falls back to its coordinates when no address is found.
-- Recording a poop on the Dashboard uses the current date and time. Users can correct mistakes by deleting an entry.
+- Recording a poop through Log new entry uses the current date and time. Users can correct mistakes by deleting an entry.
+- The Log new entry drawer has no place chosen at first, so each entry involves a deliberate choice. Home and Unpinned Location are always available, so a missing toilet never blocks logging.
+- The drawer lists up to 10 nearest approved locations and measures distance from the device's current position. It needs no network to show Home and Unpinned Location, so signed-out logging still works offline.
+- A user who is not signed in can pick a pinned toilet in the drawer. Such an entry counts toward that toilet's "entered here" number only once it belongs to an account, after sign-in.
+- The "entered here" number counts different users with at least one linked entry. Removing the last linked entry of a user lowers it by one.
+- The Add button in the Unpinned Location dialog leads to the sign-in prompt for signed-out users, since adding a location needs an account.
+- A location added after an Unpinned Location entry stays pending until an admin approves it, so it cannot be linked to the earlier entry.
 - The history list follows the same period as the summary card.
 - The tracking chart shows one point per day for each period. A yearly chart therefore has a point for each day of the year.
 - Weeks start on the first day used by the device's locale. Days in tracking views follow the device's local time zone.
