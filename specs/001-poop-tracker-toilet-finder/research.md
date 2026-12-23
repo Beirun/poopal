@@ -1,0 +1,212 @@
+# Research: Poop Tracker and Toilet Finder
+
+Phase 0 output for [plan.md](./plan.md). Each entry gives the decision, the reason, and what else was considered. The stack named in the spec's Input (Tauri 2, Vue, Tailwind CSS, shadcn-vue, Motion for Vue, mapcn-vue, PostgreSQL, SQLite, Docker) is fixed. Everything else below was open.
+
+No `NEEDS CLARIFICATION` items remain. The last section lists items that are open but do not block design.
+
+## 1. Application shell and UI
+
+### 1.1 Shell and UI framework
+
+- **Decision**: Tauri 2 with a Vue 3.5 single-page app built by Vite, written in TypeScript. Vue Router with hash history for the three tabs, Pinia for UI state.
+- **Rationale**: Fixed by the request. Hash history avoids server routing in the webview.
+- **Alternatives**: none, the stack was specified.
+
+### 1.2 Component library, charts, calendar, toasts
+
+- **Decision**: shadcn-vue on Reka UI and Tailwind CSS 4, using its Drawer (Vaul), Dialog, Tooltip, Progress, Calendar and Range Calendar, Chart (Unovis), Switch, Checkbox, Input, Form (VeeValidate and Zod), and Sonner components. Dark mode through the shadcn-vue theme tokens on the default monochrome theme.
+- **Rationale**: Every control the spec asks for has a shadcn-vue component. The chart component wraps Unovis, which gives the line and bar charts. The Calendar accepts custom day cells, which is how the poop icon and count badge are drawn. The Progress component drives the 10-second countdown.
+- **Alternatives**: Chart.js or ECharts for charts (rejected, a second visual system outside shadcn-vue). A hand-built calendar (rejected, accessibility and keyboard behavior are already solved).
+
+### 1.3 Animation
+
+- **Decision**: `motion-v` (Motion for Vue). Use `motion` components with `initial`, `animate`, and `exit` inside `AnimatePresence` for the sliding search bar, floating buttons, and tab bar, and `layoutId` for the active tab pill.
+- **Rationale**: Fixed by the request. The docs confirm install with `npm install motion-v` and the `AnimatePresence` exit support the hide and show behavior needs.
+- **Alternatives**: CSS transitions alone (rejected, exit animations on removed elements are awkward without a presence helper).
+- **Constraint**: respect the OS "reduce motion" setting by shortening or skipping animations. This costs little and keeps the app usable.
+
+### 1.4 Map
+
+- **Decision**: mapcn-vue, installed with `npx shadcn-vue@latest add https://mapcn-vue.com/r/map.json`. It copies components into `components/ui/map/` and adds `maplibre-gl`. Use `Map`, `MapMarker`, `MapControls`, and `MapClusterLayer`.
+- **Rationale**: Fixed by the request. It is MIT licensed, built on MapLibre GL, styled with Tailwind, and has a `MapClusterLayer` that uses MapLibre's built-in clustering and emits `point-click`.
+- **Risk**: the project is small and young (about 20 commits and 11 stars at the time of research), and the docs for cluster click events and custom cluster badges are thin. The components are copied into our repo, so we can patch them. If the cluster layer cannot show a count badge or a toilet icon, drop down to MapLibre's API for that layer (a `symbol` layer for the toilet icon and the `point_count` property for the badge). This stays inside `components/ui/map/`.
+- **Alternatives**: plain `maplibre-gl` with our own wrappers (kept as the fallback), Leaflet (rejected, no vector clustering and weaker mobile performance).
+- **Tiles**: mapcn-vue defaults to free CARTO basemaps with automatic light and dark styles. Good for development. Production tile hosting is an open item (section 9).
+
+### 1.5 Server state and forms
+
+- **Decision**: TanStack Query for Vue for server data, with query invalidation driven by the realtime stream. VeeValidate with Zod for forms, using the Zod schemas from `packages/shared`.
+- **Rationale**: The app needs caching, retries, and "invalidate when the server says so", which TanStack Query does without custom code. Sharing Zod schemas means the form and the API validate the same rules.
+- **Alternatives**: hand-written fetch composables (rejected, they would grow into a worse version of the same thing).
+
+## 2. Local storage and offline behavior
+
+### 2.1 On-device database
+
+- **Decision**: SQLite through the official Tauri SQL plugin (`tauri-plugin-sql` with the `sqlite` feature, JS package `@tauri-apps/plugin-sql`). Migrations are registered in Rust and run on load. Capabilities `sql:default` and `sql:allow-execute` are granted.
+- **Rationale**: Fixed by the request. The plugin is official and lists Android and iOS. The docs page does not state a support level for mobile, so a spike on a real Android device is the first task for this area.
+- **Alternatives**: IndexedDB or `localStorage` (rejected, the request names SQLite and the data is relational).
+
+### 2.2 Keeping tests honest
+
+- **Decision**: all local data access goes through one small `SqlExecutor` interface (`execute` and `select`). The production implementation calls the Tauri SQL plugin. A second implementation runs SQLite compiled to WebAssembly (`@sqlite.org/sqlite-wasm`) and is used in Vitest, in Playwright, and when running the UI in a plain browser.
+- **Rationale**: Principle III needs real SQL in tests, not mocks. The executor is the only part that differs, so the migrations and queries are tested as written. Two implementations also satisfy Principle IV's rule that an abstraction needs more than one user.
+- **Alternatives**: `better-sqlite3` in Node tests (rejected, it cannot run in the browser, so Playwright would need a third path). Mocking the plugin (rejected, hides SQL mistakes).
+
+### 2.3 Offline entries and sync
+
+- **Decision**: the device database is the read model for the tracker Dashboard. Each entry has a client-generated UUID, an owner (null while signed out), and a sync state. For a signed-in user, new entries are written locally first, then pushed to the API with an idempotent `PUT /entries/{id}`. Deletes are pushed as `DELETE` and the server keeps a short-lived tombstone so other devices learn about them. The app pulls changes with a cursor (`GET /entries/changes`) on launch, on reconnect, and when the realtime stream says entries changed.
+- **Rationale**: Meets FR-024 to FR-026 and SC-004 with one mechanism. Client UUIDs make retries and the sign-in carry-over safe, so nothing is lost or duplicated. Reading from the local database keeps history, calendar, and chart instant and offline.
+- **Carry-over on sign-in**: entries with no owner get the new user's id and a pending sync state, then the push runs.
+- **Sign-out**: before signing out, count pending rows and warn the user (spec edge case). After sign-out, delete rows owned by the user from the device. Rows from signed-out use have no owner and stay (FR-076).
+- **Conflicts**: entries are append-mostly. A delete wins over a later push of the same id. Two devices cannot edit the same entry, since entries cannot be edited, only deleted.
+- **Alternatives**: a sync framework such as PowerSync or ElectricSQL (rejected, large dependencies for a single table), or online-only reads for signed-in users (rejected, breaks the offline requirement).
+
+### 2.4 Session token storage
+
+- **Decision**: store the Better Auth bearer token with the official Tauri store plugin (`tauri-plugin-store`).
+- **Rationale**: No community plugin to trust, and iOS can evict webview `localStorage`. The token is revocable on the server and expires.
+- **Known gap**: the store plugin is a plain file inside the app sandbox, not the OS keychain. Community plugins (`tauri-plugin-secure-keystore`, `tauri-plugin-keyring-store`) wrap Android Keystore and iOS Keychain, but they are young and unverified here. Revisit after the first release. The token lives behind one small `tokenStorage` module so swapping it touches one file.
+- **Alternatives**: Stronghold (the Tauri team's suggestion, but it does not use the OS keychain and adds a password prompt story), `localStorage` (rejected, eviction risk).
+
+### 2.5 Device location
+
+- **Decision**: `tauri-plugin-geolocation` on devices, `navigator.geolocation` in the browser build, behind one `getPosition()` function that picks the right one.
+- **Rationale**: The plugin lists Android and iOS and gives `checkPermissions`, `requestPermissions`, and `getCurrentPosition`. iOS needs `NSLocationWhenInUseUsageDescription` in `Info.plist`. The wrapper also lets Playwright feed a fixed position.
+- **Privacy**: the device position is used only for the nearest-toilets query and is not stored. An entry stores a place, never coordinates.
+
+## 3. Backend
+
+### 3.1 API framework
+
+- **Decision**: Hono on Node.js 24 LTS with `@hono/zod-openapi`, so each route's Zod schema produces the OpenAPI document that `contracts/openapi.yaml` mirrors.
+- **Rationale**: Small, fully typed, and one language across app, API, and shared schemas. Zod validation comes from `packages/shared`.
+- **Alternatives**: Fastify (equally good, larger surface), NestJS (rejected, too heavy for this size), a Rust API with Axum (rejected, splits the language and the team's Vue and TypeScript skills do not carry over), Supabase (rejected for development: its local stack is many containers, and the realtime and role rules would move into database policies that are harder to test).
+
+### 3.2 Accounts, sessions, roles
+
+- **Decision**: Better Auth with email and password enabled, the bearer plugin for token auth from the webview, scrypt password hashing (the default), `user.deleteUser.enabled` for account deletion, and a `role` column on the user (`user` or `admin`) that clients can never set (`input: false`). Do not use Better Auth's admin plugin.
+- **Rationale**: It covers sign-up, sign-in, sign-out, password reset by email, and account deletion, which are exactly FR-072 to FR-075, so there is no hand-rolled security code. The role lives in our own column and our own middleware checks it on every admin route (FR-029). A community issue report says Better Auth's admin plugin endpoints stay reachable with a bearer token and cannot be switched off one by one. We did not confirm that ourselves, but skipping the plugin avoids an admin surface we do not need either way.
+- **Password reset**: `sendResetPassword` sends the link through our mailer. Set the token lifetime to 1 hour explicitly to match the spec. Add a test that the request endpoint answers the same way for known and unknown addresses (FR-073). The docs do not state this behavior, so the test decides.
+- **Account deletion**: confirm with the password. A `beforeDelete` hook blocks admins (spec: admins are removed by the team). Foreign keys do the rest: entries and activity records cascade, and `submitted_by` and `decided_by` on locations become null so suggestions stay (FR-075).
+- **Sign-up role**: sign-up always creates `user`. Admins are made by a seed script or a one-off SQL change run by the team (FR-028).
+- **Alternatives**: Lucia-style hand-rolled sessions (rejected, more security code to own), Auth.js (rejected, weaker fit for non-browser clients), a hosted auth provider (rejected, adds a vendor and cost for a standard flow).
+
+### 3.3 Database and queries
+
+- **Decision**: PostgreSQL 17 with PostGIS. Drizzle ORM and drizzle-kit for schema and SQL migrations, with the `postgres` driver. Locations store a `geography(Point, 4326)` column with a GiST index.
+- **Rationale**: PostGIS gives the two queries the spec needs as indexed operations: nearest N approved toilets (`ORDER BY geom <-> point LIMIT 10`) and approved toilets inside the map view (`ST_Intersects` with an envelope). Both stay fast at the 50,000-location planning target. The `postgis/postgis` image is a drop-in for the Docker environment.
+- **Alternatives**: plain latitude and longitude columns with a bounding-box filter (works at small scale, but nearest-first ordering needs hand-written distance math), `earthdistance` (older, no spatial index story as good as GiST on geography).
+- **Pinning**: image tags and package versions are pinned in `docker-compose.yml` and the lockfile at implementation time.
+
+### 3.4 Suggestion limit under concurrency
+
+- **Decision**: inside one transaction, take a per-user advisory lock (`pg_advisory_xact_lock` on a hash of the user id), count the user's pending suggestions, and insert only if the count is under 5. Admin submissions skip the count and insert as approved.
+- **Rationale**: FR-038 says the server must stop two devices from going over the limit. The lock serializes a single user's inserts without blocking other users.
+- **Alternatives**: a unique partial index trick (cannot express "at most 5"), serializable isolation with retries (works, but harder to reason about and test).
+
+### 3.5 Realtime updates
+
+- **Decision**: server-sent events from `GET /v1/events`. The client reads the stream with `fetch` (so it can send the bearer header) and reconnects with backoff. The API publishes events through PostgreSQL `LISTEN` and `NOTIFY`, so more than one API instance works later without new infrastructure.
+- **Rationale**: Every realtime need is one-way, server to client: status changes (FR-052), new pending suggestions, the quota that re-enables the add button, and "entries changed" pings for other devices. SSE is simpler than WebSocket for that, and `NOTIFY` is already in the database. Delivery within 2 seconds (SC-007) is easy at this size.
+- **Alternatives**: WebSocket (two-way, which nothing needs), polling (works for the admin figures but not for the 2-second target), a message broker (extra service for no gain).
+- **Admin figures**: the admin Dashboard refetches every 30 seconds and when a pending-count event arrives. That keeps figures under the 1-minute limit (FR-068).
+
+### 3.6 Photos
+
+- **Decision**: S3-compatible object storage. The app asks the API for a presigned upload URL per photo (`POST /v1/uploads/photos`), uploads directly, then sends the photo ids with the suggestion. The API checks that each object exists, is an image, and is within the size limit, and that there are at most 5. MinIO runs in development. Unreferenced uploads are deleted after 24 hours.
+- **Limits** (the spec asked for limits, defaults chosen here): up to 5 photos per location, 5 MB each after the app shrinks them to at most 1600 px on the long side. Types: JPEG, PNG, WebP.
+- **Rationale**: Keeps image bytes out of the API process and out of PostgreSQL. The S3 interface works with any production provider.
+- **Alternatives**: store images in PostgreSQL (rejected, bloats backups), upload through the API (rejected, ties up the API on slow mobile links).
+
+### 3.7 Address search and place names
+
+- **Decision**: the API proxies two geocoding calls: forward search for the search bar (`GET /v1/geocode`) and reverse lookup that turns a pin into the location text (done inside `POST /v1/locations`). The first provider is OpenStreetMap's Nominatim. Results are cached, calls are queued to one per second, and a descriptive `User-Agent` is sent. If reverse lookup fails, the location text falls back to the coordinates (spec assumption).
+- **Rationale**: Proxying hides the user's IP from the provider and keeps the key and provider swappable. The search bar submits a query on enter and does not search while typing, which fits Nominatim's public usage policy.
+- **Limit**: the public Nominatim service is for light use. Production needs a self-hosted instance or a paid provider (section 9).
+- **Searching saved toilets**: the same search endpoint also matches approved locations by their location text with a `pg_trgm` index.
+- **Alternatives**: calling the provider straight from the app (rejected, leaks user IPs and spreads the key), a paid geocoder from day one (deferred).
+
+### 3.8 Email
+
+- **Decision**: Nodemailer over SMTP. Mailpit in Docker catches reset emails in development.
+- **Rationale**: Any production email provider speaks SMTP, so the code does not change.
+- **Alternatives**: a provider SDK (ties us to one vendor early).
+
+### 3.9 Analytics queries
+
+- **Decision**: compute the admin figures with SQL on demand, cached in memory for 30 seconds. Registered users over time uses `generate_series` with a running count of `user.created_at`. Active users per period count distinct users in `activity_record`. Day boundaries use UTC. A client sends one activity ping when the app opens, returns from the background, or signs in. The server stores at most one row per user per UTC day and ignores pings older than 7 days or in the future.
+- **Rationale**: At the planning scale these queries are cheap, and there is no second store to keep in sync. A deleted account's rows disappear through the foreign key, so totals count only existing accounts (spec assumption).
+- **Alternatives**: pre-aggregated rollup tables (rejected until the data is large enough to need them).
+
+## 4. Testing and quality tooling
+
+- **Unit and component**: Vitest, with `@vue/test-utils` and happy-dom for components. Time, randomness, network, and location go through injectable adapters (a fake clock, a fake fetch, a fake position source) so tests are deterministic (Principle III).
+- **API integration**: Vitest against the real PostgreSQL and MinIO from Docker Compose. Each test file works in its own schema or a cleaned database. Tests cover the suggestion limit race, the decision race, role checks, activity pings, and sync idempotency.
+- **Contract**: a suite that checks API responses against `contracts/openapi.yaml`.
+- **End-to-end**: Playwright against the browser build and the Dockerized API. It uses the WebAssembly SQLite executor and a fake position. It covers the main journeys of each user story. A small set of native smoke tests with `tauri-driver` on desktop is a later addition, not part of the first tasks.
+- **Lint and format**: ESLint flat config with `eslint-plugin-vue` and `typescript-eslint`, Prettier, `vue-tsc` and `tsc`, `cargo fmt`, and `cargo clippy`.
+- **CI**: a pipeline that runs lint, type checks, unit, integration (services from the same Compose file), and end-to-end tests on every pull request. The host provider is not decided (section 9).
+
+## 5. Development environment
+
+- **Decision**: one `docker-compose.yml` at the repository root with four services: `postgres` (PostGIS), `minio` (plus a one-shot bucket setup), `mailpit`, and `api` (source mounted, restarts on change). Root scripts wrap it: `pnpm env:up`, `pnpm env:down`, `pnpm env:reset`. Reset drops volumes, starts the services, applies migrations, and loads the seed. Seed data holds a test user, a test admin, a handful of approved locations, and several pending suggestions (FR-078).
+- **Rationale**: Meets FR-077 to FR-080 and SC-011. The app itself runs on the host (browser, desktop window, or Android device), as the constitution says.
+- **Platform note**: iOS builds require macOS, so on this Linux machine the plan targets Android, desktop, and the browser. iOS is built on a Mac or macOS CI.
+
+## 6. Repository layout
+
+- **Decision**: a pnpm workspace with `apps/mobile`, `apps/api`, and `packages/shared`. No build orchestrator for now.
+- **Rationale**: Two deployables and one shared contract. The shared package has two real users, as Principle IV requires. `pnpm -r` is enough to run scripts across them.
+- **Alternatives**: Turborepo or Nx (rejected until build times justify them), two separate repositories (rejected, the shared schemas would need publishing).
+
+## 7. Dependency review (Principle IV)
+
+| Dependency | Replaces or provides | Maintenance and license |
+|------------|---------------------|-------------------------|
+| Tauri 2 and its `sql`, `geolocation`, `store` plugins | Shell, SQLite, location, token storage | Official, MIT or Apache-2.0 |
+| Vue, Vue Router, Pinia, Vite | App framework | Active, MIT |
+| TanStack Query for Vue | Caching, retries, invalidation | Active, MIT |
+| Tailwind CSS, shadcn-vue, Reka UI, Unovis, vue-sonner | Styling, components, charts, toasts | Active, MIT |
+| `motion-v` | Animation | Active, MIT |
+| mapcn-vue (copied into repo) and `maplibre-gl` | Map components | mapcn-vue is young and small, MIT. MapLibre is active, BSD-3-Clause. Patchable because the source is in our repo |
+| VeeValidate, Zod | Forms, validation | Active, MIT |
+| date-fns | Date math in tracking views | Active, MIT |
+| `@sqlite.org/sqlite-wasm` | SQLite for tests and browser | Maintained by the SQLite project, public domain |
+| Hono, `@hono/zod-openapi`, `@hono/node-server` | API framework and OpenAPI | Active, MIT |
+| Better Auth | Accounts, sessions, reset, deletion | Active, MIT |
+| Drizzle ORM, drizzle-kit, `postgres` | Schema, migrations, queries | Active, Apache-2.0 and Unlicense |
+| Nodemailer | SMTP email | Active, MIT-0 |
+| AWS SDK S3 client and presigner | Presigned uploads | Active, Apache-2.0 |
+| Pino | Logging | Active, MIT |
+| Vitest, `@vue/test-utils`, happy-dom, Playwright | Testing | Active, MIT and Apache-2.0 |
+| ESLint, Prettier, `typescript-eslint`, `eslint-plugin-vue` | Lint and format | Active, MIT |
+
+Exact versions and license checks are recorded in the lockfile and in each dependency's pull request.
+
+## 8. Decisions that cross modules
+
+- Entry ids are generated on the device (UUID v4) and used as the primary key everywhere. This is what makes sync and carry-over safe.
+- The "entered here" count and the "has entered" flag are derived from entries linked to a location. There is no separate visit record.
+- Roles are checked in one API middleware and one app-side guard that only hides screens. The server decides (FR-029).
+- Error codes for expected failures are fixed names, such as `suggestion_limit_reached` and `already_decided`, listed in [contracts/openapi.yaml](./contracts/openapi.yaml), so the app can show the right message and test it.
+
+## 9. Open items that do not block design
+
+- **Production map tiles**: the CARTO default is fine for development, but its terms limit commercial use. Pick OpenFreeMap, a paid tile host, or self-hosted PMTiles before launch.
+- **Production geocoding**: replace public Nominatim with a self-hosted instance or a paid provider before launch.
+- **Hosting, database, and storage in production**: undecided, as the spec says. The design uses plain PostgreSQL, S3, and SMTP so any host works.
+- **Email provider**: any SMTP provider works. Pick one before launch.
+- **CI provider**: not chosen. GitHub Actions is the likely one if the repository goes there.
+- **Token storage**: move the session token to the OS keychain after the first release, if a trustworthy plugin exists by then.
+- **Tauri SQL plugin on mobile**: confirm on a real Android device in the first spike, since the docs do not state a support level.
+- **Accessibility**: the spec has no explicit requirements. The plan relies on Reka UI and shadcn-vue defaults, 44 px minimum touch targets, and reduced-motion support.
+
+## Sources
+
+- mapcn-vue: <https://mapcn-vue.com/>, <https://mapcn-vue.com/docs/installation>, <https://mapcn-vue.com/docs/clusters>, <https://github.com/SoftCodefr/mapcn-vue>
+- Motion for Vue: <https://motion.dev/docs/vue>
+- Tauri SQL plugin: <https://v2.tauri.app/plugin/sql/>
+- Tauri geolocation plugin: <https://v2.tauri.app/plugin/geolocation/>
+- Better Auth: <https://www.better-auth.com/docs/authentication/email-password>, <https://www.better-auth.com/docs/concepts/users-accounts>, <https://www.better-auth.com/docs/plugins/bearer>, <https://better-auth.com/docs/plugins/admin>
+- shadcn-vue chart: <https://www.shadcn-vue.com/docs/components/chart.html>

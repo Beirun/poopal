@@ -1,0 +1,736 @@
+openapi: 3.1.0
+info:
+  title: Poopal API
+  version: 0.1.0
+  description: |
+    HTTP API for the Poopal app. Application routes live under `/v1`. Account routes are
+    provided by Better Auth under `/api/auth`. The app sends the session token as
+    `Authorization: Bearer <token>`.
+
+    Roles are checked on the server. Routes marked "admin" return 403 `forbidden` to any
+    other caller. Routes marked "signed in" return 401 `unauthenticated` without a valid token.
+
+    Expected failures use a stable `code` in the error body (see `Error`), so the app can show
+    the right message and tests can assert it.
+servers:
+  - url: http://localhost:8787
+    description: Local development (Docker Compose)
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+    description: Provided by Better Auth. Listed here so the app and tests have one reference.
+  - name: Locations
+  - name: Admin review
+  - name: Entries
+  - name: Uploads
+  - name: Search
+  - name: Analytics
+  - name: Activity
+  - name: Realtime
+
+paths:
+  # ------------------------------------------------------------------ Auth
+  /api/auth/sign-up/email:
+    post:
+      tags: [Auth]
+      summary: Create a regular user account
+      description: Always creates role `user`. The request cannot set a role (FR-028).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, name]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, maxLength: 128 }
+                name: { type: string, minLength: 1, maxLength: 60 }
+      responses:
+        '200':
+          description: Account created. The `set-auth-token` response header carries the bearer token.
+        '422':
+          description: Email already used or input invalid.
+  /api/auth/sign-in/email:
+    post:
+      tags: [Auth]
+      summary: Sign in with email and password
+      description: Admins use this same route (FR-072).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Signed in. The `set-auth-token` response header carries the bearer token.
+        '401':
+          description: Wrong email or password.
+  /api/auth/sign-out:
+    post:
+      tags: [Auth]
+      summary: Sign out and revoke the session
+      responses:
+        '200': { description: Signed out. }
+  /api/auth/get-session:
+    get:
+      tags: [Auth]
+      summary: Current session and user, including `role`
+      responses:
+        '200': { description: Session and user, or null. }
+  /api/auth/request-password-reset:
+    post:
+      tags: [Auth]
+      summary: Email a single-use reset link
+      description: |
+        Returns the same response whether or not the address has an account (FR-073).
+        The link is valid for 1 hour.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                redirectTo: { type: string }
+      responses:
+        '200': { description: Request accepted. }
+  /api/auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Set a new password with a reset token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newPassword, token]
+              properties:
+                newPassword: { type: string, minLength: 8, maxLength: 128 }
+                token: { type: string }
+      responses:
+        '200': { description: Password changed. The old password stops working. }
+        '400': { description: Token used, expired, or invalid. }
+  /api/auth/delete-user:
+    post:
+      tags: [Auth]
+      summary: Delete the signed-in account
+      description: |
+        Requires the current password. Removes the user's entries, activity, and personal
+        details, and keeps their suggested locations with no name attached (FR-075).
+        Admin accounts are refused with 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        '200': { description: Account deleted. }
+        '403': { description: Admin accounts cannot be deleted in the app. }
+
+  # ------------------------------------------------------------------ Me
+  /v1/me:
+    get:
+      tags: [Locations]
+      summary: Profile, role, and suggestion quota for the signed-in user
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  # ------------------------------------------------------------------ Locations
+  /v1/locations:
+    get:
+      tags: [Locations]
+      summary: Approved locations inside a map area
+      description: Used to draw the map. Public. Returns at most 5,000 items per call (FR-031, SC-008).
+      security: []
+      parameters:
+        - name: bbox
+          in: query
+          required: true
+          description: '`minLng,minLat,maxLng,maxLat`'
+          schema: { type: string, example: '120.9,14.5,121.1,14.7' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/MapPoint' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Locations]
+      summary: Suggest a toilet location
+      description: |
+        Signed in. A regular user's suggestion is saved as `pending`. An admin's is saved as
+        `approved` (FR-046). A regular user with 5 pending suggestions gets 409
+        `suggestion_limit_reached` (FR-038). The server fills in `addressText` from a reverse
+        lookup of the pin and falls back to the coordinates.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewLocation' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationDetails' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409':
+          description: Limit reached (`suggestion_limit_reached`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /v1/locations/nearby:
+    get:
+      tags: [Locations]
+      summary: Nearest approved locations to a point
+      description: Feeds the Log new entry drawer. Public. The position is not stored (FR-015).
+      security: []
+      parameters:
+        - { name: lat, in: query, required: true, schema: { type: number, minimum: -90, maximum: 90 } }
+        - { name: lng, in: query, required: true, schema: { type: number, minimum: -180, maximum: 180 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 10, default: 10 } }
+      responses:
+        '200':
+          description: Nearest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/MapPoint'
+                        - type: object
+                          required: [distanceMeters]
+                          properties:
+                            distanceMeters: { type: number }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /v1/locations/list:
+    get:
+      tags: [Locations]
+      summary: Locations for the list drawer
+      description: |
+        What the caller sees depends on their role (FR-049). Signed out: approved only.
+        Regular user: approved plus their own in any status. Admin: all, pending first.
+      security: []
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ListItem' }
+                  nextCursor: { type: [string, 'null'] }
+  /v1/locations/{id}:
+    get:
+      tags: [Locations]
+      summary: Location details
+      description: |
+        Approved locations are public. A pending or disapproved location is visible only to
+        its submitter and to admins, and everyone else gets 404. `enteredHereCount` counts
+        different users with at least one linked entry. `viewerHasEntered` is false for
+        signed-out callers, and the app uses local entries for them (FR-034, FR-035).
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/LocationId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationDetails' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/locations/{id}/decision:
+    post:
+      tags: [Admin review]
+      summary: Approve or disapprove a pending suggestion
+      description: |
+        Admin only. The app asks for confirmation first (FR-054, FR-055), so this call carries
+        only a confirmed decision. If another admin decided first, returns 409 `already_decided`
+        and changes nothing (FR-057).
+      parameters:
+        - $ref: '#/components/parameters/LocationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approve, disapprove] }
+      responses:
+        '200':
+          description: Decision applied.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationDetails' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Already decided (`already_decided`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  # ------------------------------------------------------------------ Uploads
+  /v1/uploads/photos:
+    post:
+      tags: [Uploads]
+      summary: Get a presigned URL to upload one photo
+      description: |
+        Signed in. The app uploads the file straight to storage with a PUT to `uploadUrl`, then
+        sends `photoId` in the suggestion. Limits: JPEG, PNG, or WebP, at most 5 MB.
+        Unattached uploads are deleted after 24 hours.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contentType, sizeBytes]
+              properties:
+                contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+                sizeBytes: { type: integer, minimum: 1, maximum: 5242880 }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [photoId, uploadUrl, headers]
+                properties:
+                  photoId: { type: string, format: uuid }
+                  uploadUrl: { type: string, format: uri }
+                  headers:
+                    type: object
+                    additionalProperties: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ------------------------------------------------------------------ Search
+  /v1/geocode:
+    get:
+      tags: [Search]
+      summary: Find places by name or address, and saved toilets by their text
+      description: The app calls this when the user submits the search bar (FR-036). Public.
+      security: []
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 200 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [places, locations]
+                properties:
+                  places:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, lat, lng]
+                      properties:
+                        name: { type: string }
+                        lat: { type: number }
+                        lng: { type: number }
+                  locations:
+                    type: array
+                    items: { $ref: '#/components/schemas/MapPoint' }
+        '503':
+          description: Search provider unavailable (`search_unavailable`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  # ------------------------------------------------------------------ Entries
+  /v1/entries/{id}:
+    put:
+      tags: [Entries]
+      summary: Create an entry (idempotent)
+      description: |
+        Signed in. The id is generated on the device. Sending the same entry again changes
+        nothing, so offline retries and the sign-in carry-over are safe (FR-025, FR-026).
+        A deleted id is not revived. `locationId` is required exactly when `placeKind` is
+        `location`, and must be an approved location.
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewEntry' }
+      responses:
+        '200':
+          description: Already existed. Returned unchanged.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Entry' }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Entry' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Entries]
+      summary: Delete an entry (idempotent)
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '204': { description: Deleted, or already gone. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /v1/entries/changes:
+    get:
+      tags: [Entries]
+      summary: Entries changed since a cursor
+      description: Includes deletions as tombstones. Used on launch, on reconnect, and after an `entries.changed` event.
+      parameters:
+        - { name: since, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, cursor, hasMore]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/EntryChange' }
+                  cursor:
+                    type: integer
+                    description: Send this as `since` next time.
+                  hasMore: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  # ------------------------------------------------------------------ Activity
+  /v1/activity:
+    post:
+      tags: [Activity]
+      summary: Record that the signed-in user used the app
+      description: |
+        Sent when the app opens, returns from the background, or signs in (FR-066). The server
+        keeps one row per user per UTC day. Pings dated in the future or more than 7 days old
+        are rejected. Offline pings are sent later with their original time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [occurredAt]
+              properties:
+                occurredAt: { type: string, format: date-time }
+      responses:
+        '204': { description: Recorded, or already recorded for that day. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ------------------------------------------------------------------ Analytics
+  /v1/admin/analytics/summary:
+    get:
+      tags: [Analytics]
+      summary: The four counts for the admin Dashboard
+      description: Admin only. Figures are at most 1 minute old (FR-068).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [activeUsersToday, newUsersToday, totalLocations, pendingLocations, asOf]
+                properties:
+                  activeUsersToday: { type: integer, minimum: 0 }
+                  newUsersToday: { type: integer, minimum: 0 }
+                  totalLocations: { type: integer, minimum: 0, description: Approved locations. }
+                  pendingLocations: { type: integer, minimum: 0 }
+                  asOf: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/admin/analytics/registered-users:
+    get:
+      tags: [Analytics]
+      summary: Total registered users over time
+      description: |
+        Admin only. A running total per period. `day` covers the last 30 days, `month` the last
+        12 months, and `year` every year since launch. Periods use UTC. Empty periods return
+        the running total, never a gap.
+      parameters:
+        - $ref: '#/components/parameters/Granularity'
+      responses:
+        '200': { $ref: '#/components/responses/Series' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/admin/analytics/active-users:
+    get:
+      tags: [Analytics]
+      summary: Different active users per period
+      description: |
+        Admin only. Counts different signed-in users who signed in, opened the app, or returned
+        to it in each period. Periods with no activity return 0.
+      parameters:
+        - $ref: '#/components/parameters/Granularity'
+      responses:
+        '200': { $ref: '#/components/responses/Series' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ------------------------------------------------------------------ Realtime
+  /v1/events:
+    get:
+      tags: [Realtime]
+      summary: Server-sent event stream
+      description: |
+        Send the bearer header to receive events meant for the signed-in user. Without it, only
+        public events arrive. Event types and payloads are in `realtime-events.md`.
+      security: [{}, { bearerAuth: [] }]
+      responses:
+        '200':
+          description: An event stream.
+          content:
+            text/event-stream:
+              schema: { type: string }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  parameters:
+    LocationId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    EntryId:
+      name: id
+      in: path
+      required: true
+      description: UUID generated on the device.
+      schema: { type: string, format: uuid }
+    Granularity:
+      name: granularity
+      in: query
+      required: true
+      schema: { type: string, enum: [day, month, year] }
+
+  responses:
+    Unauthenticated:
+      description: No valid token (`unauthenticated`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: The caller's role does not allow this (`forbidden`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found, or not visible to the caller (`not_found`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationError:
+      description: Input did not pass validation (`validation_failed`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Series:
+      description: One point per period, oldest first.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [granularity, points]
+            properties:
+              granularity: { type: string, enum: [day, month, year] }
+              points:
+                type: array
+                items:
+                  type: object
+                  required: [period, value]
+                  properties:
+                    period:
+                      type: string
+                      description: 'UTC date: `2026-12-23`, `2026-12`, or `2026`.'
+                    value: { type: integer, minimum: 0 }
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - unauthenticated
+            - forbidden
+            - not_found
+            - validation_failed
+            - suggestion_limit_reached
+            - already_decided
+            - search_unavailable
+        message: { type: string }
+        details: { type: object, additionalProperties: true }
+
+    Me:
+      type: object
+      required: [id, name, email, role, suggestions]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [user, admin] }
+        suggestions:
+          type: object
+          required: [pending, limit]
+          properties:
+            pending: { type: integer, minimum: 0 }
+            limit:
+              type: [integer, 'null']
+              description: 5 for regular users, null for admins.
+
+    MapPoint:
+      type: object
+      required: [id, lat, lng, addressText]
+      properties:
+        id: { type: string, format: uuid }
+        lat: { type: number }
+        lng: { type: number }
+        addressText: { type: string }
+
+    ListItem:
+      type: object
+      required: [id, addressText, status, lat, lng]
+      properties:
+        id: { type: string, format: uuid }
+        addressText: { type: string }
+        status: { $ref: '#/components/schemas/Status' }
+        lat: { type: number }
+        lng: { type: number }
+
+    Status:
+      type: string
+      enum: [pending, approved, disapproved]
+
+    NewLocation:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
+        hasBidet: { type: boolean, default: false }
+        floorNumber: { type: [integer, 'null'], minimum: -10, maximum: 200 }
+        nearby: { type: [string, 'null'], maxLength: 200 }
+        otherDetails: { type: [string, 'null'], maxLength: 1000 }
+        photoIds:
+          type: array
+          maxItems: 5
+          items: { type: string, format: uuid }
+
+    Photo:
+      type: object
+      required: [id, url]
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string, format: uri }
+
+    LocationDetails:
+      type: object
+      required: [id, lat, lng, addressText, hasBidet, status, photos, enteredHereCount, viewerHasEntered, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        lat: { type: number }
+        lng: { type: number }
+        addressText: { type: string }
+        hasBidet: { type: boolean }
+        floorNumber: { type: [integer, 'null'] }
+        nearby: { type: [string, 'null'] }
+        otherDetails: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/Status' }
+        photos:
+          type: array
+          maxItems: 5
+          items: { $ref: '#/components/schemas/Photo' }
+        enteredHereCount: { type: integer, minimum: 0 }
+        viewerHasEntered: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    NewEntry:
+      type: object
+      required: [loggedAt, placeKind]
+      properties:
+        loggedAt: { type: string, format: date-time }
+        placeKind: { type: string, enum: [home, unpinned, location] }
+        locationId: { type: [string, 'null'], format: uuid }
+
+    Entry:
+      allOf:
+        - $ref: '#/components/schemas/NewEntry'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+
+    EntryChange:
+      type: object
+      required: [id, seq, deleted]
+      properties:
+        id: { type: string, format: uuid }
+        seq: { type: integer }
+        deleted: { type: boolean }
+        entry:
+          description: Present when `deleted` is false.
+          $ref: '#/components/schemas/Entry'
