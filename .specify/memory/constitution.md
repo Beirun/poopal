@@ -1,12 +1,13 @@
 <!--
 SYNC IMPACT REPORT (temporary review scratch; remove before committing this file)
 
-Version change: (template, unversioned) -> 1.0.0 -> 1.1.0 -> 1.2.0 -> 1.3.0
+Version change: (template, unversioned) -> 1.0.0 -> 1.1.0 -> 1.2.0 -> 1.3.0 -> 1.4.0
 Bump rationale: 1.0.0 was the first adoption; every placeholder was unfilled.
   1.1.0 materially expands the Commits section with the full commit-format rules.
   1.2.0 materially expands Branching: main is production, staging is staging, and work flows
   feature branch -> staging -> release branch -> main.
   1.3.0 adds a separate hotfix path: hotfix branch -> main, then merged back into staging.
+  1.4.0 adds a Development environment subsection: Docker for supporting services.
 
 Modified principles: none (all new)
   I.   Code Quality
@@ -113,6 +114,24 @@ A pull request MAY merge only when all of the following hold:
 Toolchain: TODO(TOOLCHAIN): the language, framework, formatter, linter, type checker, and test
 runner are not chosen yet. The first implementation plan MUST name them. A PATCH amendment
 MUST then list them here, and CI MUST run them.
+
+### Development environment
+
+Local development uses Docker for every supporting service, such as the shared database and
+any backend services.
+
+- A developer MUST be able to start, stop, and reset the environment with one command each,
+  with no manual installs of those services.
+- The environment MUST start with the database set up and loaded with sample data, so the
+  features can be tried straight away.
+- The commands and setup steps MUST be documented in the project's README.
+- The native app shell and mobile toolchains run on the developer's machine, not in a
+  container. Docker covers local development only.
+- CI SHOULD start its services from the same container definitions, so tests run against the
+  same services that developers use.
+
+Rationale: a one-command setup keeps new contributors productive on day one and removes
+"works on my machine" differences in service versions and configuration.
 
 ## Development Workflow
 
@@ -223,4 +242,4 @@ This constitution supersedes other practices and informal habits in this reposit
 - Runtime guidance: agent and contributor guidance files MUST NOT contradict this file. When
   they do, this file wins.
 
-**Version**: 1.3.0 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-23
+**Version**: 1.4.0 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-23
