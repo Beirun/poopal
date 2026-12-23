@@ -533,7 +533,8 @@ paths:
       summary: Server-sent event stream
       description: |
         Send the bearer header to receive events meant for the signed-in user. Without it, only
-        public events arrive. Event types and payloads are in `realtime-events.md`.
+        public events arrive. Event types and payloads are in `realtime-events.md`. A `ping` event
+        arrives about every 25 seconds, and the app reconnects after 60 seconds of silence.
       security: [{}, { bearerAuth: [] }]
       responses:
         '200':

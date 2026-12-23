@@ -6,7 +6,8 @@ The API pushes live updates over server-sent events from `GET /v1/events` (see [
 
 - The app reads the stream with `fetch` so it can send `Authorization: Bearer <token>`. A signed-out app connects without the header.
 - Each message has an `event:` line with the type and a `data:` line with a JSON payload.
-- The server sends a comment line (`: keep-alive`) about every 25 seconds so idle connections stay open.
+- The server sends a `ping` event about every 25 seconds so idle connections stay open. It is a normal named event, not an SSE comment line, because some server frameworks cannot emit comment lines and the app parses the stream itself. The app ignores `ping` apart from noting that the connection is alive.
+- Watchdog: if the app receives nothing at all, pings included, for 60 seconds, it closes the connection and reconnects. Phones and proxies can drop a connection without telling either side, and this is how the app notices.
 - There is no replay. After a reconnect, the app refetches what it shows: the locations list, the quota from `/v1/me`, and entry changes from `/v1/entries/changes`. It reconnects with exponential backoff, starting at 1 second and capped at 30 seconds.
 - Events never carry personal details. Payloads hold ids, statuses, and counts only.
 
@@ -65,6 +66,14 @@ An admin approved or disapproved a suggestion. The row's status changes and, for
 
 `status` is `approved` or `disapproved`. An approved decision is also followed by `location.approved` for everyone.
 
+### `ping`
+
+A heartbeat sent to every open stream about every 25 seconds. It carries no information.
+
+```json
+{}
+```
+
 ### `quota.changed`
 
 The signed-in user's count of pending suggestions changed. When `pending` drops below `limit`, the add button returns to normal (FR-038).
@@ -91,3 +100,5 @@ The API writes the change, then runs `NOTIFY` on a PostgreSQL channel in the sam
 - A stream without the bearer header never receives `location.submitted`, `location.decided`, `quota.changed`, or `entries.changed`.
 - A regular user never receives another user's events.
 - The pending count drop after a decision produces `quota.changed` for the submitter.
+- An idle stream receives a `ping` at least every 30 seconds.
+- The app reconnects after 60 seconds of silence, and refetches what it shows (a test with a fake clock).
