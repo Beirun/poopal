@@ -23,6 +23,7 @@
 - Q: When a signed-in user logs an entry with no network, should it still be saved? → A: Yes. Save it on the device right away, show it in the history, and send it to the account automatically when the network returns.
 - Q: Should a signed-in user be able to delete their own account from inside the app? → A: Yes. Account settings has a Delete account action with a confirmation step. It removes the user's entries and personal details. Locations they suggested stay, with no name attached.
 - Q: If a user forgets their password, should the app let them reset it by email? → A: Yes. The sign-in form has a Forgot password link. The user enters their email and gets a link to set a new password.
+- Q: For the admin's active-user figure and bar chart, what counts as a user having used the app on a day? → A: A signed-in user counts for a day if they sign in or open the app (or bring it back from the background) at any point that day.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -200,10 +201,10 @@ When an admin is signed in, the Dashboard shows usage analytics in place of the 
 
 1. **Given** an admin is signed in, **When** they open the Dashboard, **Then** it shows the analytics and does not show the poop count card, history, calendar, or personal chart.
 2. **Given** the analytics, **When** they are shown, **Then** four counts are visible: users active today, new users registered today, total locations, and current suggested (pending) locations.
-3. **Given** users signed in or used the app today, **When** the admin views "users active today", **Then** the number equals the count of different users who did so since the start of today.
+3. **Given** users signed in, opened the app, or brought it back from the background today while signed in, **When** the admin views "users active today", **Then** the number equals the count of different users who did so since the start of today, with each user counted once however many times they did it.
 4. **Given** accounts were created today, **When** the admin views "new users today", **Then** the number equals the number of accounts created since the start of today.
 5. **Given** the line chart, **When** the admin views it, **Then** it plots the total number of registered users over time, with time on the horizontal axis and the number of users on the vertical axis.
-6. **Given** the bar chart, **When** the admin selects per day, per month, or per year, **Then** it shows one bar per day, month, or year, and each bar's height is the number of different users who signed in or used the app in that period.
+6. **Given** the bar chart, **When** the admin selects per day, per month, or per year, **Then** it shows one bar per day, month, or year, and each bar's height is the number of different users who were active in that period.
 7. **Given** a day or month with no active users, **When** it is shown in the bar chart, **Then** it has a bar of height zero and not a gap or an error.
 8. **Given** an admin approves or receives a new suggestion, **When** they look at the counts, **Then** "total locations" and "current suggested locations" reflect the change within a minute.
 9. **Given** no users and no locations exist, **When** the admin opens the Dashboard, **Then** every count shows zero and the charts show empty states and not errors.
@@ -355,13 +356,13 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 **Admin Dashboard**
 
 - **FR-058**: When an admin is signed in, the Dashboard MUST show usage analytics in place of the poop count card, history, calendar, and personal chart.
-- **FR-059**: The analytics MUST include a count of users active today, meaning different users who signed in or used the app since the start of today.
+- **FR-059**: The analytics MUST include a count of users active today, meaning different signed-in users who signed in, opened the app, or brought it back from the background since the start of today.
 - **FR-060**: The analytics MUST include a count of new users registered today.
 - **FR-061**: The analytics MUST include a count of total locations, meaning approved locations.
 - **FR-062**: The analytics MUST include a count of current suggested locations, meaning locations still pending.
 - **FR-063**: The analytics MUST include a line chart of the total number of registered users over time, with a per day, per month, and per year view.
-- **FR-064**: The analytics MUST include a bar chart of the number of different users who signed in or used the app, with a per day, per month, and per year view.
-- **FR-065**: The system MUST record, once per user per day, that a signed-in user used the app, so that the active user figures can be calculated.
+- **FR-064**: The analytics MUST include a bar chart of the number of different active users, as defined in FR-059, with a per day, per month, and per year view.
+- **FR-065**: The system MUST record, once per user per day, that a signed-in user signed in, opened the app, or brought it back from the background. If this happens with no network, the record MUST be kept for the day it happened and sent when the network returns.
 - **FR-066**: The analytics MUST show totals and counts only and MUST NOT expose any individual user's activity or personal details.
 - **FR-067**: The analytics figures MUST be no more than one minute out of date.
 
@@ -389,7 +390,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **Poop entry**: One recorded poop. Has a date and time and belongs either to a signed-out device or to a user account. Has a place: Home, Unpinned Location, or a link to the approved toilet location where it happened.
 - **Toilet location**: A pin on the map suggested by a user. Has coordinates, a readable location text, whether it has a bidet, a floor number, nearby landmarks, other details, optional photos, the user who suggested it (removed if that account is deleted), a status (Pending, Approved, or Disapproved), the admin who decided it and when, and an "entered here" number, which is the count of different users with at least one entry linked to it.
 - **Photo**: An image attached to a toilet location.
-- **Activity record**: A record that one signed-in user used the app on one day. It holds only the user and the day, and it feeds the active user figures.
+- **Activity record**: A record that one signed-in user signed in, opened the app, or returned to it on one day. It holds only the user and the day, and it feeds the active user figures.
 
 ## Success Criteria *(mandatory)*
 
@@ -429,7 +430,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - An admin has no personal poop tracking in this version. The "entered here" icon is therefore always grayed out for an admin.
 - "Total locations" means approved locations, and "current suggested locations" means pending ones.
 - "Users registered" on the line chart means the running total of accounts over time, and it uses the same per day, per month, and per year choices as the bar chart. The per day view covers the last 30 days, the per month view covers the last 12 months, and the per year view covers every year since launch.
-- A user counts as active on a day if they signed in or used the app while signed in on that day, and each user counts once per day. Use by signed-out visitors is not counted, since they have no account.
+- A user counts as active on a day if they sign in, open the app, or bring it back from the background while signed in on that day, and each user counts once per day. Taking an action in the app is not required. Use by signed-out visitors is not counted, since they have no account.
 - Admin analytics use one fixed time zone to decide where a day starts. The default is UTC until a different one is chosen.
 - The location text shown in the list comes from the pin's address or place name, and falls back to its coordinates when no address is found.
 - Recording a poop through Log new entry uses the current date and time. Users can correct mistakes by deleting an entry.
