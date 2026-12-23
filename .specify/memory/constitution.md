@@ -1,13 +1,15 @@
 <!--
 SYNC IMPACT REPORT (temporary review scratch; remove before committing this file)
 
-Version change: (template, unversioned) -> 1.0.0 -> 1.1.0 -> 1.2.0 -> 1.3.0 -> 1.4.0
+Version change: (template, unversioned) -> 1.0.0 -> 1.1.0 -> 1.2.0 -> 1.3.0 -> 1.4.0 -> 1.4.1
 Bump rationale: 1.0.0 was the first adoption; every placeholder was unfilled.
   1.1.0 materially expands the Commits section with the full commit-format rules.
   1.2.0 materially expands Branching: main is production, staging is staging, and work flows
   feature branch -> staging -> release branch -> main.
   1.3.0 adds a separate hotfix path: hotfix branch -> main, then merged back into staging.
   1.4.0 adds a Development environment subsection: Docker for supporting services.
+  1.4.1 fills the toolchain from the first plan (resolves TODO(TOOLCHAIN)). Wording only,
+  no principle changes.
 
 Modified principles: none (all new)
   I.   Code Quality
@@ -24,9 +26,7 @@ Deviation from the request:
     names, so the constitution uses `<type>/<task-###>` (for example `feature/task-042`).
     Change the separator in Development Workflow if a different valid form is preferred.
 
-Deferred items:
-  - TODO(TOOLCHAIN): language, framework, formatter, linter, type checker, and test runner
-    are not chosen yet. The first plan must name them; list them here with a PATCH amendment.
+Deferred items: none.
 
 Templates checked, not modified (read at runtime): plan-template.md, spec-template.md,
 tasks-template.md. The plan template's Constitution Check gate picks up the principles below.
@@ -111,9 +111,18 @@ A pull request MAY merge only when all of the following hold:
    constitution.
 5. The plan's Constitution Check passes, or each violation is justified in Complexity Tracking.
 
-Toolchain: TODO(TOOLCHAIN): the language, framework, formatter, linter, type checker, and test
-runner are not chosen yet. The first implementation plan MUST name them. A PATCH amendment
-MUST then list them here, and CI MUST run them.
+Toolchain, chosen in the plan for feature 001 (`specs/001-poop-tracker-toilet-finder/plan.md`):
+
+- Languages: TypeScript in strict mode for the app, the API, and shared code. Rust for the
+  Tauri shell.
+- Formatters: Prettier for TypeScript, Vue, CSS, and JSON. `cargo fmt` for Rust.
+- Linters: ESLint with `eslint-plugin-vue` and `typescript-eslint`. `cargo clippy` for Rust.
+- Type checkers: `vue-tsc` and `tsc`. The Rust compiler.
+- Test runners: Vitest for unit, component, and API integration tests. Playwright for
+  end-to-end tests. `cargo test` for Rust.
+
+CI MUST run all of these on every pull request. Changing a tool in this list needs a PATCH
+amendment that names the replacement.
 
 ### Development environment
 
@@ -242,4 +251,4 @@ This constitution supersedes other practices and informal habits in this reposit
 - Runtime guidance: agent and contributor guidance files MUST NOT contradict this file. When
   they do, this file wins.
 
-**Version**: 1.4.0 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-23
+**Version**: 1.4.1 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-23
