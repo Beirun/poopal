@@ -16,6 +16,7 @@ The API pushes live updates over server-sent events from `GET /v1/events` (see [
 | Event | Signed out | Signed-in user | Admin |
 |-------|-----------|----------------|-------|
 | `location.approved` | Yes | Yes | Yes |
+| `ping` | Yes | Yes | Yes |
 | `location.submitted` | No | Only for their own suggestion | Yes, for every suggestion |
 | `location.decided` | No | Only for their own suggestion | Yes, for every decision |
 | `quota.changed` | No | Yes, for themselves | No |
