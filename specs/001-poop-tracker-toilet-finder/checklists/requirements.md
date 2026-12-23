@@ -40,4 +40,5 @@
   - Admin rules: decisions are final, admins are created outside the app, admin submissions are auto-approved, and admins have no personal poop tracking.
   - Admin analytics definitions: "total locations" counts approved ones, "active" means signed in or used the app while signed in, and the chart ranges are 30 days, 12 months, and all years.
 - The admin rules and analytics definitions above were confirmed by the user on 2026-12-23.
+- The carry-over of signed-out entries into the account on sign-in was confirmed by the user on 2026-12-23.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
