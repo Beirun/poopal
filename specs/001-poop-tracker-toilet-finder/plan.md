@@ -61,7 +61,7 @@ The app is a Tauri 2 shell around a Vue 3 web UI. Signed-out entries live in an 
 | IV. Maintainability and Simplicity | One API, one app, one shared package. Each dependency is justified in research.md with what it replaces, its maintenance status, and its license. The shared package has two callers (app and API). The SQL executor interface has two real implementations (Tauri SQL and SQLite compiled to WebAssembly). Cross-module decisions are recorded in research.md. | Pass |
 | V. Small, Traceable Changes | `tasks.md` will split work into tasks that each fit one small pull request. Branches follow `feature/task-###` and commits follow `commit-format`. | Pass |
 | Development environment | One command each to start, stop, and reset Docker Compose with sample data, documented in the README. The app shell runs on the host. | Pass |
-| Toolchain TODO | This plan names the formatter, linter, type checker, and test runner above. The constitution gets a PATCH amendment to list them (v1.4.1). | Pass, with follow-up |
+| Toolchain TODO | This plan names the formatter, linter, type checker, and test runner above. The constitution lists them as of v1.4.1. | Pass |
 
 No violations, so Complexity Tracking stays empty.
 
