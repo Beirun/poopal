@@ -21,6 +21,7 @@
 ### Session 2026-12-23
 
 - Q: When a signed-in user logs an entry with no network, should it still be saved? → A: Yes. Save it on the device right away, show it in the history, and send it to the account automatically when the network returns.
+- Q: Should a signed-in user be able to delete their own account from inside the app? → A: Yes. Account settings has a Delete account action with a confirmation step. It removes the user's entries and personal details. Locations they suggested stay, with no name attached.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -230,6 +231,10 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 8. **Given** a signed-in user, **When** they open Account settings, **Then** they can view and change their display name and their password.
 9. **Given** an admin account, **When** its owner signs in with the normal sign-in form, **Then** the app shows the admin Dashboard and admin controls without any extra step.
 10. **Given** the sign-up form, **When** anyone signs up, **Then** the new account is always a regular user, and there is no way to choose the admin role.
+11. **Given** a signed-in regular user in Account settings, **When** they tap Delete account, **Then** a confirmation step explains that their entries and personal details will be removed permanently, and asks them to confirm or cancel.
+12. **Given** that confirmation step, **When** the user confirms, **Then** their entries and personal details are removed, they are signed out, and the locations they suggested stay in place with no name attached.
+13. **Given** that confirmation step, **When** the user cancels, **Then** nothing is removed and the user stays signed in.
+14. **Given** an account was deleted, **When** the same email address is used to sign up again, **Then** a new, empty account is created.
 
 ---
 
@@ -247,6 +252,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - An admin confirms a decision while offline: the decision is not applied, and the admin is told it could not be saved.
 - An admin signs out, or loses admin rights, while a confirmation dialog is open: the dialog closes and the decision is cancelled.
 - The confirmation dialog loses focus, for example when the app goes to the background: the countdown continues, and if it runs out the action is cancelled.
+- A user confirms account deletion while offline: nothing is removed, and the user is told it could not be completed.
 - A signed-in user deletes an entry that has not been sent to the account yet: it is removed from the device and never sent.
 - A signed-in user signs out while some entries have not been sent: the app warns how many are waiting and lets the user cancel the sign-out.
 - Sign-in fails because of wrong credentials: a clear error is shown and local entries are untouched.
@@ -360,21 +366,22 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **FR-069**: When no user is signed in, the Logout button MUST be replaced by a row containing Sign in and Sign up buttons.
 - **FR-070**: Turning on dark mode MUST change the whole app to the dark variant immediately, and the choice MUST persist across launches.
 - **FR-071**: Users MUST be able to create an account, sign in, and sign out. Admins MUST use the same sign-in form as everyone else.
-- **FR-072**: Signed-in users MUST be able to view and change their display name and password in Account settings.
-- **FR-073**: After sign-out, the device MUST show only entries that were stored locally while signed out.
+- **FR-072**: Signed-in users MUST be able to view and change their display name and password in Account settings, and to delete their account.
+- **FR-073**: Deleting an account MUST require a confirmation step. It MUST permanently remove the user's entries and personal details and sign them out, and MUST keep the locations they suggested with no name attached. Admin accounts MUST NOT offer this action in the app.
+- **FR-074**: After sign-out, the device MUST show only entries that were stored locally while signed out.
 
 **Development environment**
 
-- **FR-074**: A developer MUST be able to start every supporting service the app needs during development (the shared database and any backend services) with one command, using Docker, without installing those services by hand.
-- **FR-075**: The development environment MUST start with the database set up and filled with sample data: a test regular account, a test admin account, a handful of approved toilet locations, and several pending suggestions, so every screen can be tried right away.
-- **FR-076**: A developer MUST be able to stop the environment with one command and reset it to the sample-data state with one command.
-- **FR-077**: The steps to start, stop, and reset the environment MUST be written down in the project's README.
+- **FR-075**: A developer MUST be able to start every supporting service the app needs during development (the shared database and any backend services) with one command, using Docker, without installing those services by hand.
+- **FR-076**: The development environment MUST start with the database set up and filled with sample data: a test regular account, a test admin account, a handful of approved toilet locations, and several pending suggestions, so every screen can be tried right away.
+- **FR-077**: A developer MUST be able to stop the environment with one command and reset it to the sample-data state with one command.
+- **FR-078**: The steps to start, stop, and reset the environment MUST be written down in the project's README.
 
 ### Key Entities
 
 - **User account**: A person who signed up. Has a display name, sign-in credentials, and a role of regular user or admin. Owns their poop entries and suggested locations.
 - **Poop entry**: One recorded poop. Has a date and time and belongs either to a signed-out device or to a user account. Has a place: Home, Unpinned Location, or a link to the approved toilet location where it happened.
-- **Toilet location**: A pin on the map suggested by a user. Has coordinates, a readable location text, whether it has a bidet, a floor number, nearby landmarks, other details, optional photos, the user who suggested it, a status (Pending, Approved, or Disapproved), the admin who decided it and when, and an "entered here" number, which is the count of different users with at least one entry linked to it.
+- **Toilet location**: A pin on the map suggested by a user. Has coordinates, a readable location text, whether it has a bidet, a floor number, nearby landmarks, other details, optional photos, the user who suggested it (removed if that account is deleted), a status (Pending, Approved, or Disapproved), the admin who decided it and when, and an "entered here" number, which is the count of different users with at least one entry linked to it.
 - **Photo**: An image attached to a toilet location.
 - **Activity record**: A record that one signed-in user used the app on one day. It holds only the user and the day, and it feeds the active user figures.
 
@@ -400,7 +407,8 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **SC-016**: In 100% of openings, the Log new entry drawer lists Home first and Unpinned Location second.
 - **SC-017**: In 100% of openings, the pinned toilets in the drawer are ordered from nearest to farthest, with no ordering mistakes.
 - **SC-018**: 0 regular or signed-out users can see admin analytics or apply a decision to a suggestion.
-- **SC-019**: 100% of entries a signed-in user saves with no network reach the account after the network returns, with none lost or duplicated.
+- **SC-019**: After a user confirms account deletion, 100% of their entries and personal details are gone, and 100% of the locations they suggested remain with no name attached.
+- **SC-020**: 100% of entries a signed-in user saves with no network reach the account after the network returns, with none lost or duplicated.
 
 ## Assumptions
 
@@ -423,6 +431,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - A user who is not signed in can pick a pinned toilet in the drawer. Such an entry counts toward that toilet's "entered here" number only once it belongs to an account, after sign-in.
 - The "entered here" number counts different users with at least one linked entry. Removing the last linked entry of a user lowers it by one. An entry still waiting to be sent counts only after it reaches the account.
 - The Add button in the Unpinned Location dialog leads to the sign-in prompt for signed-out users, since adding a location needs an account.
+- When an account is deleted, its entries stop counting toward any toilet's "entered here" number, and the analytics count only accounts that still exist. Admin accounts are removed by the project team, not in the app.
 - A location added after an Unpinned Location entry stays pending until an admin approves it, so it cannot be linked to the earlier entry.
 - The history list follows the same period as the summary card.
 - The tracking chart shows one point per day for each period. A yearly chart therefore has a point for each day of the year.
