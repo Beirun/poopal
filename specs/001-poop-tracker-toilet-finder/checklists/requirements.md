@@ -31,7 +31,7 @@
 
 ## Notes
 
-- The Input line quotes the original request word for word, so it still names the chosen technologies. The requirements, scenarios, and success criteria do not, with one exception: FR-076 names Docker because the request asked for it by name.
+- The Input line quotes the original request word for word, so it still names the chosen technologies. The requirements, scenarios, and success criteria do not, with one exception: FR-077 names Docker because the request asked for it by name.
 - No clarification markers were needed. The gaps below were filled with defaults and recorded under Assumptions. Review them first:
   - Signed-out entries are carried into the account on sign-in.
   - Sign-in is required for shared actions (suggest a location, decide a suggestion).

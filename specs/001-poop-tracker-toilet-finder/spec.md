@@ -24,6 +24,7 @@
 - Q: Should a signed-in user be able to delete their own account from inside the app? → A: Yes. Account settings has a Delete account action with a confirmation step. It removes the user's entries and personal details. Locations they suggested stay, with no name attached.
 - Q: If a user forgets their password, should the app let them reset it by email? → A: Yes. The sign-in form has a Forgot password link. The user enters their email and gets a link to set a new password.
 - Q: For the admin's active-user figure and bar chart, what counts as a user having used the app on a day? → A: A signed-in user counts for a day if they sign in or open the app (or bring it back from the background) at any point that day.
+- Q: Should one user be limited in how many suggestions can wait for admin review at once? → A: Yes. At most 5 pending suggestions per user. At the limit, the add button is grayed out, and tapping it shows a tooltip that explains the limit. The user can add again once one is decided.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -72,6 +73,7 @@ When a user taps Log new entry, a drawer asks where they are. The list starts wi
 13. **Given** the drawer is open, **When** the user closes it without saving, **Then** no entry is created.
 14. **Given** an entry saved as Unpinned Location, **When** the user later suggests a toilet in its place, **Then** the entry stays Unpinned Location and is not linked to the new suggestion.
 15. **Given** a signed-in user with no network, **When** they save an entry, **Then** it is saved on the device and appears in the history and counts right away, and it is sent to their account automatically once the network returns, without being lost or duplicated.
+16. **Given** a user who has 5 suggestions waiting for review and has saved an Unpinned Location entry, **When** they tap Add, **Then** the Map tab opens, the add flow does not start, and the grayed-out add button shows its limit tooltip.
 
 ---
 
@@ -140,6 +142,10 @@ A signed-in user taps the add button, drops a pin where a toilet is, fills in a 
 9. **Given** a user who is not signed in, **When** they tap the add button, **Then** they are asked to sign in and the add flow does not start.
 10. **Given** submission fails, **When** the user taps "Add Location", **Then** the form stays open with everything they entered, and an error message explains what to do.
 11. **Given** an admin who submits a location, **When** it is saved, **Then** it is approved immediately and shows on the map.
+12. **Given** a signed-in regular user who has 5 suggestions waiting for review, **When** they view the Map tab, **Then** the add button is grayed out.
+13. **Given** that grayed-out add button, **When** the user taps it, **Then** a tooltip appears saying they have 5 suggestions waiting and can add another once one is decided, the add flow does not start, and the tooltip closes when the user taps elsewhere.
+14. **Given** a user at the limit, **When** an admin approves or disapproves one of their suggestions, **Then** the add button returns to normal within a couple of seconds, with no refresh.
+15. **Given** an admin, **When** they view the Map tab, **Then** their add button is never grayed out, however many locations they have added.
 
 ---
 
@@ -257,6 +263,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - An admin confirms a decision while offline: the decision is not applied, and the admin is told it could not be saved.
 - An admin signs out, or loses admin rights, while a confirmation dialog is open: the dialog closes and the decision is cancelled.
 - The confirmation dialog loses focus, for example when the app goes to the background: the countdown continues, and if it runs out the action is cancelled.
+- Suggestions are sent from two devices at the same moment and the user is at the limit: the one that goes over is rejected with the limit message, and the form keeps what the user entered.
 - A user asks for a password reset while offline: the request is not sent and the user is told to try again with a network connection.
 - A user confirms account deletion while offline: nothing is removed, and the user is told it could not be completed.
 - A signed-in user deletes an entry that has not been sent to the account yet: it is removed from the device and never sent.
@@ -298,7 +305,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **FR-019**: When the device's location is unavailable, no approved toilets are nearby, or there is no network, the list MUST show only Home and Unpinned Location with a short note, and saving MUST still work.
 - **FR-020**: Saving MUST create one entry, close the drawer, and add the entry to the history and the card count. Repeated taps on Save entry MUST NOT create more than one entry.
 - **FR-021**: After an entry is saved with Unpinned Location, the app MUST show a dialog asking whether to add and pin a location, with an Add button and a No Thanks button.
-- **FR-022**: Tapping Add MUST open the Map tab and start the add flow exactly as if the add button had been tapped. For a user who is not signed in, it MUST ask them to sign in instead. Tapping No Thanks MUST close the dialog and change nothing.
+- **FR-022**: Tapping Add MUST open the Map tab and start the add flow exactly as if the add button had been tapped, unless the user is at the suggestion limit, in which case the add flow does not start and the grayed-out add button shows its tooltip. For a user who is not signed in, it MUST ask them to sign in instead. Tapping No Thanks MUST close the dialog and change nothing.
 - **FR-023**: An entry saved as Unpinned Location MUST stay Unpinned Location. The system MUST NOT link it to a location suggested later.
 
 **Dashboard: storage and accounts**
@@ -326,63 +333,64 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 **Map: suggesting locations**
 
 - **FR-037**: Only signed-in users MUST be able to suggest a toilet location. A signed-out user who tries MUST be asked to sign in.
-- **FR-038**: A floating button at the bottom right, showing a toilet with a small plus, MUST start the add flow.
-- **FR-039**: When the add flow starts, the button icon MUST change to an X, the search bar, the locations button, and the tab bar MUST slide out of view, and a prompt in the center of the screen MUST ask the user to pin a location.
-- **FR-040**: The user MUST be able to place a pin by tapping the map and to move it by tapping elsewhere. Once a pin exists, the button icon MUST change to a checkmark.
-- **FR-041**: Tapping the X MUST cancel the flow, discard the pin, and restore all hidden controls.
-- **FR-042**: Tapping the checkmark MUST open a full-screen drawer with a form containing: a has-bidet checkbox, a floor number, a nearby field, an other-details field, optional photos, and a full-width "Add Location" button at the bottom.
-- **FR-043**: The pin MUST be the only required input. All form fields and photos MUST be optional.
-- **FR-044**: On success, the system MUST save the location as a pending suggestion, close the drawer, show a toast from the top saying it was submitted for approval, and restore all hidden controls. A pending suggestion MUST NOT appear on the map.
-- **FR-045**: A location submitted by an admin MUST be approved immediately.
-- **FR-046**: On failure, the system MUST keep the drawer open with the user's input intact and show an error message.
+- **FR-038**: A regular user MUST NOT have more than 5 suggestions waiting for review at once. At the limit, the add button MUST be grayed out. Tapping it MUST show a tooltip that explains the limit and MUST NOT start the add flow. When one of the user's suggestions is decided, the button MUST return to normal without a refresh. Admins MUST NOT be limited. The server MUST enforce the limit, so that suggestions sent from two devices at once cannot exceed it.
+- **FR-039**: A floating button at the bottom right, showing a toilet with a small plus, MUST start the add flow.
+- **FR-040**: When the add flow starts, the button icon MUST change to an X, the search bar, the locations button, and the tab bar MUST slide out of view, and a prompt in the center of the screen MUST ask the user to pin a location.
+- **FR-041**: The user MUST be able to place a pin by tapping the map and to move it by tapping elsewhere. Once a pin exists, the button icon MUST change to a checkmark.
+- **FR-042**: Tapping the X MUST cancel the flow, discard the pin, and restore all hidden controls.
+- **FR-043**: Tapping the checkmark MUST open a full-screen drawer with a form containing: a has-bidet checkbox, a floor number, a nearby field, an other-details field, optional photos, and a full-width "Add Location" button at the bottom.
+- **FR-044**: The pin MUST be the only required input. All form fields and photos MUST be optional.
+- **FR-045**: On success, the system MUST save the location as a pending suggestion, close the drawer, show a toast from the top saying it was submitted for approval, and restore all hidden controls. A pending suggestion MUST NOT appear on the map.
+- **FR-046**: A location submitted by an admin MUST be approved immediately.
+- **FR-047**: On failure, the system MUST keep the drawer open with the user's input intact and show an error message.
 
 **Locations list**
 
-- **FR-047**: A floating circular icon button to the left of the search bar MUST open a full-screen drawer listing locations.
-- **FR-048**: For a regular user, the list MUST contain all approved locations and the user's own suggestions in any status. For an admin, it MUST contain all locations, with pending suggestions first. For a signed-out visitor, it MUST contain all approved locations.
-- **FR-049**: Each row MUST show a toilet icon and the location text, and MUST truncate the text with an ellipsis when it is too long. A regular user's row MUST also show its status: Pending, Approved, or Disapproved.
-- **FR-050**: Tapping a row MUST replace the drawer content with that location's details: a map showing the pin, the has-bidet answer, floor number, nearby, other details, photos, and status, plus a back button that returns to the list.
-- **FR-051**: Status changes MUST appear on every open list in real time, without a manual refresh.
+- **FR-048**: A floating circular icon button to the left of the search bar MUST open a full-screen drawer listing locations.
+- **FR-049**: For a regular user, the list MUST contain all approved locations and the user's own suggestions in any status. For an admin, it MUST contain all locations, with pending suggestions first. For a signed-out visitor, it MUST contain all approved locations.
+- **FR-050**: Each row MUST show a toilet icon and the location text, and MUST truncate the text with an ellipsis when it is too long. A regular user's row MUST also show its status: Pending, Approved, or Disapproved.
+- **FR-051**: Tapping a row MUST replace the drawer content with that location's details: a map showing the pin, the has-bidet answer, floor number, nearby, other details, photos, and status, plus a back button that returns to the list.
+- **FR-052**: Status changes MUST appear on every open list in real time, without a manual refresh.
 
 **Admin review**
 
-- **FR-052**: In an admin's list, each pending suggestion MUST show a check button, which approves it, and an X button, which disapproves it. Locations that are already decided MUST show their status and no buttons. No other role MUST see these buttons.
-- **FR-053**: Tapping check or X MUST open a confirmation dialog that names the location, states whether it will be approved or disapproved, and has a Proceed button, a Cancel button, and a progress bar that counts down from 10 seconds.
-- **FR-054**: Tapping Proceed before the countdown ends MUST apply the decision and close the dialog. Tapping Cancel MUST close the dialog and change nothing. When the countdown reaches zero, the dialog MUST close by itself and the action MUST be cancelled, with nothing changed.
-- **FR-055**: Approving a suggestion MUST make the location visible on the map to everyone. Disapproving a suggestion MUST keep it off the map for good, and MUST leave it visible to its submitter with a Disapproved status.
-- **FR-056**: Only one admin decision MUST apply to a suggestion. If another admin decides first, a later confirmation MUST change nothing and tell the admin that it was already decided.
-- **FR-057**: Only one confirmation dialog MUST be open at a time.
+- **FR-053**: In an admin's list, each pending suggestion MUST show a check button, which approves it, and an X button, which disapproves it. Locations that are already decided MUST show their status and no buttons. No other role MUST see these buttons.
+- **FR-054**: Tapping check or X MUST open a confirmation dialog that names the location, states whether it will be approved or disapproved, and has a Proceed button, a Cancel button, and a progress bar that counts down from 10 seconds.
+- **FR-055**: Tapping Proceed before the countdown ends MUST apply the decision and close the dialog. Tapping Cancel MUST close the dialog and change nothing. When the countdown reaches zero, the dialog MUST close by itself and the action MUST be cancelled, with nothing changed.
+- **FR-056**: Approving a suggestion MUST make the location visible on the map to everyone. Disapproving a suggestion MUST keep it off the map for good, and MUST leave it visible to its submitter with a Disapproved status.
+- **FR-057**: Only one admin decision MUST apply to a suggestion. If another admin decides first, a later confirmation MUST change nothing and tell the admin that it was already decided.
+- **FR-058**: Only one confirmation dialog MUST be open at a time.
 
 **Admin Dashboard**
 
-- **FR-058**: When an admin is signed in, the Dashboard MUST show usage analytics in place of the poop count card, history, calendar, and personal chart.
-- **FR-059**: The analytics MUST include a count of users active today, meaning different signed-in users who signed in, opened the app, or brought it back from the background since the start of today.
-- **FR-060**: The analytics MUST include a count of new users registered today.
-- **FR-061**: The analytics MUST include a count of total locations, meaning approved locations.
-- **FR-062**: The analytics MUST include a count of current suggested locations, meaning locations still pending.
-- **FR-063**: The analytics MUST include a line chart of the total number of registered users over time, with a per day, per month, and per year view.
-- **FR-064**: The analytics MUST include a bar chart of the number of different active users, as defined in FR-059, with a per day, per month, and per year view.
-- **FR-065**: The system MUST record, once per user per day, that a signed-in user signed in, opened the app, or brought it back from the background. If this happens with no network, the record MUST be kept for the day it happened and sent when the network returns.
-- **FR-066**: The analytics MUST show totals and counts only and MUST NOT expose any individual user's activity or personal details.
-- **FR-067**: The analytics figures MUST be no more than one minute out of date.
+- **FR-059**: When an admin is signed in, the Dashboard MUST show usage analytics in place of the poop count card, history, calendar, and personal chart.
+- **FR-060**: The analytics MUST include a count of users active today, meaning different signed-in users who signed in, opened the app, or brought it back from the background since the start of today.
+- **FR-061**: The analytics MUST include a count of new users registered today.
+- **FR-062**: The analytics MUST include a count of total locations, meaning approved locations.
+- **FR-063**: The analytics MUST include a count of current suggested locations, meaning locations still pending.
+- **FR-064**: The analytics MUST include a line chart of the total number of registered users over time, with a per day, per month, and per year view.
+- **FR-065**: The analytics MUST include a bar chart of the number of different active users, as defined in FR-060, with a per day, per month, and per year view.
+- **FR-066**: The system MUST record, once per user per day, that a signed-in user signed in, opened the app, or brought it back from the background. If this happens with no network, the record MUST be kept for the day it happened and sent when the network returns.
+- **FR-067**: The analytics MUST show totals and counts only and MUST NOT expose any individual user's activity or personal details.
+- **FR-068**: The analytics figures MUST be no more than one minute out of date.
 
 **Settings and accounts**
 
-- **FR-068**: The Settings tab MUST list Account settings, a dark mode switch, and a full-width Logout button.
-- **FR-069**: When no user is signed in, the Logout button MUST be replaced by a row containing Sign in and Sign up buttons.
-- **FR-070**: Turning on dark mode MUST change the whole app to the dark variant immediately, and the choice MUST persist across launches.
-- **FR-071**: Users MUST be able to create an account, sign in, and sign out. Admins MUST use the same sign-in form as everyone else.
-- **FR-072**: The sign-in form MUST offer a Forgot password link. It MUST email a single-use reset link to the address entered, and MUST show the same confirmation message whether or not an account exists for that address. Opening a valid link MUST let the user set a new password, and the old password MUST stop working. A used or expired link MUST be rejected with an offer to send a new one.
-- **FR-073**: Signed-in users MUST be able to view and change their display name and password in Account settings, and to delete their account.
-- **FR-074**: Deleting an account MUST require a confirmation step. It MUST permanently remove the user's entries and personal details and sign them out, and MUST keep the locations they suggested with no name attached. Admin accounts MUST NOT offer this action in the app.
-- **FR-075**: After sign-out, the device MUST show only entries that were stored locally while signed out.
+- **FR-069**: The Settings tab MUST list Account settings, a dark mode switch, and a full-width Logout button.
+- **FR-070**: When no user is signed in, the Logout button MUST be replaced by a row containing Sign in and Sign up buttons.
+- **FR-071**: Turning on dark mode MUST change the whole app to the dark variant immediately, and the choice MUST persist across launches.
+- **FR-072**: Users MUST be able to create an account, sign in, and sign out. Admins MUST use the same sign-in form as everyone else.
+- **FR-073**: The sign-in form MUST offer a Forgot password link. It MUST email a single-use reset link to the address entered, and MUST show the same confirmation message whether or not an account exists for that address. Opening a valid link MUST let the user set a new password, and the old password MUST stop working. A used or expired link MUST be rejected with an offer to send a new one.
+- **FR-074**: Signed-in users MUST be able to view and change their display name and password in Account settings, and to delete their account.
+- **FR-075**: Deleting an account MUST require a confirmation step. It MUST permanently remove the user's entries and personal details and sign them out, and MUST keep the locations they suggested with no name attached. Admin accounts MUST NOT offer this action in the app.
+- **FR-076**: After sign-out, the device MUST show only entries that were stored locally while signed out.
 
 **Development environment**
 
-- **FR-076**: A developer MUST be able to start every supporting service the app needs during development (the shared database and any backend services) with one command, using Docker, without installing those services by hand.
-- **FR-077**: The development environment MUST start with the database set up and filled with sample data: a test regular account, a test admin account, a handful of approved toilet locations, and several pending suggestions, so every screen can be tried right away.
-- **FR-078**: A developer MUST be able to stop the environment with one command and reset it to the sample-data state with one command.
-- **FR-079**: The steps to start, stop, and reset the environment MUST be written down in the project's README.
+- **FR-077**: A developer MUST be able to start every supporting service the app needs during development (the shared database and any backend services) with one command, using Docker, without installing those services by hand.
+- **FR-078**: The development environment MUST start with the database set up and filled with sample data: a test regular account, a test admin account, a handful of approved toilet locations, and several pending suggestions, so every screen can be tried right away.
+- **FR-079**: A developer MUST be able to stop the environment with one command and reset it to the sample-data state with one command.
+- **FR-080**: The steps to start, stop, and reset the environment MUST be written down in the project's README.
 
 ### Key Entities
 
@@ -416,7 +424,8 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **SC-018**: 0 regular or signed-out users can see admin analytics or apply a decision to a suggestion.
 - **SC-019**: After a user confirms account deletion, 100% of their entries and personal details are gone, and 100% of the locations they suggested remain with no name attached.
 - **SC-020**: A user who forgot their password can set a new one in under 3 minutes from tapping Forgot password, not counting email delivery time.
-- **SC-021**: 100% of entries a signed-in user saves with no network reach the account after the network returns, with none lost or duplicated.
+- **SC-021**: 0 regular users ever have more than 5 suggestions waiting for review at the same time.
+- **SC-022**: 100% of entries a signed-in user saves with no network reach the account after the network returns, with none lost or duplicated.
 
 ## Assumptions
 
@@ -432,6 +441,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - "Users registered" on the line chart means the running total of accounts over time, and it uses the same per day, per month, and per year choices as the bar chart. The per day view covers the last 30 days, the per month view covers the last 12 months, and the per year view covers every year since launch.
 - A user counts as active on a day if they sign in, open the app, or bring it back from the background while signed in on that day, and each user counts once per day. Taking an action in the app is not required. Use by signed-out visitors is not counted, since they have no account.
 - Admin analytics use one fixed time zone to decide where a day starts. The default is UTC until a different one is chosen.
+- The limit of 5 counts only pending suggestions. Approved and disapproved ones do not count. The number is fixed in this version.
 - The location text shown in the list comes from the pin's address or place name, and falls back to its coordinates when no address is found.
 - Recording a poop through Log new entry uses the current date and time. Users can correct mistakes by deleting an entry.
 - The Log new entry drawer has no place chosen at first, so each entry involves a deliberate choice. Home and Unpinned Location are always available, so a missing toilet never blocks logging.
