@@ -22,6 +22,7 @@
 
 - Q: When a signed-in user logs an entry with no network, should it still be saved? → A: Yes. Save it on the device right away, show it in the history, and send it to the account automatically when the network returns.
 - Q: Should a signed-in user be able to delete their own account from inside the app? → A: Yes. Account settings has a Delete account action with a confirmation step. It removes the user's entries and personal details. Locations they suggested stay, with no name attached.
+- Q: If a user forgets their password, should the app let them reset it by email? → A: Yes. The sign-in form has a Forgot password link. The user enters their email and gets a link to set a new password.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -235,6 +236,9 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 12. **Given** that confirmation step, **When** the user confirms, **Then** their entries and personal details are removed, they are signed out, and the locations they suggested stay in place with no name attached.
 13. **Given** that confirmation step, **When** the user cancels, **Then** nothing is removed and the user stays signed in.
 14. **Given** an account was deleted, **When** the same email address is used to sign up again, **Then** a new, empty account is created.
+15. **Given** the sign-in form, **When** the user taps Forgot password and enters their email address, **Then** the app says that if an account exists for that address, an email with a reset link was sent. The message is the same whether or not an account exists.
+16. **Given** a reset email, **When** the user opens its link and sets a new password, **Then** the password changes, the old password stops working, and the user can sign in with the new one.
+17. **Given** a reset link that has already been used or has expired, **When** the user opens it, **Then** the app says the link is no longer valid and offers to send a new one.
 
 ---
 
@@ -252,6 +256,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - An admin confirms a decision while offline: the decision is not applied, and the admin is told it could not be saved.
 - An admin signs out, or loses admin rights, while a confirmation dialog is open: the dialog closes and the decision is cancelled.
 - The confirmation dialog loses focus, for example when the app goes to the background: the countdown continues, and if it runs out the action is cancelled.
+- A user asks for a password reset while offline: the request is not sent and the user is told to try again with a network connection.
 - A user confirms account deletion while offline: nothing is removed, and the user is told it could not be completed.
 - A signed-in user deletes an entry that has not been sent to the account yet: it is removed from the device and never sent.
 - A signed-in user signs out while some entries have not been sent: the app warns how many are waiting and lets the user cancel the sign-out.
@@ -366,16 +371,17 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **FR-069**: When no user is signed in, the Logout button MUST be replaced by a row containing Sign in and Sign up buttons.
 - **FR-070**: Turning on dark mode MUST change the whole app to the dark variant immediately, and the choice MUST persist across launches.
 - **FR-071**: Users MUST be able to create an account, sign in, and sign out. Admins MUST use the same sign-in form as everyone else.
-- **FR-072**: Signed-in users MUST be able to view and change their display name and password in Account settings, and to delete their account.
-- **FR-073**: Deleting an account MUST require a confirmation step. It MUST permanently remove the user's entries and personal details and sign them out, and MUST keep the locations they suggested with no name attached. Admin accounts MUST NOT offer this action in the app.
-- **FR-074**: After sign-out, the device MUST show only entries that were stored locally while signed out.
+- **FR-072**: The sign-in form MUST offer a Forgot password link. It MUST email a single-use reset link to the address entered, and MUST show the same confirmation message whether or not an account exists for that address. Opening a valid link MUST let the user set a new password, and the old password MUST stop working. A used or expired link MUST be rejected with an offer to send a new one.
+- **FR-073**: Signed-in users MUST be able to view and change their display name and password in Account settings, and to delete their account.
+- **FR-074**: Deleting an account MUST require a confirmation step. It MUST permanently remove the user's entries and personal details and sign them out, and MUST keep the locations they suggested with no name attached. Admin accounts MUST NOT offer this action in the app.
+- **FR-075**: After sign-out, the device MUST show only entries that were stored locally while signed out.
 
 **Development environment**
 
-- **FR-075**: A developer MUST be able to start every supporting service the app needs during development (the shared database and any backend services) with one command, using Docker, without installing those services by hand.
-- **FR-076**: The development environment MUST start with the database set up and filled with sample data: a test regular account, a test admin account, a handful of approved toilet locations, and several pending suggestions, so every screen can be tried right away.
-- **FR-077**: A developer MUST be able to stop the environment with one command and reset it to the sample-data state with one command.
-- **FR-078**: The steps to start, stop, and reset the environment MUST be written down in the project's README.
+- **FR-076**: A developer MUST be able to start every supporting service the app needs during development (the shared database and any backend services) with one command, using Docker, without installing those services by hand.
+- **FR-077**: The development environment MUST start with the database set up and filled with sample data: a test regular account, a test admin account, a handful of approved toilet locations, and several pending suggestions, so every screen can be tried right away.
+- **FR-078**: A developer MUST be able to stop the environment with one command and reset it to the sample-data state with one command.
+- **FR-079**: The steps to start, stop, and reset the environment MUST be written down in the project's README.
 
 ### Key Entities
 
@@ -408,7 +414,8 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **SC-017**: In 100% of openings, the pinned toilets in the drawer are ordered from nearest to farthest, with no ordering mistakes.
 - **SC-018**: 0 regular or signed-out users can see admin analytics or apply a decision to a suggestion.
 - **SC-019**: After a user confirms account deletion, 100% of their entries and personal details are gone, and 100% of the locations they suggested remain with no name attached.
-- **SC-020**: 100% of entries a signed-in user saves with no network reach the account after the network returns, with none lost or duplicated.
+- **SC-020**: A user who forgot their password can set a new one in under 3 minutes from tapping Forgot password, not counting email delivery time.
+- **SC-021**: 100% of entries a signed-in user saves with no network reach the account after the network returns, with none lost or duplicated.
 
 ## Assumptions
 
@@ -438,6 +445,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - Weeks start on the first day used by the device's locale. Days in tracking views follow the device's local time zone.
 - Anything that changes shared data (suggesting a location, deciding a suggestion) needs a signed-in user. Reading approved shared data does not.
 - Signing in uses an email address and password. Other sign-in methods are out of scope for this version.
+- A password reset link works once and is valid for 1 hour. Email verification at sign-up is out of scope for this version.
 - Photos are limited in number and size per location. The default is up to 5 photos per location.
 - Dark mode is a manual switch. Following the device's appearance setting automatically is out of scope.
 - Docker (with Docker Compose) is the standard way to run the supporting services during development. The native app shell and its mobile toolchains run on the developer's own machine, since they need the host's windowing system and device tools. The local on-device database also runs inside the app and needs no container.
