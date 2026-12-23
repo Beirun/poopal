@@ -16,6 +16,12 @@
 
 **Update 3**: "in the dashboard, there's a Log new Entry button that adds a new log. this will use a drawer that appears from the bottom, in that drawer, the user will be prompted to where. it's either Home, Unpinned Location, or a the nearest pinned location. the Home and Unpinned Location are not linked to the locations. they are treated as somewhat placeholders if the user cant find the correct location. the Home and Unpinned Location are always the first 2 in the list. this drawer is similar to suggestions location drawer, but it shows the list of nearest locations instead. there will be a Save entry button in the bottom, full width. and if the user selects the Unpinned Location, after saving the entry, a dialog will appear to either add and pin a location. if Add, then it will redirect to the add button in the maps tab. if No Thanks, then it will just close."
 
+## Clarifications
+
+### Session 2026-12-23
+
+- Q: When a signed-in user logs an entry with no network, should it still be saved? → A: Yes. Save it on the device right away, show it in the history, and send it to the account automatically when the network returns.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Log poops and see how many I have had (Priority: P1)
@@ -62,6 +68,7 @@ When a user taps Log new entry, a drawer asks where they are. The list starts wi
 12. **Given** the device's location is unavailable, no approved toilets are nearby, or there is no network, **When** the drawer opens, **Then** the list shows only Home and Unpinned Location with a short note, and the user can still save an entry.
 13. **Given** the drawer is open, **When** the user closes it without saving, **Then** no entry is created.
 14. **Given** an entry saved as Unpinned Location, **When** the user later suggests a toilet in its place, **Then** the entry stays Unpinned Location and is not linked to the new suggestion.
+15. **Given** a signed-in user with no network, **When** they save an entry, **Then** it is saved on the device and appears in the history and counts right away, and it is sent to their account automatically once the network returns, without being lost or duplicated.
 
 ---
 
@@ -240,6 +247,8 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - An admin confirms a decision while offline: the decision is not applied, and the admin is told it could not be saved.
 - An admin signs out, or loses admin rights, while a confirmation dialog is open: the dialog closes and the decision is cancelled.
 - The confirmation dialog loses focus, for example when the app goes to the background: the countdown continues, and if it runs out the action is cancelled.
+- A signed-in user deletes an entry that has not been sent to the account yet: it is removed from the device and never sent.
+- A signed-in user signs out while some entries have not been sent: the app warns how many are waiting and lets the user cancel the sign-out.
 - Sign-in fails because of wrong credentials: a clear error is shown and local entries are untouched.
 - A user deletes their entries at a toilet one by one: the icon turns gray, and N goes down by one, only when the last one is gone. The count never goes below zero or counts one user twice.
 - The admin taps check or X repeatedly: only one dialog opens at a time.
@@ -283,7 +292,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 **Dashboard: storage and accounts**
 
 - **FR-024**: Entries made while signed out MUST be stored on the device and MUST remain available after the app restarts and without a network connection.
-- **FR-025**: Entries made while signed in MUST be stored in the user's account and be available on any device where the user signs in.
+- **FR-025**: Entries made while signed in MUST be stored in the user's account and be available on any device where the user signs in. When there is no network, the entry MUST be saved on the device, shown in the history and counts immediately, and sent to the account automatically once the network returns, without losing or duplicating any.
 - **FR-026**: When a user signs in or signs up on a device that holds locally stored entries, the system MUST add those entries to the account without losing or duplicating any.
 
 **Roles**
@@ -391,6 +400,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **SC-016**: In 100% of openings, the Log new entry drawer lists Home first and Unpinned Location second.
 - **SC-017**: In 100% of openings, the pinned toilets in the drawer are ordered from nearest to farthest, with no ordering mistakes.
 - **SC-018**: 0 regular or signed-out users can see admin analytics or apply a decision to a suggestion.
+- **SC-019**: 100% of entries a signed-in user saves with no network reach the account after the network returns, with none lost or duplicated.
 
 ## Assumptions
 
@@ -411,7 +421,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - The Log new entry drawer has no place chosen at first, so each entry involves a deliberate choice. Home and Unpinned Location are always available, so a missing toilet never blocks logging.
 - The drawer lists up to 10 nearest approved locations and measures distance from the device's current position. It needs no network to show Home and Unpinned Location, so signed-out logging still works offline.
 - A user who is not signed in can pick a pinned toilet in the drawer. Such an entry counts toward that toilet's "entered here" number only once it belongs to an account, after sign-in.
-- The "entered here" number counts different users with at least one linked entry. Removing the last linked entry of a user lowers it by one.
+- The "entered here" number counts different users with at least one linked entry. Removing the last linked entry of a user lowers it by one. An entry still waiting to be sent counts only after it reaches the account.
 - The Add button in the Unpinned Location dialog leads to the sign-in prompt for signed-out users, since adding a location needs an account.
 - A location added after an Unpinned Location entry stays pending until an admin approves it, so it cannot be linked to the earlier entry.
 - The history list follows the same period as the summary card.
@@ -423,5 +433,5 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - Dark mode is a manual switch. Following the device's appearance setting automatically is out of scope.
 - Docker (with Docker Compose) is the standard way to run the supporting services during development. The native app shell and its mobile toolchains run on the developer's own machine, since they need the host's windowing system and device tools. The local on-device database also runs inside the app and needs no container.
 - Docker covers local development only. How the app and its services are hosted in production is decided later.
-- The Map, the locations list, the admin Dashboard, and all other shared data need a network connection. Only the tracking Dashboard works offline.
+- The Map, the locations list, the admin Dashboard, and all other shared data need a network connection. Only the tracking Dashboard works offline, for signed-out users and for signed-in users, whose entries are sent to the account once the network returns.
 - Translations into other languages, push notifications, editing a location after it is added, reversing a decision, and reporting or removing other users' locations are out of scope for this version.
