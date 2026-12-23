@@ -34,7 +34,7 @@
 - The Input line quotes the original request word for word, so it still names the chosen technologies. The requirements, scenarios, and success criteria do not, with one exception: FR-074 names Docker because the request asked for it by name.
 - No clarification markers were needed. The gaps below were filled with defaults and recorded under Assumptions. Review them first:
   - Signed-out entries are carried into the account on sign-in.
-  - Sign-in is required for shared actions (suggest a location, "entered here").
+  - Sign-in is required for shared actions (suggest a location, decide a suggestion).
   - Toilet locations come only from user suggestions that an admin approves, with no pre-loaded dataset.
   - Admin rules: decisions are final, admins are created outside the app, admin submissions are auto-approved, and admins have no personal poop tracking.
   - Admin analytics definitions: "total locations" counts approved ones, "active" means signed in or used the app while signed in, and the chart ranges are 30 days, 12 months, and all years.
@@ -44,7 +44,7 @@
   - Nothing is preselected, and Save entry stays disabled until a place is chosen.
   - The drawer shows up to 10 nearest approved locations.
   - Signed-out users can pick a pinned toilet, and it counts toward that toilet's number once the entry joins an account.
-  - "Entered here" counts different users with at least one linked entry. Tapping the active icon removes that user's most recent linked entry.
+  - "Entered here" counts different users with at least one linked entry. The icon is a display only (not a button): active when the viewer has a linked entry, grayed out otherwise. Entries are created only through Log new entry and removed by deleting them from the history.
   - Add in the Unpinned Location dialog sends a signed-out user to sign-in.
   - An Unpinned Location entry is never linked to a location added afterward.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.

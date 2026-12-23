@@ -87,22 +87,22 @@ Below the history, the user sees a calendar that marks the days they pooped and 
 
 ### User Story 4 - Find toilets on the map (Priority: P2)
 
-On the Map tab, the user sees a full-screen map with toilet icons for every approved toilet location. They can search, zoom, tap a toilet to read its details, and mark that they pooped there.
+On the Map tab, the user sees a full-screen map with toilet icons for every approved toilet location. They can search, zoom, and tap a toilet to read its details and see how many people have been there, including whether they have.
 
 **Why this priority**: Finding a toilet is the second half of the product and the reason to open the app away from home. It needs shared location data, so it ranks just behind tracking.
 
-**Independent Test**: With a set of known approved locations stored, open the Map tab, zoom out and in, tap a toilet, read the details, and toggle "entered here" with a signed-in account.
+**Independent Test**: With a set of known approved locations stored, open the Map tab, zoom out and in, tap a toilet, read the details, and log an entry at one of them to see its icon change from gray to active.
 
 **Acceptance Scenarios**:
 
 1. **Given** the user opens the Map tab, **When** the map loads, **Then** it fills the screen, a pill-shaped search bar floats at the top with a search icon on its right inside, and toilet icons mark the approved locations in view.
 2. **Given** several toilets close together, **When** the user zooms out, **Then** they merge into one toilet icon with a badge showing how many toilets it stands for, and zooming back in splits them again.
 3. **Given** a toilet icon, **When** the user taps it, **Then** a drawer rises from the bottom and covers half the screen, showing the toilet's details: whether it has a bidet, the floor number, nearby landmarks, other details, and photos.
-4. **Given** the details drawer, **When** it opens, **Then** a toilet icon sits at the top right with the text "N have entered here", where N is the number of people who marked this toilet.
-5. **Given** a signed-in user who is not an admin and has no entry at this toilet, **When** they tap the top-right toilet icon, **Then** it switches to its active state, N goes up by one, and a poop entry linked to that toilet is added to their history.
-6. **Given** a signed-in user who already has entries at this toilet, **When** they open its details, **Then** the icon is active and N includes them, whether the entries came from this icon or from the Log new entry drawer.
-7. **Given** a signed-in user with entries at this toilet, **When** they tap the active icon, **Then** their most recent entry linked to this toilet is removed. If it was their only one, the icon switches off and N goes down by one.
-8. **Given** a user who is not signed in, **When** they tap the top-right toilet icon, **Then** they are asked to sign in and no count changes.
+4. **Given** the details drawer, **When** it opens, **Then** a toilet icon sits at the top right with the text "N have entered here", where N is the number of different users with at least one entry linked to this toilet. The icon is not a button, and tapping it does nothing.
+5. **Given** a signed-in user who has at least one entry linked to this toilet, **When** they open its details, **Then** the icon shows in its full-contrast active state.
+6. **Given** a user who has no entry linked to this toilet, including a signed-out user with no entries here and an admin, **When** they open its details, **Then** the icon is grayed out.
+7. **Given** a user who has just saved an entry at this toilet through Log new entry, **When** they open its details, **Then** the icon is active, and N has gone up by one if it was their first entry there.
+8. **Given** a user who deletes their only entry linked to this toilet, **When** they open its details, **Then** the icon is grayed out and N has gone down by one.
 9. **Given** the user types in the search bar, **When** they submit, **Then** the map moves to the matching place or toilet location.
 10. **Given** an area with no approved toilets, **When** the user views it, **Then** the map shows no icons and a short message says no toilets are saved nearby.
 11. **Given** a location that is pending or disapproved, **When** any user looks at the map, **Then** that location is not shown on it.
@@ -241,7 +241,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - An admin signs out, or loses admin rights, while a confirmation dialog is open: the dialog closes and the decision is cancelled.
 - The confirmation dialog loses focus, for example when the app goes to the background: the countdown continues, and if it runs out the action is cancelled.
 - Sign-in fails because of wrong credentials: a clear error is shown and local entries are untouched.
-- The same user taps the "entered here" toggle repeatedly: the final state matches the last tap, and the count never goes below zero or counts one user twice.
+- A user deletes their entries at a toilet one by one: the icon turns gray, and N goes down by one, only when the last one is gone. The count never goes below zero or counts one user twice.
 - The admin taps check or X repeatedly: only one dialog opens at a time.
 
 ## Requirements *(mandatory)*
@@ -299,7 +299,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **FR-032**: When toilets are close together at the current zoom level, the map MUST combine them into one toilet icon with a badge giving how many toilets it holds, and MUST split them again as the user zooms in.
 - **FR-033**: Tapping a toilet icon MUST open a drawer from the bottom covering half the screen with the toilet's details: bidet availability, floor number, nearby landmarks, other details, and photos.
 - **FR-034**: The details drawer MUST show a toilet icon at the top right with the text "N have entered here", where N is the number of different users who have at least one entry linked to that toilet.
-- **FR-035**: The icon MUST show as active for a signed-in user who has at least one entry linked to that toilet. A signed-in user who is not an admin MUST be able to tap an inactive icon to add an entry linked to that toilet, and to tap an active icon to remove their most recent entry linked to that toilet.
+- **FR-035**: The icon MUST show as active for a user who has at least one entry linked to that toilet, and MUST be grayed out otherwise. This includes entries a signed-out user saved on the device, and it means the icon is always grayed out for an admin. The icon MUST NOT be a button, and entries MUST be created only through Log new entry.
 - **FR-036**: The search bar MUST find places by name or address and approved toilet locations, and MUST move the map to the chosen result.
 
 **Map: suggesting locations**
@@ -401,7 +401,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - Decisions are final in this version. Check and X appear only on pending suggestions, and an approved or disapproved location cannot be changed in the app.
 - Disapproving a suggestion gives no reason and sends no notification. The submitter sees the Disapproved status in their list. They can submit a new suggestion at any time.
 - A location submitted by an admin is approved on the spot, since there is no one else to review it.
-- An admin has no personal poop tracking in this version. The "entered here" toggle is for regular signed-in users.
+- An admin has no personal poop tracking in this version. The "entered here" icon is therefore always grayed out for an admin.
 - "Total locations" means approved locations, and "current suggested locations" means pending ones.
 - "Users registered" on the line chart means the running total of accounts over time, and it uses the same per day, per month, and per year choices as the bar chart. The per day view covers the last 30 days, the per month view covers the last 12 months, and the per year view covers every year since launch.
 - A user counts as active on a day if they signed in or used the app while signed in on that day, and each user counts once per day. Use by signed-out visitors is not counted, since they have no account.
@@ -417,7 +417,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - The history list follows the same period as the summary card.
 - The tracking chart shows one point per day for each period. A yearly chart therefore has a point for each day of the year.
 - Weeks start on the first day used by the device's locale. Days in tracking views follow the device's local time zone.
-- Anything that changes shared data (marking "entered here", suggesting a location, deciding a suggestion) needs a signed-in user. Reading approved shared data does not.
+- Anything that changes shared data (suggesting a location, deciding a suggestion) needs a signed-in user. Reading approved shared data does not.
 - Signing in uses an email address and password. Other sign-in methods are out of scope for this version.
 - Photos are limited in number and size per location. The default is up to 5 photos per location.
 - Dark mode is a manual switch. Following the device's appearance setting automatically is out of scope.
