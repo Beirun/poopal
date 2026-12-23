@@ -114,9 +114,10 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 
 ### 3.6 Photos
 
-- **Decision**: S3-compatible object storage. The app asks the API for a presigned upload URL per photo (`POST /v1/uploads/photos`), uploads directly, then sends the photo ids with the suggestion. The API checks that each object exists, is an image, and is within the size limit, and that there are at most 5. MinIO runs in development. Unreferenced uploads are deleted after 24 hours.
+- **Decision**: S3-compatible object storage. The app asks the API for a presigned upload URL per photo (`POST /v1/uploads/photos`), uploads directly, then sends the photo ids with the suggestion. The API checks that each object exists, is an image, and is within the size limit, and that there are at most 5. MinIO runs in development, using the Chainguard image (see below). Unreferenced uploads are deleted after 24 hours.
 - **Limits** (the spec asked for limits, defaults chosen here): up to 5 photos per location, 5 MB each after the app shrinks them to at most 1600 px on the long side. Types: JPEG, PNG, WebP.
 - **Rationale**: Keeps image bytes out of the API process and out of PostgreSQL. The S3 interface works with any production provider.
+- **Development image**: `cgr.dev/chainguard/minio`. The upstream `minio/minio` image is no longer on Docker Hub, and the quay.io copy refused anonymous pulls when tested. The Chainguard image is a maintained fork (a release dated 2026-12-21 was current at test time) and passed the presigned upload, read-back, and signed-size checks in the spike. Practical notes from the spike: it runs as UID 65532, so on a fresh Docker volume the compose service needs `user: "0:0"` for development. It has no shell or curl, so use `/minio/health/live` from the host instead of a container healthcheck. Only the `latest` tag was tested. Whether pinned versions need a paid Chainguard plan is not yet checked, so record the image digest in the compose file if tags are limited. RustFS also passed the checks and is the fallback.
 - **Alternatives**: store images in PostgreSQL (rejected, bloats backups), upload through the API (rejected, ties up the API on slow mobile links).
 
 ### 3.7 Address search and place names

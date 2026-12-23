@@ -22,7 +22,7 @@ The app is a Tauri 2 shell around a Vue 3 web UI. Signed-out entries live in an 
 **Storage**:
 - PostgreSQL 17 with PostGIS for shared data.
 - SQLite on the device (through the Tauri SQL plugin) for entries, the sync outbox, and settings.
-- S3-compatible object storage for photos (MinIO in development).
+- S3-compatible object storage for photos (MinIO from Chainguard in development).
 - Session token in the Tauri store plugin.
 
 **Testing**: Vitest for unit, component, and API integration tests, with `@vue/test-utils` for components. Playwright for browser end-to-end tests against the real API and services in Docker. A contract test suite checks API responses against the OpenAPI document. See [research.md](./research.md) for the SQLite approach in tests.

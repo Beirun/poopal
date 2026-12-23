@@ -23,7 +23,7 @@ pnpm env:reset     # drop data, start again, rerun migrations and the seed
 |---------|---------|
 | API | http://localhost:8787 |
 | PostgreSQL | localhost:5433 |
-| MinIO console | http://localhost:9001 |
+| MinIO console (S3 on port 9000) | http://localhost:9001 |
 | Mailpit (caught emails) | http://localhost:8025 |
 
 Seed accounts (development only; the password is also in `README.md`):
