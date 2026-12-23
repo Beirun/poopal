@@ -31,10 +31,12 @@
 
 ## Notes
 
-- The Input line quotes the original request word for word, so it still names the chosen technologies. The requirements, scenarios, and success criteria do not, with one exception: FR-045 names Docker because the request asked for it by name.
+- The Input line quotes the original request word for word, so it still names the chosen technologies. The requirements, scenarios, and success criteria do not, with one exception: FR-064 names Docker because the request asked for it by name.
 - No clarification markers were needed. The gaps below were filled with defaults and recorded under Assumptions. Review them first:
   - How a poop is recorded (a Dashboard action, plus the toilet "entered here" toggle).
   - Signed-out entries are carried into the account on sign-in.
-  - Sign-in is required for shared actions (add, vote, "entered here").
-  - Toilet locations come only from users, with no pre-loaded dataset and no moderation.
+  - Sign-in is required for shared actions (suggest a location, "entered here").
+  - Toilet locations come only from user suggestions that an admin approves, with no pre-loaded dataset.
+  - Admin rules: decisions are final, admins are created outside the app, admin submissions are auto-approved, and admins have no personal poop tracking.
+  - Admin analytics definitions: "total locations" counts approved ones, "active" means signed in or used the app while signed in, and the chart ranges are 30 days, 12 months, and all years.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
