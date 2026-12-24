@@ -22,3 +22,8 @@ export function openLocalDb(): Promise<SqlExecutor> {
   })
   return opened
 }
+
+/** Tests hand in a ready database, or null to forget it. */
+export function setLocalDb(db: SqlExecutor | null) {
+  opened = db ? Promise.resolve(db) : null
+}
