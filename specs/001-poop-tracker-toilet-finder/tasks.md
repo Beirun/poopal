@@ -189,7 +189,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 
 ### Implementation for User Story 3
 
-- [ ] T076 [US3] Implement `apps/mobile/src/features/dashboard/aggregates.ts` (calendar day counts, chart series) (depends on T071, T072, T049)
+- [X] T076 [US3] Implement `apps/mobile/src/features/dashboard/aggregates.ts` (calendar day counts, chart series) (depends on T071, T072, T049)
 - [ ] T077 [P] [US3] Implement `apps/mobile/src/features/dashboard/CalendarCard.vue` using the shadcn-vue Calendar with a custom day cell (poop icon and badge) (depends on T073, T076)
 - [ ] T078 [P] [US3] Implement `apps/mobile/src/features/dashboard/ChartCard.vue` using the shadcn-vue Chart (Unovis line chart) with the weekly, monthly, and yearly toggle (depends on T074, T076)
 - [ ] T079 [US3] Add the calendar and chart cards below the history in `apps/mobile/src/features/dashboard/TrackerDashboard.vue` (depends on T077, T078)
