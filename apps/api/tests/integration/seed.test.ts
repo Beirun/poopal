@@ -1,6 +1,6 @@
 // The sample data from `pnpm env:reset` (FR-078).
 import { describe, expect, test } from 'vitest'
-import { SEED_LOCATIONS } from '../../seed/locations'
+import { SEED_LOCATIONS, SEED_PENDING } from '../../seed/locations'
 import { runSeed, SEED_PASSWORD, SEED_USERS } from '../../seed/seed'
 import { buildApp } from '../../src/app'
 import { sql } from '../../src/db/client'
@@ -54,5 +54,38 @@ describe('seeded toilet locations (data-model.md toilet_location.status, toilet_
     expect(SEED_LOCATIONS.some((l) => !l.hasBidet && l.floorNumber === null && !l.nearby)).toBe(
       true,
     )
+  })
+})
+
+describe('seeded suggestions waiting for review (FR-078; data-model.md toilet_location.status, submitted_by)', () => {
+  test('there are several pending suggestions, from two different users, none visible on the public map', async () => {
+    await runSeed()
+    await runSeed()
+    const rows = await sql`select l.status, l.submitted_by, u.email,
+        ST_Distance(l.geom, ST_SetSRID(ST_MakePoint(120.9842, 14.5995), 4326)::geography) as meters
+      from toilet_location l join "user" u on u.id = l.submitted_by
+      where l.id in ${sql(SEED_PENDING.map((p) => p.id))}`
+    expect(rows).toHaveLength(SEED_PENDING.length)
+    expect(rows.every((r) => r.status === 'pending')).toBe(true)
+    expect(new Set(rows.map((r) => r.email)).size).toBeGreaterThanOrEqual(2)
+    expect(rows.every((r) => Number(r.meters) < 3000)).toBe(true)
+  })
+
+  test('one user has exactly 5 waiting, so the add button can be seen grayed out', async () => {
+    await runSeed()
+    const rows =
+      await sql`select u.email, count(*)::int as n from toilet_location l join "user" u on u.id = l.submitted_by
+      where l.status = 'pending' and u.email = 'user2@poopal.test' group by u.email`
+    expect(rows[0]?.n).toBe(5)
+  })
+
+  test('the test user has room for more, and nothing pending is ever the admin’s', async () => {
+    await runSeed()
+    const user =
+      await sql`select count(*)::int as n from toilet_location l join "user" u on u.id = l.submitted_by where l.status = 'pending' and u.email = 'user@poopal.test'`
+    expect(user[0]?.n).toBeLessThan(5)
+    const admin =
+      await sql`select count(*)::int as n from toilet_location l join "user" u on u.id = l.submitted_by where l.status = 'pending' and u.email = 'admin@poopal.test'`
+    expect(admin[0]?.n).toBe(0)
   })
 })

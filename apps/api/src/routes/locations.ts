@@ -6,10 +6,14 @@ import {
   LocationDetailsSchema,
   MapPointSchema,
   NearbyPointSchema,
+  NewLocationSchema,
 } from '@poopal/shared'
-import { optionalUser, type OptionalAuthEnv } from '../auth/roles'
+import { optionalUser, requireUser, type AuthedEnv, type OptionalAuthEnv } from '../auth/roles'
 import { db } from '../db/client'
+import { systemClock } from '../lib/clock'
 import { AppError } from '../lib/errors'
+import type { Geocoder } from '../services/geocoder'
+import { suggestLocation } from '../services/suggestions'
 import {
   approvedInBox,
   locationDetails,
@@ -96,3 +100,33 @@ export const detailsHandler: RouteHandler<typeof detailsRoute, OptionalAuthEnv> 
   if (!found) throw new AppError('not_found', 'That toilet is not available')
   return c.json(found, 200)
 }
+
+/** POST /v1/locations: suggest a toilet. A regular user's goes to review, an admin's is approved (FR-044 to FR-046). */
+export const suggestRoute = createRoute({
+  method: 'post',
+  path: '/v1/locations',
+  middleware: [requireUser] as const,
+  request: {
+    body: { content: { 'application/json': { schema: NewLocationSchema } }, required: true },
+  },
+  responses: {
+    201: {
+      description: 'Saved',
+      content: { 'application/json': { schema: LocationDetailsSchema } },
+    },
+  },
+})
+
+export const suggestHandler =
+  (geocoder: Geocoder): RouteHandler<typeof suggestRoute, AuthedEnv> =>
+  async (c) => {
+    const user = c.get('user')
+    const created = await suggestLocation(
+      db,
+      { geocoder, storage: photoStorage() },
+      { id: user.id, role: user.role },
+      c.req.valid('json'),
+      systemClock.now(),
+    )
+    return c.json(created, 201)
+  }

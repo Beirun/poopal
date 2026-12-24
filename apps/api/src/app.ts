@@ -19,6 +19,7 @@ import {
 } from './routes/entries'
 import { eventsRoutes } from './routes/events'
 import { geocodeHandler, geocodeRoute } from './routes/geocode'
+import { uploadHandler, uploadRoute } from './routes/uploads'
 import {
   bboxHandler,
   bboxRoute,
@@ -26,6 +27,8 @@ import {
   detailsRoute,
   nearbyHandler,
   nearbyRoute,
+  suggestHandler,
+  suggestRoute,
 } from './routes/locations'
 import { resetPageRoutes } from './routes/reset-page'
 import { defaultGeocoder, type Geocoder } from './services/geocoder'
@@ -75,6 +78,8 @@ export function buildApp(options: AppOptions = {}) {
     .openapi(bboxRoute, bboxHandler)
     .openapi(detailsRoute, detailsHandler)
     .openapi(geocodeRoute, geocodeHandler(options.geocoder ?? defaultGeocoder()))
+    .openapi(suggestRoute, suggestHandler(options.geocoder ?? defaultGeocoder()))
+    .openapi(uploadRoute, uploadHandler)
     .openapi(changesRoute, changesHandler)
     .openapi(putEntryRoute, putEntryHandler)
     .openapi(deleteEntryRoute, deleteEntryHandler)

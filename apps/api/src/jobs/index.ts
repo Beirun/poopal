@@ -3,6 +3,8 @@
 import type { Db } from '../db/client'
 import { systemClock } from '../lib/clock'
 import { logger } from '../lib/logger'
+import { photoStorage } from '../services/storage'
+import { removeStaleUploads } from './cleanup-photos'
 import { purgeTombstones } from './purge-tombstones'
 
 export interface Job {
@@ -61,5 +63,10 @@ export const defaultJobs = (db: Db): Job[] => [
     name: 'purge-tombstones',
     everyMs: 6 * HOUR,
     run: () => purgeTombstones(db, systemClock.now()),
+  },
+  {
+    name: 'cleanup-photos',
+    everyMs: HOUR,
+    run: () => removeStaleUploads(db, photoStorage(), systemClock.now()),
   },
 ]
