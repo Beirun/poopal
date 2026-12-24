@@ -11,7 +11,7 @@ Bump rationale: 1.0.0 was the first adoption; every placeholder was unfilled.
   1.4.1 fills the toolchain from the first plan (resolves TODO(TOOLCHAIN)). Wording only,
   no principle changes.
   1.5.0 adds a Merging subsection: squash and merge for task branches into staging and for
-  release branches into main, and always rebase onto the target before merging.
+  release and hotfix branches into main, and always rebase onto the target before merging.
 
 Modified principles: none (all new)
   I.   Code Quality
@@ -189,10 +189,12 @@ Branch names use the format `<type>/<task-###>`, for example `feature/task-042`.
 
 How a pull request lands depends on where it goes:
 
-- A task branch (any type except `release`, `hotfix`) merges into `staging` with **squash and
+- A task branch (any type except `release` and `hotfix`) merges into `staging` with **squash and
   merge**, so each task becomes one commit on `staging`.
 - A release branch merges into `main` with **squash and merge**, so each release becomes one commit
   on `main`.
+- A hotfix branch merges into `main` with **squash and merge**, so each hotfix becomes one commit on
+  `main`. Its fix is then merged back into `staging` (see Branching), also with squash and merge.
 - Before any pull request is merged, its branch MUST be rebased onto its target branch, so the
   branch is up to date, the checks run against what will actually land, and the squash applies
   cleanly. A merge MUST NOT happen while the branch is behind its target.
@@ -202,7 +204,7 @@ How a pull request lands depends on where it goes:
   comes before the code. The reviewer checks that order on the branch before it is squashed, since
   the squash removes it from `staging`.
 
-Rationale: one commit per task and per release keeps `staging` and `main` easy to read, bisect, and
+Rationale: one commit per task, release, and hotfix keeps `staging` and `main` easy to read, bisect, and
 revert. Rebasing first keeps those commits applying to the code that is really there.
 
 ### Commits
