@@ -3,5 +3,7 @@ packages:
   - packages/*
 
 # Build scripts we allow dependencies to run.
-onlyBuiltDependencies:
-  - esbuild
+allowBuilds:
+  esbuild: true
+  vue-demi: true
+  vue-router: false
