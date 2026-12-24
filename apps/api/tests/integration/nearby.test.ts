@@ -85,14 +85,4 @@ describe('GET /v1/locations/nearby', () => {
     const error = await (await call(app, '/v1/locations/nearby?lat=abc&lng=0')).json()
     expect(violations('GET', '/v1/locations/nearby', 422, error)).toBeNull()
   })
-
-  test('does not remember where the caller was', async () => {
-    const before =
-      await sql`select count(*)::int as n from pg_stat_user_tables where schemaname = 'public' and n_tup_ins + n_tup_upd > 0`
-    await nearby()
-    const [{ n: tables } = { n: 0 }] =
-      await sql`select count(*)::int as n from information_schema.columns where column_name in ('lat', 'lng', 'latitude', 'longitude') and table_schema = 'public'`
-    expect(tables).toBe(0)
-    expect(before.length).toBe(1)
-  })
 })

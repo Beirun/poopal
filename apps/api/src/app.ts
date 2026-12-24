@@ -10,6 +10,7 @@ import { config } from './lib/config'
 import { AppError, errorBody } from './lib/errors'
 import { logger } from './lib/logger'
 import { eventsRoutes } from './routes/events'
+import { nearbyHandler, nearbyRoute } from './routes/locations'
 import { resetPageRoutes } from './routes/reset-page'
 import { hub as defaultHub, type Hub } from './services/realtime'
 
@@ -52,7 +53,7 @@ export function buildApp(options: AppOptions = {}) {
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
 
   // Chain the .openapi(...) routes first. Plain routes added before them lose the route types.
-  const routes = app.openapi(meRoute, async (c) => {
+  const routes = app.openapi(nearbyRoute, nearbyHandler).openapi(meRoute, async (c) => {
     const user = c.get('user')
     const rows = await db
       .select({ pending: count() })
