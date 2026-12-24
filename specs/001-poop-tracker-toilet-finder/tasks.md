@@ -50,7 +50,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 **Purpose**: Workspace, tooling, scaffolds, and the Docker environment.
 
 - [X] T001 Create the pnpm workspace root: `package.json` (scripts `env:up`, `env:down`, `env:reset`, `lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `dev:web`, `dev:tauri`, `dev:android`), `pnpm-workspace.yaml`, `tsconfig.base.json` (strict), `typecheck` running `vue-tsc --noEmit` for `apps/mobile` and `tsc --noEmit` for `apps/api` and `packages/shared`, `.nvmrc` (Node 24), `.gitignore`
-- [ ] T002 [P] Configure linting and formatting: `eslint.config.js` (flat config, `eslint-plugin-vue`, `typescript-eslint`), `.prettierrc`, `.editorconfig`
+- [X] T002 [P] Configure linting and formatting: `eslint.config.js` (flat config, `eslint-plugin-vue`, `typescript-eslint`), `.prettierrc`, `.editorconfig`
 - [ ] T003 [P] Scaffold `packages/shared` with `package.json`, `tsconfig.json`, `vitest.config.ts`, and an empty `src/index.ts`
 - [ ] T004 [P] Scaffold `apps/api` with `package.json` (Hono, `@hono/zod-openapi`, `@hono/node-server`, Better Auth, Drizzle, `postgres`, Nodemailer, AWS SDK S3 client and presigner, Pino), `tsconfig.json`, `vitest.config.ts`, `drizzle.config.ts`
 - [ ] T005 [P] Scaffold `apps/mobile` with Vite, Vue 3, TypeScript, Vue Router, Pinia, TanStack Query, Tailwind CSS 4: `package.json`, `vite.config.ts`, `index.html`, `src/main.ts`, `src/App.vue`, `src/styles/main.css`

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+coverage/
+pnpm-lock.yaml
+target/
+apps/mobile/src-tauri/gen/
+apps/mobile/src/components/ui/
+apps/api/drizzle/
+apps/api/src/db/auth-schema.ts
+specs/
+.specify/
+.claude/
