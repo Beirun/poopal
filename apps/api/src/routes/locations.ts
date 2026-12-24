@@ -1,8 +1,22 @@
 import { createRoute, z, type RouteHandler } from '@hono/zod-openapi'
-import { LatSchema, LIMITS, LngSchema, MapPointSchema, NearbyPointSchema } from '@poopal/shared'
-import type { OptionalAuthEnv } from '../auth/roles'
+import {
+  LatSchema,
+  LIMITS,
+  LngSchema,
+  LocationDetailsSchema,
+  MapPointSchema,
+  NearbyPointSchema,
+} from '@poopal/shared'
+import { optionalUser, type OptionalAuthEnv } from '../auth/roles'
 import { db } from '../db/client'
-import { approvedInBox, nearestApproved, parseBoundingBox } from '../services/locations'
+import { AppError } from '../lib/errors'
+import {
+  approvedInBox,
+  locationDetails,
+  nearestApproved,
+  parseBoundingBox,
+} from '../services/locations'
+import { photoStorage } from '../services/storage'
 
 /** GET /v1/locations/nearby: public, feeds the Log new entry drawer (FR-015). */
 export const nearbyRoute = createRoute({
@@ -54,4 +68,31 @@ export const bboxRoute = createRoute({
 export const bboxHandler: RouteHandler<typeof bboxRoute, OptionalAuthEnv> = async (c) => {
   const box = parseBoundingBox(c.req.valid('query').bbox)!
   return c.json({ items: await approvedInBox(db, box, LIMITS.mapPointsMax) }, 200)
+}
+
+/** GET /v1/locations/{id}: the details drawer. Public for approved locations (FR-023, FR-024, FR-035). */
+export const detailsRoute = createRoute({
+  method: 'get',
+  path: '/v1/locations/{id}',
+  middleware: [optionalUser] as const,
+  request: { params: z.object({ id: z.uuid() }) },
+  responses: {
+    200: {
+      description: 'The location',
+      content: { 'application/json': { schema: LocationDetailsSchema } },
+    },
+  },
+})
+
+export const detailsHandler: RouteHandler<typeof detailsRoute, OptionalAuthEnv> = async (c) => {
+  const viewer = c.get('user')
+  const found = await locationDetails(
+    db,
+    photoStorage(),
+    c.req.valid('param').id,
+    viewer ? { id: viewer.id, role: viewer.role } : null,
+  )
+  // Hidden and missing look the same, so a hidden suggestion cannot be found by guessing ids.
+  if (!found) throw new AppError('not_found', 'That toilet is not available')
+  return c.json(found, 200)
 }

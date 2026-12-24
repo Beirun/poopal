@@ -18,7 +18,14 @@ import {
   putEntryRoute,
 } from './routes/entries'
 import { eventsRoutes } from './routes/events'
-import { bboxHandler, bboxRoute, nearbyHandler, nearbyRoute } from './routes/locations'
+import {
+  bboxHandler,
+  bboxRoute,
+  detailsHandler,
+  detailsRoute,
+  nearbyHandler,
+  nearbyRoute,
+} from './routes/locations'
 import { resetPageRoutes } from './routes/reset-page'
 import { hub as defaultHub, type Hub } from './services/realtime'
 
@@ -64,6 +71,7 @@ export function buildApp(options: AppOptions = {}) {
   const routes = app
     .openapi(nearbyRoute, nearbyHandler)
     .openapi(bboxRoute, bboxHandler)
+    .openapi(detailsRoute, detailsHandler)
     .openapi(changesRoute, changesHandler)
     .openapi(putEntryRoute, putEntryHandler)
     .openapi(deleteEntryRoute, deleteEntryHandler)

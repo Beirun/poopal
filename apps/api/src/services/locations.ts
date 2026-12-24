@@ -1,6 +1,15 @@
-import type { MapPoint, NearbyPoint } from '@poopal/shared'
-import { sql } from 'drizzle-orm'
+import {
+  LIMITS,
+  type LocationDetails,
+  type LocationStatus,
+  type MapPoint,
+  type NearbyPoint,
+  type Role,
+} from '@poopal/shared'
+import { asc, eq, sql } from 'drizzle-orm'
 import type { Db } from '../db/client'
+import { photo } from '../db/schema'
+import type { PhotoStorage } from './storage'
 
 type Row = { id: string; lat: number; lng: number; address_text: string; distance: number }
 
@@ -88,4 +97,79 @@ export async function approvedInBox(db: Db, box: BoundingBox, limit: number): Pr
     lng: Number(row.lng),
     addressText: row.address_text,
   }))
+}
+
+type DetailsRow = {
+  id: string
+  lat: number
+  lng: number
+  address_text: string
+  has_bidet: boolean
+  floor_number: number | null
+  nearby: string | null
+  other_details: string | null
+  status: LocationStatus
+  submitted_by: string | null
+  created_at: Date | string
+  entered_here_count: number
+  viewer_has_entered: boolean
+}
+
+/**
+ * Everything the details drawer shows. A location that is pending or disapproved is visible only to the
+ * person who suggested it and to admins. `viewer` is null for a signed-out caller. Admins have no personal
+ * tracking, so `viewerHasEntered` is never true for them (FR-035).
+ */
+export async function locationDetails(
+  db: Db,
+  storage: Pick<PhotoStorage, 'readUrl'>,
+  id: string,
+  viewer: { id: string; role: Role } | null,
+): Promise<LocationDetails | null> {
+  const viewerId = viewer && viewer.role !== 'admin' ? viewer.id : null
+  const rows = (await db.execute(sql`
+    select l.id,
+           ST_Y(l.geom::geometry) as lat,
+           ST_X(l.geom::geometry) as lng,
+           l.address_text, l.has_bidet, l.floor_number, l.nearby, l.other_details, l.status, l.submitted_by, l.created_at,
+           (select count(distinct e.user_id)::int from poop_entry e where e.location_id = l.id and e.deleted_at is null) as entered_here_count,
+           (${viewerId}::text is not null and exists (
+             select 1 from poop_entry e where e.location_id = l.id and e.deleted_at is null and e.user_id = ${viewerId}::text
+           )) as viewer_has_entered
+    from toilet_location l
+    where l.id = ${id}
+  `)) as unknown as DetailsRow[]
+  const row = rows[0]
+  if (!row) return null
+  const visible =
+    row.status === 'approved' ||
+    viewer?.role === 'admin' ||
+    (viewer !== null && row.submitted_by === viewer.id)
+  if (!visible) return null
+
+  const photoRows = await db
+    .select({ id: photo.id, storageKey: photo.storageKey })
+    .from(photo)
+    .where(eq(photo.locationId, id))
+    .orderBy(asc(photo.position))
+    .limit(LIMITS.photosPerLocation)
+  const photos = await Promise.all(
+    photoRows.map(async (p) => ({ id: p.id, url: await storage.readUrl(p.storageKey) })),
+  )
+
+  return {
+    id: row.id,
+    lat: Number(row.lat),
+    lng: Number(row.lng),
+    addressText: row.address_text,
+    hasBidet: row.has_bidet,
+    floorNumber: row.floor_number,
+    nearby: row.nearby,
+    otherDetails: row.other_details,
+    status: row.status,
+    photos,
+    enteredHereCount: row.entered_here_count,
+    viewerHasEntered: row.viewer_has_entered,
+    createdAt: new Date(row.created_at).toISOString(),
+  }
 }
