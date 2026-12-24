@@ -14,4 +14,6 @@ const router = createAppRouter()
 
 app.use(pinia).use(router).use(VueQueryPlugin, { queryClient: createQueryClient() })
 installGuards(router, useSessionStore(pinia))
+if (import.meta.env.DEV) await import('./lib/test-hooks')
+
 app.mount('#app')
