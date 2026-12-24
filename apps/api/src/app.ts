@@ -18,6 +18,7 @@ import {
   putEntryRoute,
 } from './routes/entries'
 import { eventsRoutes } from './routes/events'
+import { geocodeHandler, geocodeRoute } from './routes/geocode'
 import {
   bboxHandler,
   bboxRoute,
@@ -27,6 +28,7 @@ import {
   nearbyRoute,
 } from './routes/locations'
 import { resetPageRoutes } from './routes/reset-page'
+import { defaultGeocoder, type Geocoder } from './services/geocoder'
 import { hub as defaultHub, type Hub } from './services/realtime'
 
 const meRoute = createRoute({
@@ -41,7 +43,7 @@ const meRoute = createRoute({
   },
 })
 
-export type AppOptions = { hub?: Hub; pingIntervalMs?: number }
+export type AppOptions = { hub?: Hub; pingIntervalMs?: number; geocoder?: Geocoder }
 
 export function buildApp(options: AppOptions = {}) {
   const app = new OpenAPIHono<OptionalAuthEnv>({
@@ -72,6 +74,7 @@ export function buildApp(options: AppOptions = {}) {
     .openapi(nearbyRoute, nearbyHandler)
     .openapi(bboxRoute, bboxHandler)
     .openapi(detailsRoute, detailsHandler)
+    .openapi(geocodeRoute, geocodeHandler(options.geocoder ?? defaultGeocoder()))
     .openapi(changesRoute, changesHandler)
     .openapi(putEntryRoute, putEntryHandler)
     .openapi(deleteEntryRoute, deleteEntryHandler)

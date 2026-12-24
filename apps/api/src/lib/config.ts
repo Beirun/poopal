@@ -28,6 +28,7 @@ const EnvSchema = z
     S3_SECRET_KEY: z.string().default('poopaladmin123'),
     S3_BUCKET: z.string().default('poopal-photos'),
     AUTH_SECRET: z.string().default(DEV_SECRET),
+    GEOCODER_USER_AGENT: z.string().default('Poopal/0.1 (+https://github.com/Beirun/poopal)'),
     LOG_LEVEL: z.string().optional(),
   })
   .refine(
@@ -59,6 +60,8 @@ export function loadConfig(env: Record<string, string | undefined>) {
       bucket: e.S3_BUCKET,
     },
     authSecret: e.AUTH_SECRET,
+    /** Names the app to the geocoding service, which refuses library default agents. */
+    geocoderUserAgent: e.GEOCODER_USER_AGENT,
     logLevel: e.LOG_LEVEL,
   }
 }

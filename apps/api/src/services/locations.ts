@@ -173,3 +173,25 @@ export async function locationDetails(
     createdAt: new Date(row.created_at).toISOString(),
   }
 }
+
+/**
+ * Approved toilets whose text matches a search, best match first. Matching uses trigrams, so a small
+ * misspelling still finds the toilet. Pending and disapproved suggestions are never searched.
+ */
+export async function searchApproved(db: Db, query: string, limit: number): Promise<MapPoint[]> {
+  const rows = (await db.execute(sql`
+    select id, ST_Y(geom::geometry) as lat, ST_X(geom::geometry) as lng, address_text,
+           word_similarity(${query}, address_text) as score
+    from toilet_location
+    where status = 'approved'
+      and (address_text ilike ${'%' + query.replace(/[%_\\]/g, '\\$&') + '%'} or ${query} <% address_text)
+    order by (address_text ilike ${'%' + query.replace(/[%_\\]/g, '\\$&') + '%'}) desc, score desc, address_text
+    limit ${limit}
+  `)) as unknown as PointRow[]
+  return rows.map((row) => ({
+    id: row.id,
+    lat: Number(row.lat),
+    lng: Number(row.lng),
+    addressText: row.address_text,
+  }))
+}
