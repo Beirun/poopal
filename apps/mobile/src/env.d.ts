@@ -11,6 +11,7 @@ interface Window {
   __poopal?: {
     seed(entries: import('./lib/test-hooks').SeedEntry[]): Promise<void>
     clear(): Promise<void>
+    toast(message: string): void
     map(): import('./lib/test-hooks').TestMap | null
     registerMap(map: import('./lib/test-hooks').TestMap | null): void
   }

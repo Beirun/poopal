@@ -1,5 +1,6 @@
 // Development only: lets the end-to-end tests put data into the on-device database.
 // main.ts imports this file only when running the dev server, so it is not part of a production build.
+import { toast } from 'vue-sonner'
 import { openLocalDb } from './local-db'
 import { insertEntry, type Place } from './local-db/entry-repo'
 
@@ -27,6 +28,8 @@ export interface TestMap {
 const maps: { current: TestMap | null } = { current: null }
 
 window.__poopal = {
+  /** Shows a toast through the app's own toaster. */
+  toast: (message: string) => void toast.success(message),
   map: () => maps.current,
   registerMap: (map: TestMap | null) => {
     maps.current = map

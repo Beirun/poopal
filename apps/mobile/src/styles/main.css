@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* The toaster's own layout: without it the toast has no position and lands at the bottom of the page. */
+@import 'vue-sonner/style.css';
 @import 'tw-animate-css';
 @import './theme.css';
 @import 'shadcn-vue/tailwind.css';
