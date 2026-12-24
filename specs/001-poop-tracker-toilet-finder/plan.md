@@ -89,6 +89,7 @@ specs/001-poop-tracker-toilet-finder/
 ```text
 .
 ├── docker-compose.yml          # postgres+postgis, minio, mailpit, api
+├── .env.example                # API_BASE_URL, S3_PUBLIC_ENDPOINT, ALLOWED_ORIGINS
 ├── docker/
 │   └── postgres/init/          # extension setup run at first start
 ├── package.json                # root scripts: env:up, env:down, env:reset, lint, typecheck, test
@@ -105,6 +106,7 @@ specs/001-poop-tracker-toilet-finder/
 │   │   │   ├── db/             # Drizzle schema and client
 │   │   │   ├── routes/         # locations, entries, uploads, geocode, analytics, activity, events, me
 │   │   │   ├── services/       # suggestions, analytics, geocoder, storage, mailer, realtime
+│   │   │   ├── jobs/           # in-process runner, photo cleanup, tombstone purge
 │   │   │   └── lib/            # clock, errors, logger
 │   │   ├── drizzle/            # generated SQL migrations
 │   │   ├── seed/               # sample data for development

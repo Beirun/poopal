@@ -46,6 +46,18 @@ pnpm dev:android   # Android emulator or device
 
 In the browser build, set the fake position from the browser's developer tools or through the `?pos=lat,lng` URL parameter so the nearest-toilet list has something to show.
 
+## Reaching the services from a device
+
+`localhost` on an Android emulator or a phone is the device itself. Set the addresses in `.env` (copy `.env.example`):
+
+| Where the app runs | `VITE_API_BASE_URL` |
+|--------------------|---------------------|
+| Browser or desktop window | `http://localhost:8787` |
+| Android emulator | `http://10.0.2.2:8787` |
+| A phone on the same network | `http://<your computer's LAN address>:8787` |
+
+Also set `S3_PUBLIC_ENDPOINT` to an address the device can reach, so photo upload and download links work. Debug builds on Android allow cleartext HTTP to these hosts. Release builds use HTTPS only.
+
 ## Run the checks
 
 ```bash

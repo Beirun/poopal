@@ -245,7 +245,8 @@ paths:
       tags: [Locations]
       summary: Locations for the list drawer
       description: |
-        What the caller sees depends on their role (FR-049). Signed out: approved only.
+        What the caller sees depends on their role (FR-049), read from the bearer token when one is
+        sent (the route works without one). Signed out: approved only.
         Regular user: approved plus their own in any status. Admin: all, pending first.
       security: []
       parameters:
@@ -686,7 +687,10 @@ components:
       required: [id, url]
       properties:
         id: { type: string, format: uuid }
-        url: { type: string, format: uri }
+        url:
+          type: string
+          format: uri
+          description: A presigned GET URL, valid for 1 hour. The bucket itself is private.
 
     LocationDetails:
       type: object

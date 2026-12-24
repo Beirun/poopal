@@ -43,7 +43,7 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 
 ### 2.1 On-device database
 
-- **Decision**: SQLite through the official Tauri SQL plugin (`tauri-plugin-sql` with the `sqlite` feature, JS package `@tauri-apps/plugin-sql`). Migrations are registered in Rust and run on load. Capabilities `sql:default` and `sql:allow-execute` are granted.
+- **Decision**: SQLite through the official Tauri SQL plugin (`tauri-plugin-sql` with the `sqlite` feature, JS package `@tauri-apps/plugin-sql`). Migrations run from JavaScript through the same `SqlExecutor` the tests use (section 2.2), so the SQL under test is the SQL that ships. Capabilities `sql:default` and `sql:allow-execute` are granted.
 - **Rationale**: Fixed by the request. The plugin is official and lists Android and iOS. The docs page does not state a support level for mobile, so a spike on a real Android device is the first task for this area.
 - **Alternatives**: IndexedDB or `localStorage` (rejected, the request names SQLite and the data is relational).
 
@@ -91,6 +91,9 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 - **Password reset**: `sendResetPassword` sends the link through our mailer. Set the token lifetime to 1 hour explicitly to match the spec. Add a test that the request endpoint answers the same way for known and unknown addresses (FR-073). The docs do not state this behavior, so the test decides.
 - **Account deletion**: confirm with the password. A `beforeDelete` hook blocks admins (spec: admins are removed by the team). Foreign keys do the rest: entries and activity records cascade, and `submitted_by` and `decided_by` on locations become null so suggestions stay (FR-075).
 - **Sign-up role**: sign-up always creates `user`. Admins are made by a seed script or a one-off SQL change run by the team (FR-028).
+- **Request context**: three middleware functions share one session lookup: `requireUser`, `requireAdmin`, and `optionalUser`. `optionalUser` attaches the user when a valid token is sent and lets the request through otherwise. Public routes whose answer depends on the caller use it: the locations list (FR-049), location details (`viewerHasEntered`), and the event stream.
+- **Origins**: Better Auth `trustedOrigins` and the CORS middleware both read `ALLOWED_ORIGINS`. It holds the dev browser origin and the Tauri webview origins (`tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost`).
+- **Reset page**: the reset link opens an API-hosted HTML page (`apps/api/src/routes/reset-page.tsx`) that posts to `/api/auth/reset-password`. A mobile deep link would need another plugin, so this is simpler.
 - **Alternatives**: Lucia-style hand-rolled sessions (rejected, more security code to own), Auth.js (rejected, weaker fit for non-browser clients), a hosted auth provider (rejected, adds a vendor and cost for a standard flow).
 
 ### 3.3 Database and queries
@@ -117,6 +120,7 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 ### 3.6 Photos
 
 - **Decision**: S3-compatible object storage. The app asks the API for a presigned upload URL per photo (`POST /v1/uploads/photos`), uploads directly, then sends the photo ids with the suggestion. The API checks that each object exists, is an image, and is within the size limit, and that there are at most 5. MinIO runs in development, using the Chainguard image (see below). Unreferenced uploads are deleted after 24 hours.
+- **Photo reads**: the bucket stays private. `GET /v1/locations/{id}` returns presigned GET URLs valid for 1 hour, built with `S3_PUBLIC_ENDPOINT` so a phone can reach them.
 - **Client setting**: create the S3 client with `requestChecksumCalculation: "WHEN_REQUIRED"`. With the AWS SDK default, a presigned PUT URL carries a CRC32 checksum of an empty body. RustFS rejected such uploads with `BadDigest`, and Chainguard MinIO accepted them, so the failure depends on the server. The setting worked on both, and a stricter production provider could reject the default. An integration test signs a real URL and uploads real bytes to the development storage to catch this. The URL is signed with the exact `ContentLength`, and an oversize upload was refused with 403 in the spike.
 - **Limits** (the spec asked for limits, defaults chosen here): up to 5 photos per location, 5 MB each after the app shrinks them to at most 1600 px on the long side. Types: JPEG, PNG, WebP.
 - **Rationale**: Keeps image bytes out of the API process and out of PostgreSQL. The S3 interface works with any production provider.
@@ -143,6 +147,12 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 - **Rationale**: At the planning scale these queries are cheap, and there is no second store to keep in sync. A deleted account's rows disappear through the foreign key, so totals count only existing accounts (spec assumption).
 - **Alternatives**: pre-aggregated rollup tables (rejected until the data is large enough to need them).
 
+### 3.10 Maintenance jobs
+
+- **Decision**: a small in-process interval runner (`apps/api/src/jobs/index.ts`, started by `server.ts`) runs two jobs: delete unattached photo uploads after 24 hours, and purge entry tombstones (`poop_entry.deleted_at`) after 30 days. A failing job is logged and does not stop the others.
+- **Rationale**: Two light jobs on a single instance do not justify a queue or an external scheduler. If the API runs on several instances later, each job's delete is idempotent, so running it twice is safe.
+- **Alternatives**: a database scheduler extension (rejected, extra setup), an external cron (rejected, a second thing to deploy).
+
 ## 4. Testing and quality tooling
 
 - **Unit and component**: Vitest, with `@vue/test-utils` and happy-dom for components. Time, randomness, network, and location go through injectable adapters (a fake clock, a fake fetch, a fake position source) so tests are deterministic (Principle III).
@@ -156,6 +166,7 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 
 - **Decision**: one `docker-compose.yml` at the repository root with four services: `postgres` (PostGIS), `minio` (plus a one-shot bucket setup), `mailpit`, and `api` (source mounted, restarts on change). Root scripts wrap it: `pnpm env:up`, `pnpm env:down`, `pnpm env:reset`. Reset drops volumes, starts the services, applies migrations, and loads the seed. Seed data holds a test user, a test admin, a handful of approved locations, and several pending suggestions (FR-078).
 - **Rationale**: Meets FR-077 to FR-080 and SC-011. The app itself runs on the host (browser, desktop window, or Android device), as the constitution says.
+- **Reaching the services from a device**: `localhost` on an Android emulator or a phone is the device itself. `API_BASE_URL` (and `VITE_API_BASE_URL` for the app) is `http://10.0.2.2:8787` on the emulator and the host's LAN address on a phone. `S3_PUBLIC_ENDPOINT` is the storage address clients use, applied when signing presigned URLs. Debug builds on Android need a network security config allowing cleartext HTTP to those hosts. Release builds use HTTPS only.
 - **Platform note**: iOS builds require macOS, so on this Linux machine the plan targets Android, desktop, and the browser. iOS is built on a Mac or macOS CI.
 
 ## 6. Repository layout
@@ -185,6 +196,8 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 | Pino | Logging | Active, MIT |
 | Vitest, `@vue/test-utils`, happy-dom, Playwright | Testing | Active, MIT and Apache-2.0 |
 | ESLint, Prettier, `typescript-eslint`, `eslint-plugin-vue` | Lint and format | Active, MIT |
+| `vue-tsc` | Type check for Vue files | Active, MIT |
+| Ajv and `yaml` | Validate API responses against `contracts/openapi.yaml` in contract tests | Active, MIT and ISC |
 
 Exact versions and license checks are recorded in the lockfile and in each dependency's pull request.
 
@@ -192,6 +205,7 @@ Exact versions and license checks are recorded in the lockfile and in each depen
 
 - Entry ids are generated on the device (UUID v4) and used as the primary key everywhere. This is what makes sync and carry-over safe.
 - The "entered here" count and the "has entered" flag are derived from entries linked to a location. There is no separate visit record.
+- Entered-here precedence: the icon is active when the server's `viewerHasEntered` or a local non-deleted linked entry says so. The number N always comes from the server and ignores entries still waiting to be sent, so a pending entry can show an active icon before N changes.
 - Roles are checked in one API middleware and one app-side guard that only hides screens. The server decides (FR-029).
 - Error codes for expected failures are fixed names, such as `suggestion_limit_reached` and `already_decided`, listed in [contracts/openapi.yaml](./contracts/openapi.yaml), so the app can show the right message and test it.
 
