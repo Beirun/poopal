@@ -206,7 +206,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 
 ### Tests for User Story 4 (write first, confirm they fail)
 
-- [ ] T080 [P] [US4] Integration tests for `GET /v1/locations?bbox=` in `apps/api/tests/integration/locations-bbox.test.ts`: approved only, inside the box only, at most 5,000 items, 422 on a malformed `bbox` (scenarios 1, 10, and 11; FR-031)
+- [X] T080 [P] [US4] Integration tests for `GET /v1/locations?bbox=` in `apps/api/tests/integration/locations-bbox.test.ts`: approved only, inside the box only, at most 5,000 items, 422 on a malformed `bbox` (scenarios 1, 10, and 11; FR-031)
 - [ ] T081 [P] [US4] Integration tests for `GET /v1/locations/{id}` in `apps/api/tests/integration/location-details.test.ts`: approved is public, pending or disapproved is visible only to the submitter and admins and 404 otherwise, `enteredHereCount` counts different users with a non-deleted linked entry, `viewerHasEntered`, at most 5 photos each with a presigned GET URL that returns the image, and `viewerHasEntered` set from the caller's entries when a token is sent (scenarios 3, 4, and 11; data-model.md `poop_entry.location_id`, `poop_entry.deleted_at`, `toilet_location.status`)
 - [ ] T082 [P] [US4] Integration tests for `GET /v1/geocode` in `apps/api/tests/integration/geocode.test.ts` with a fake provider: places plus saved locations by trigram match, cached repeats, one call per second to the provider, 503 `search_unavailable` on failure (scenario 9)
 - [ ] T083 [P] [US4] Unit tests for the local "has entered" derivation in `apps/mobile/tests/unit/entered-here.test.ts`: active when the viewer has at least one non-deleted linked entry (signed-in or on the device), grayed otherwise, always grayed for an admin, the count drop after deleting the last entry, and the precedence rule: the icon is active when the server's `viewerHasEntered` or a local non-deleted linked entry says so, while N always comes from the server and ignores entries still waiting to be sent (scenarios 5 to 8; FR-035)
@@ -215,7 +215,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 
 ### Implementation for User Story 4
 
-- [ ] T086 [US4] Add `GET /v1/locations` (bbox) to `apps/api/src/routes/locations.ts` and `apps/api/src/services/locations.ts` (depends on T080, T062)
+- [X] T086 [US4] Add `GET /v1/locations` (bbox) to `apps/api/src/routes/locations.ts` and `apps/api/src/services/locations.ts` (depends on T080, T062)
 - [ ] T087 [US4] Implement `GET /v1/locations/{id}` in `apps/api/src/routes/locations.ts` and `apps/api/src/services/locations.ts` with visibility rules, the entered-here count, `viewerHasEntered` (using `optionalUser`), and presigned GET photo URLs valid for 1 hour (depends on T081, T086)
 - [ ] T088 [US4] Implement `apps/api/src/services/geocoder.ts` (provider interface, Nominatim adapter, cache, one call per second queue, descriptive `User-Agent`) and `apps/api/src/routes/geocode.ts`, using the trigram index on `toilet_location.address_text` (depends on T082, T086)
 - [ ] T089 [P] [US4] Implement `apps/mobile/src/lib/local-db/entered-here.ts` applying the precedence rule from T083 (depends on T083, T049)
