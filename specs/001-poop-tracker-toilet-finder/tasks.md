@@ -185,13 +185,13 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T072 [P] [US3] Unit tests for chart series in `apps/mobile/tests/unit/aggregates-chart.test.ts`: one point per day for weekly, monthly, and yearly views, zero filled for empty periods, and only these three views exist (scenarios 5 to 7, SC-010)
 - [X] T073 [P] [US3] Component tests for `CalendarCard` in `apps/mobile/tests/component/calendar-card.test.ts`: icon and badge rendering, moving to another month shows that month's marks (scenario 4)
 - [X] T074 [P] [US3] Component tests for `ChartCard` in `apps/mobile/tests/component/chart-card.test.ts`: view toggle, day on the horizontal axis and count on the vertical axis, flat line at zero (scenarios 5 to 7)
-- [ ] T075 [P] [US3] End-to-end test in `apps/mobile/tests/e2e/calendar-chart.spec.ts` checking that calendar, chart, and history agree for the same seeded period (scenarios 1 to 7, SC-010)
+- [X] T075 [P] [US3] End-to-end test in `apps/mobile/tests/e2e/calendar-chart.spec.ts` checking that calendar, chart, and history agree for the same seeded period (scenarios 1 to 7, SC-010)
 
 ### Implementation for User Story 3
 
 - [X] T076 [US3] Implement `apps/mobile/src/features/dashboard/aggregates.ts` (calendar day counts, chart series) (depends on T071, T072, T049)
-- [ ] T077 [P] [US3] Implement `apps/mobile/src/features/dashboard/CalendarCard.vue` using the shadcn-vue Calendar with a custom day cell (poop icon and badge) (depends on T073, T076)
-- [ ] T078 [P] [US3] Implement `apps/mobile/src/features/dashboard/ChartCard.vue` using the shadcn-vue Chart (Unovis line chart) with the weekly, monthly, and yearly toggle (depends on T074, T076)
+- [X] T077 [P] [US3] Implement `apps/mobile/src/features/dashboard/CalendarCard.vue` using the shadcn-vue Calendar with a custom day cell (poop icon and badge) (depends on T073, T076)
+- [X] T078 [P] [US3] Implement `apps/mobile/src/features/dashboard/ChartCard.vue` using the shadcn-vue Chart (Unovis line chart) with the weekly, monthly, and yearly toggle (depends on T074, T076)
 - [ ] T079 [US3] Add the calendar and chart cards below the history in `apps/mobile/src/features/dashboard/TrackerDashboard.vue` (depends on T077, T078)
 
 **Checkpoint**: Stories 1 to 3 work independently of the map.

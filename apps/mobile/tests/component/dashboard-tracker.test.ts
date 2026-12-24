@@ -161,3 +161,74 @@ describe('where each entry happened (scenario 7)', () => {
     expect(text[2]).toContain('Home')
   })
 })
+
+describe('the calendar and the chart sit under the history and agree with it (US3, SC-010)', () => {
+  const entries = [
+    { when: local(2026, 12, 24, 8) },
+    { when: local(2026, 12, 24, 13) },
+    { when: local(2026, 12, 22) },
+    { when: local(2026, 12, 12) },
+    { when: local(2026, 11, 30) },
+  ]
+
+  test('shows the history, then the calendar, then the chart', async () => {
+    await seed(entries)
+    const wrapper = await mountDashboard()
+    const html = wrapper.html()
+    const at = (needle: string) => html.indexOf(needle)
+    expect(at('history-title')).toBeGreaterThan(-1)
+    expect(at('calendar-title')).toBeGreaterThan(at('history-title'))
+    expect(at('chart-title')).toBeGreaterThan(at('calendar-title'))
+  })
+
+  test('the calendar marks the same days as the history lists', async () => {
+    await seed(entries)
+    const wrapper = await mountDashboard()
+    await choose(wrapper, 'This month')
+    const historyDays = rows(wrapper).length
+    const marked = wrapper.findAll('[data-testid="poop-icon"]')
+    // December 2026 has entries on three days, one of which holds two.
+    expect(marked.length).toBe(3)
+    expect(historyDays).toBe(4)
+    const badges = wrapper.findAll('[data-testid="day-badge"]').map((b) => b.text())
+    expect(badges).toEqual(['2'])
+  })
+
+  test('the calendar keeps working when the period is Today, because it has its own range', async () => {
+    await seed(entries)
+    const wrapper = await mountDashboard()
+    expect(count(wrapper)).toBe(2)
+    expect(wrapper.findAll('[data-testid="poop-icon"]')).toHaveLength(3)
+  })
+
+  test('the weekly chart total matches the entries this week, whatever the period is', async () => {
+    await seed(entries)
+    const wrapper = await mountDashboard()
+    await choose(wrapper, 'This year')
+    expect(wrapper.get('[data-testid="chart-summary"]').text()).toMatch(/^3 poops/)
+  })
+
+  test('deleting an entry updates the history, the calendar, and the chart together', async () => {
+    await seed(entries)
+    const wrapper = await mountDashboard()
+    await rows(wrapper)[0]!.get('button[aria-label="Delete entry"]').trigger('click')
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await flushPromises()
+    expect(count(wrapper)).toBe(1)
+    expect(wrapper.get('[data-testid="chart-summary"]').text()).toMatch(/^2 poops/)
+    expect(wrapper.findAll('[data-testid="day-badge"]')).toHaveLength(0)
+  })
+
+  test('moving the calendar to November shows that month’s entries', async () => {
+    await seed(entries)
+    const wrapper = await mountDashboard()
+    await wrapper.get('[data-testid="calendar-prev"]').trigger('click')
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="day-2026-11-30"] [data-testid="poop-icon"]').exists()).toBe(
+      true,
+    )
+  })
+})

@@ -10,6 +10,7 @@ import {
   type LocalEntry,
   type Place,
 } from '@/lib/local-db/entry-repo'
+import { chartRange, monthRange, type ChartView } from './aggregates'
 import { localeFirstDay, resolvePeriod, PRESETS, type PeriodInput } from './period'
 
 const RANGE_MESSAGES = {
@@ -44,19 +45,45 @@ export const useTrackerStore = defineStore('tracker', () => {
   const count = computed(() => entries.value.length)
   const owner = computed(() => session.user?.id ?? null)
 
-  /** Reloads the entries for the current period. A range that is not valid leaves everything as it was. */
+  // The calendar and the chart read their own ranges, so they keep working when the period is Today.
+  // They read the same entries as the history, so the three always agree (SC-010).
+  const calendarMonth = ref(monthRange(clock().now()))
+  const chartView = ref<ChartView>('week')
+  const calendarEntries = ref<LocalEntry[]>([])
+  const chartEntries = ref<LocalEntry[]>([])
+  /** Today, for the calendar and the chart. */
+  const today = computed(() => clock().now())
+  const weekStart = weekStartsOn
+
+  /** Reloads the entries for the current period, the calendar month, and the chart range. */
   async function refresh() {
-    const current = period.value
-    if (!current.ok) return
     loading.value = true
     try {
-      entries.value = await listEntries(await openLocalDb(), {
+      const db = await openLocalDb()
+      const current = period.value
+      // A range that is not valid leaves the card and the history as they were.
+      if (current.ok) entries.value = await listEntries(db, { owner: owner.value, period: current })
+      calendarEntries.value = await listEntries(db, {
         owner: owner.value,
-        period: current,
+        period: calendarMonth.value,
+      })
+      chartEntries.value = await listEntries(db, {
+        owner: owner.value,
+        period: chartRange(chartView.value, clock().now(), { weekStartsOn }),
       })
     } finally {
       loading.value = false
     }
+  }
+
+  async function showMonth(range: { start: Date; end: Date }) {
+    calendarMonth.value = range
+    await refresh()
+  }
+
+  async function showChartView(view: ChartView) {
+    chartView.value = view
+    await refresh()
   }
 
   async function choose(next: PeriodInput['key']) {
@@ -94,6 +121,12 @@ export const useTrackerStore = defineStore('tracker', () => {
     refresh,
     choose,
     setRange,
+    showMonth,
+    showChartView,
+    calendarEntries,
+    chartEntries,
+    today,
+    weekStart,
     addEntry,
     remove,
   }

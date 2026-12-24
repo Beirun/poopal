@@ -9,6 +9,8 @@ import { followUpAfterUnpinned } from '@/features/logging/follow-up'
 import type { Place } from '@/lib/local-db/entry-repo'
 import { syncNow } from '@/lib/sync/runtime'
 import { useAddFlowRequest } from '@/stores/add-flow-request'
+import CalendarCard from './CalendarCard.vue'
+import ChartCard from './ChartCard.vue'
 import HistoryList from './HistoryList.vue'
 import PeriodSelector from './PeriodSelector.vue'
 import SummaryCard from './SummaryCard.vue'
@@ -57,6 +59,18 @@ watch(
       @range="tracker.setRange"
     />
     <HistoryList :entries="tracker.entries" @delete="tracker.remove" />
+    <CalendarCard
+      :entries="tracker.calendarEntries"
+      :now="tracker.today"
+      :week-starts-on="tracker.weekStart"
+      @month="tracker.showMonth"
+    />
+    <ChartCard
+      :entries="tracker.chartEntries"
+      :now="tracker.today"
+      :week-starts-on="tracker.weekStart"
+      @view="tracker.showChartView"
+    />
     <LogEntryDrawer v-model:open="drawerOpen" @save="save" />
     <UnpinnedDialog v-model:open="questionOpen" @add="addToMap" @dismiss="questionOpen = false" />
   </section>
