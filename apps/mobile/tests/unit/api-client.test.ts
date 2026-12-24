@@ -89,6 +89,21 @@ describe('the API client', () => {
 })
 
 describe('the auth client', () => {
+  test('sends no cookies, because the app signs requests with a bearer token (the server does not allow credentials)', async () => {
+    const seen: (RequestCredentials | undefined)[] = []
+    const fetchImpl = vi.fn(async (_input: unknown, init?: RequestInit) => {
+      seen.push(init?.credentials)
+      return jsonResponse({ user: { id: 'u1', email: 'a@b.test', name: 'A' }, token: 't' })
+    })
+    const client = createAuthClient({
+      baseUrl: 'http://api.test',
+      tokenStorage: createMemoryTokenStorage(),
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    })
+    await client.signIn.email({ email: 'a@b.test', password: 'password-123' })
+    expect(seen).toEqual(['omit'])
+  })
+
   test('saves the token that sign-in returns in the set-auth-token header', async () => {
     const tokens = createMemoryTokenStorage()
     const fetchImpl = vi.fn(async () =>
