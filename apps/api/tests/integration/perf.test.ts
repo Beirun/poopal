@@ -60,7 +60,7 @@ describe('the admin Dashboard over a large history (SC-015)', () => {
   beforeAll(async () => {
     await sql`insert into "user" (id, name, email, email_verified, role, created_at, updated_at)
       select ${TAG} || '-' || n, 'Load ' || n, ${TAG} || n || '@poopal.test', true, 'user',
-             now() - (random() * 700 || ' days')::interval, now()
+             now() - make_interval(days => (random() * 700)::int), now()
       from generate_series(1, 20000) as n`
     await sql`insert into activity_record (user_id, day)
       select u.id, (current_date - d)::date
