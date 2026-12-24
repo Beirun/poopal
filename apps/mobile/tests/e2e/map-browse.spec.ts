@@ -170,6 +170,8 @@ test.describe('the details drawer (scenarios 3 to 8)', () => {
     await expect(page.getByTestId('count')).toHaveText('1')
 
     await page.getByRole('link', { name: 'Map' }).click()
+    // The old screen fades out first, so wait for this one before using the map handle.
+    await expect(page.getByTestId('search-bar')).toBeVisible()
     await page.waitForFunction(() => window.__poopal?.map() != null)
     await moveTo(page, 14.5991, 120.9838, ZOOMED_IN)
     await expect
@@ -188,6 +190,8 @@ test.describe('the details drawer (scenarios 3 to 8)', () => {
       .click()
     await expect(page.getByTestId('count')).toHaveText('0')
     await page.getByRole('link', { name: 'Map' }).click()
+    // The old screen fades out first, so wait for this one before using the map handle.
+    await expect(page.getByTestId('search-bar')).toBeVisible()
     await page.waitForFunction(() => window.__poopal?.map() != null)
     await moveTo(page, 14.5991, 120.9838, ZOOMED_IN)
     await expect
