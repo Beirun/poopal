@@ -2,6 +2,7 @@ import { OpenAPIHono, createRoute } from '@hono/zod-openapi'
 import { LIMITS, MeSchema } from '@poopal/shared'
 import { and, count, eq } from 'drizzle-orm'
 import { cors } from 'hono/cors'
+import { secureHeaders } from 'hono/secure-headers'
 import { auth } from './auth/auth'
 import { requireUser, type OptionalAuthEnv } from './auth/roles'
 import { db } from './db/client'
@@ -79,6 +80,9 @@ export function buildApp(options: AppOptions = {}) {
         return c.json(errorBody(new AppError('validation_failed', result.error.message)), 422)
     },
   })
+
+  // Browsers are asked not to sniff types or frame the pages. The API itself serves JSON, plus one small page.
+  app.use('*', secureHeaders({ crossOriginResourcePolicy: false, crossOriginOpenerPolicy: false }))
 
   // Only the configured origins may call the API from a browser or the Tauri webview. The bearer token
   // comes back in a response header, so the webview must be allowed to read it.

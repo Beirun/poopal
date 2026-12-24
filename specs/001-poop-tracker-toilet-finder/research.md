@@ -221,6 +221,20 @@ Exact versions and license checks are recorded in the lockfile and in each depen
 - **Tauri SQL plugin on mobile**: confirm on a real Android device in the first spike, since the docs do not state a support level.
 - **Accessibility**: the spec has no explicit requirements. The plan relies on Reka UI and shadcn-vue defaults, 44 px minimum touch targets, and reduced-motion support.
 
+### Security review (T155, 2026-12-24)
+
+What was checked, and what was found.
+
+- **Admin routes.** There are four: the decision route and the three analytics routes. Each returns 401 signed out and 403 for a regular user, and each is listed in `role-guard.test.ts`. A test in `security.test.ts` reads the route files and fails if a route that uses `requireAdmin` is missing from that list, so a new admin route cannot be added without a role test.
+- **Rate limits.** They are now set explicitly in `apps/api/src/auth/auth.ts` for sign-in, sign-up, the reset request, the reset itself, password change, and account deletion (5 to 10 a minute for one address). They are on in production and off in development, so tests and local work are not slowed; `RATE_LIMIT=on|off` overrides it. The counts are kept in memory on each API instance, so with several instances the real limit is that many times higher. Moving them to the database or Redis is a launch item if more than one instance runs. Behind a proxy, the address comes from `X-Forwarded-For`, so the proxy must set it and the API must not be reachable around it.
+- **CORS.** Only the origins in `ALLOWED_ORIGINS` get an `Access-Control-Allow-Origin`, never a wildcard, and credentials are not allowed (the app sends a bearer token). Tests cover an allowed origin, every configured origin, another site, a preflight from another site, and sign-in from another site.
+- **Response headers.** The API now sends `X-Content-Type-Options: nosniff`, `X-Frame-Options`, and a referrer policy on every answer, and no `X-Powered-By`.
+- **Production settings.** The API refuses to start in production on the development secret, the development database address, or the development storage keys, which `docker-compose.yml` publishes.
+- **Secrets in the repository.** Only `.env.example` is tracked, and it holds development values. A search of the working tree and of the history for private keys and cloud key patterns found none.
+- **Dependencies.** `pnpm audit --prod` reported 16 findings (4 high), all through the `shadcn-vue` command line tool, which was listed as a runtime dependency of the app. It is now a development dependency, and the audit reports one moderate finding, `esbuild` inside `better-auth`'s `drizzle-kit`, a build tool that does not ship in the app.
+- **Tauri capabilities.** The main window has `core:default`, `sql:default`, `sql:allow-execute`, and `store:default`, plus three geolocation permissions on mobile. Each is used: the SQL plugin runs the device database, the store keeps the session token, and geolocation finds nearby toilets. `sql:allow-execute` lets the web view run any statement on the device database, which holds only that user's own entries. There is no file system, shell, HTTP, or dialog permission.
+- **Open: Content Security Policy.** `tauri.conf.json` sets `csp: null`, which is not least privilege. A policy should allow only the app itself, the API address, the map tile host, the photo storage host, `blob:` for the map's worker, and `wasm-unsafe-eval` for the browser build of SQLite. It was not turned on because a wrong policy breaks the native app silently, and the native builds are not yet verified (T156). Turn it on together with that check.
+
 ## Sources
 
 - mapcn-vue: <https://mapcn-vue.com/>, <https://mapcn-vue.com/docs/installation>, <https://mapcn-vue.com/docs/clusters>, <https://github.com/SoftCodefr/mapcn-vue>
