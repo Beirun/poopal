@@ -1,5 +1,5 @@
 // The Log new entry drawer (US2 scenarios 1, 3, 4, 5, and 13; FR-014 to FR-020).
-import { flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import LogEntryDrawer from '../../src/features/logging/LogEntryDrawer.vue'
@@ -25,32 +25,38 @@ const toilets = [
 ]
 
 function services(items = toilets) {
-  const get = vi.fn(async () => ({ items }))
+  const get = vi.fn(async (_path: string) => ({ items }))
   setServices({ tokenStorage: createMemoryTokenStorage(), api: { get }, auth: {} } as never)
   return { get }
 }
+
+const mounted: ReturnType<typeof mount>[] = []
+
+/** The drawer renders into the page body, outside the component's own element. */
+const find = (selector: string) =>
+  Array.from(document.body.querySelectorAll(selector)).map((element) => new DOMWrapper(element))
 
 async function open(props: Record<string, unknown> = {}) {
   const wrapper = mount(LogEntryDrawer, {
     props: { open: true, ...props },
     attachTo: document.body,
-    global: { stubs: { teleport: true } },
   })
+  mounted.push(wrapper)
   await flushPromises()
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  await new Promise((resolve) => setTimeout(resolve, 50))
   await flushPromises()
   return wrapper
 }
 
-const rows = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[role="radio"]')
-const save = (wrapper: ReturnType<typeof mount>) =>
-  wrapper.findAll('button').find((b) => b.text() === 'Save entry')!
+const rows = (_wrapper?: unknown) => find('[role="radio"]')
+const save = (_wrapper?: unknown) => find('button').find((b) => b.text() === 'Save entry')!
 
 beforeEach(() => {
   setActivePinia(createPinia())
   window.history.replaceState({}, '', '/?pos=14.5995,120.9842')
 })
 afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount()
   document.body.innerHTML = ''
 })
 
@@ -58,10 +64,10 @@ describe('the drawer', () => {
   test('covers the whole screen, asks where you are, and has a close control and a full-width Save entry button (scenario 1)', async () => {
     services()
     const wrapper = await open()
-    const content = wrapper.get('[data-slot="drawer-content"]')
+    const content = find('[data-slot="drawer-content"]')[0]!
     expect(content.classes().join(' ')).toMatch(/h-dvh|inset-0/)
-    expect(wrapper.text()).toMatch(/where/i)
-    expect(wrapper.find('button[aria-label="Close"]').exists()).toBe(true)
+    expect(document.body.textContent).toMatch(/where/i)
+    expect(find('button[aria-label="Close"]')).toHaveLength(1)
     expect(save(wrapper).classes()).toContain('w-full')
   })
 
@@ -99,7 +105,7 @@ describe('the drawer', () => {
     Object.defineProperty(navigator, 'geolocation', { value: undefined, configurable: true })
     const wrapper = await open()
     expect(rows(wrapper)).toHaveLength(2)
-    expect(wrapper.text()).toMatch(/location/i)
+    expect(document.body.textContent).toMatch(/location/i)
   })
 })
 
@@ -141,7 +147,7 @@ describe('saving and closing', () => {
     await save(wrapper).trigger('click')
     await save(wrapper).trigger('click')
     expect(wrapper.emitted('save')).toHaveLength(1)
-    expect(wrapper.emitted('save')![0]![0]).toMatchObject({
+    expect((wrapper.emitted('save') as unknown[][])[0]![0]).toMatchObject({
       kind: 'location',
       locationId: toilets[0]!.id,
       label: toilets[0]!.addressText,
@@ -153,7 +159,7 @@ describe('saving and closing', () => {
     const wrapper = await open()
     await rows(wrapper)[0]!.trigger('click')
     await save(wrapper).trigger('click')
-    const [place] = wrapper.emitted('save')![0]!
+    const [place] = (wrapper.emitted('save') as unknown[][])[0]!
     expect(place).toMatchObject({ kind: 'home' })
     expect(place).not.toHaveProperty('locationId')
   })
@@ -162,9 +168,9 @@ describe('saving and closing', () => {
     services()
     const wrapper = await open()
     await rows(wrapper)[0]!.trigger('click')
-    await wrapper.get('button[aria-label="Close"]').trigger('click')
+    await find('button[aria-label="Close"]')[0]!.trigger('click')
     expect(wrapper.emitted('save')).toBeUndefined()
-    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+    expect((wrapper.emitted('update:open') as unknown[][] | undefined)?.at(-1)).toEqual([false])
   })
 
   test('forgets the choice the next time it opens', async () => {
