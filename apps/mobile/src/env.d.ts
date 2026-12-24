@@ -11,5 +11,12 @@ interface Window {
   __poopal?: {
     seed(entries: import('./lib/test-hooks').SeedEntry[]): Promise<void>
     clear(): Promise<void>
+    map(): import('./lib/test-hooks').TestMap | null
+    registerMap(map: import('./lib/test-hooks').TestMap | null): void
   }
+}
+
+declare module 'maplibre-gl/dist/maplibre-gl-worker.mjs?url' {
+  const url: string
+  export default url
 }

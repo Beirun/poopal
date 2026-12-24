@@ -1,0 +1,254 @@
+// Browsing the map in a real browser (US4 scenarios 1 to 11). Needs the services and sample data from
+// `pnpm env:reset`. The eight seeded toilets sit around central Manila, which is also the fake position.
+import { expect, test, type Page } from '@playwright/test'
+
+const PLAZA = '00000000-0000-4000-8000-000000000101'
+const MALL = '00000000-0000-4000-8000-000000000102'
+const ZOOMED_IN = 17
+const ZOOMED_OUT = 10
+
+async function openMap(page: Page) {
+  await page.goto('/#/map')
+  await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+  // Wait for toilets to be drawn, not just for the map to exist.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const r = window.__poopal!.map()!.rendered()
+          return r.clusters.length + r.toilets.length
+        }),
+      { timeout: 20_000 },
+    )
+    .toBeGreaterThan(0)
+}
+
+const rendered = (page: Page) => page.evaluate(() => window.__poopal!.map()!.rendered())
+const setZoom = (page: Page, zoom: number) =>
+  page.evaluate((z) => window.__poopal!.map()!.setZoom(z), zoom)
+const moveTo = (page: Page, lat: number, lng: number, zoom: number) =>
+  page.evaluate(([a, b, z]) => window.__poopal!.map()!.moveTo(a!, b!, z), [lat, lng, zoom] as const)
+
+async function tapToilet(page: Page, id: string) {
+  const at = await page.evaluate((target) => window.__poopal!.map()!.pointOf(target), id)
+  expect(at, `toilet ${id} is on screen`).not.toBeNull()
+  const box = (await page.locator('canvas').first().boundingBox())!
+  await page.mouse.click(box.x + at!.x, box.y + at!.y)
+}
+
+const drawer = (page: Page) => page.locator('[data-slot="drawer-content"]')
+const icon = (page: Page) => page.getByTestId('entered-here')
+
+test.describe('the map screen', () => {
+  test('fills the screen, with a pill search bar floating on top and toilet icons drawn', async ({
+    page,
+  }) => {
+    await openMap(page)
+    const bar = page.getByTestId('search-bar')
+    await expect(bar).toBeVisible()
+    const box = (await bar.boundingBox())!
+    expect(box.width).toBeGreaterThan(300)
+    expect(box.y).toBeLessThan(40)
+    expect(await bar.evaluate((el) => getComputedStyle(el).borderRadius)).not.toBe('0px')
+    const map = (await page.locator('canvas').first().boundingBox())!
+    expect(map.height).toBeGreaterThanOrEqual(700)
+    const { toilets, clusters } = await rendered(page)
+    expect(toilets.length + clusters.length).toBeGreaterThan(0)
+  })
+
+  test('shows a message where no toilets are saved', async ({ page }) => {
+    await openMap(page)
+    await moveTo(page, -40, -170, 12)
+    await expect(page.getByText('No toilets are saved nearby.')).toBeVisible()
+    expect((await rendered(page)).toilets).toHaveLength(0)
+  })
+})
+
+test.describe('clusters (scenario 2)', () => {
+  test('zoomed out, nearby toilets merge into one icon with a count badge, and split when zoomed in', async ({
+    page,
+  }) => {
+    await openMap(page)
+    await setZoom(page, ZOOMED_OUT)
+    await expect.poll(async () => (await rendered(page)).clusters.length).toBeGreaterThan(0)
+    const out = await rendered(page)
+    const total = out.clusters.reduce((sum, c) => sum + c.count, 0) + out.toilets.length
+    expect(total).toBeGreaterThanOrEqual(8)
+    expect(out.clusters.some((c) => c.count > 1)).toBe(true)
+
+    await setZoom(page, ZOOMED_IN)
+    await expect.poll(async () => (await rendered(page)).toilets.length).toBeGreaterThan(0)
+  })
+
+  test('the badge shows how many toilets a cluster holds', async ({ page }) => {
+    await openMap(page)
+    await setZoom(page, ZOOMED_OUT)
+    await expect.poll(async () => (await rendered(page)).clusters.length).toBeGreaterThan(0)
+    const { clusters } = await rendered(page)
+    expect(clusters.every((c) => Number.isInteger(c.count) && c.count >= 2)).toBe(true)
+  })
+
+  test('tapping a cluster zooms in on it', async ({ page }) => {
+    await openMap(page)
+    await setZoom(page, ZOOMED_OUT)
+    await expect.poll(async () => (await rendered(page)).clusters.length).toBeGreaterThan(0)
+    const before = await page.evaluate(() => window.__poopal!.map()!.zoom())
+    const cluster = (await rendered(page)).clusters[0]!
+    const box = (await page.locator('canvas').first().boundingBox())!
+    await page.mouse.click(box.x + cluster.x, box.y + cluster.y)
+    await expect
+      .poll(() => page.evaluate(() => window.__poopal!.map()!.zoom()), { timeout: 8000 })
+      .toBeGreaterThan(before + 0.5)
+  })
+})
+
+test.describe('the details drawer (scenarios 3 to 8)', () => {
+  test.beforeEach(async ({ page }) => {
+    await openMap(page)
+    await moveTo(page, 14.5991, 120.9838, ZOOMED_IN)
+    await expect
+      .poll(async () => (await rendered(page)).toilets.some((t) => t.id === PLAZA))
+      .toBe(true)
+  })
+
+  test('tapping a toilet opens a half-screen drawer with its details', async ({ page }) => {
+    await tapToilet(page, PLAZA)
+    await expect(drawer(page)).toBeVisible()
+    await expect(drawer(page)).toContainText('Plaza Lawton Public Restroom')
+    await expect(drawer(page)).toContainText('Has a bidet')
+    await expect(drawer(page)).toContainText('Ground floor')
+    await expect(drawer(page)).toContainText('Across from the post office')
+    await expect(drawer(page)).toContainText('Clean, small fee at the door')
+    const height = (await drawer(page).boundingBox())!.height
+    const viewport = page.viewportSize()!.height
+    expect(height / viewport).toBeGreaterThan(0.4)
+    expect(height / viewport).toBeLessThan(0.6)
+  })
+
+  test('shows "N have entered here" at the top right, grayed out when you have not been there, and it is not a button', async ({
+    page,
+  }) => {
+    await tapToilet(page, PLAZA)
+    await expect(icon(page)).toBeVisible()
+    // The number depends on who logged an entry here earlier, so the wording may be singular or plural.
+    await expect(icon(page)).toContainText(/\d+ (has|have) entered here/)
+    await expect(icon(page)).toHaveAttribute('data-active', 'false')
+    expect(await icon(page).evaluate((el) => el.closest('button') === null)).toBe(true)
+    const box = (await icon(page).boundingBox())!
+    expect(box.x + box.width / 2).toBeGreaterThan(page.viewportSize()!.width / 2)
+    await icon(page).click({ force: true })
+    await expect(drawer(page)).toBeVisible()
+    await expect(icon(page)).toHaveAttribute('data-active', 'false')
+  })
+
+  test('closing the drawer returns to the map', async ({ page }) => {
+    await tapToilet(page, PLAZA)
+    await expect(drawer(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(drawer(page)).toHaveCount(0)
+  })
+
+  test('logging an entry at a toilet turns its icon active and raises the number (scenarios 7 and 8)', async ({
+    page,
+  }) => {
+    await page.goto('/#/dashboard')
+    await page.waitForFunction(() => window.__poopal !== undefined)
+    await page.evaluate(async () => {
+      localStorage.clear()
+      await window.__poopal!.clear()
+    })
+    await page.reload()
+    await page.getByRole('button', { name: 'Log new entry' }).click()
+    await page.getByRole('radio', { name: /Plaza Lawton/ }).click()
+    await page.getByRole('button', { name: 'Save entry' }).click()
+    await expect(page.getByTestId('count')).toHaveText('1')
+
+    await page.getByRole('link', { name: 'Map' }).click()
+    await page.waitForFunction(() => window.__poopal?.map() != null)
+    await moveTo(page, 14.5991, 120.9838, ZOOMED_IN)
+    await expect
+      .poll(async () => (await rendered(page)).toilets.some((t) => t.id === PLAZA))
+      .toBe(true)
+    await tapToilet(page, PLAZA)
+    await expect(icon(page)).toHaveAttribute('data-active', 'true')
+
+    // Deleting that entry turns the icon gray again.
+    await page.keyboard.press('Escape')
+    await page.getByRole('link', { name: 'Dashboard' }).click()
+    await page
+      .getByTestId('history-row')
+      .first()
+      .getByRole('button', { name: 'Delete entry' })
+      .click()
+    await expect(page.getByTestId('count')).toHaveText('0')
+    await page.getByRole('link', { name: 'Map' }).click()
+    await page.waitForFunction(() => window.__poopal?.map() != null)
+    await moveTo(page, 14.5991, 120.9838, ZOOMED_IN)
+    await expect
+      .poll(async () => (await rendered(page)).toilets.some((t) => t.id === PLAZA))
+      .toBe(true)
+    await tapToilet(page, PLAZA)
+    await expect(icon(page)).toHaveAttribute('data-active', 'false')
+  })
+
+  test('another toilet shows its own details', async ({ page }) => {
+    await moveTo(page, 14.5979, 120.9831, ZOOMED_IN)
+    await expect
+      .poll(async () => (await rendered(page)).toilets.some((t) => t.id === MALL))
+      .toBe(true)
+    await tapToilet(page, MALL)
+    await expect(drawer(page)).toContainText('City Mall')
+  })
+})
+
+test.describe('the search bar (scenario 9)', () => {
+  test('moves the map to a place that was searched for, only when submitted', async ({ page }) => {
+    await openMap(page)
+    const searches: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/v1/geocode')) searches.push(request.url())
+    })
+    const input = page.getByTestId('search-bar').getByRole('searchbox')
+    await input.pressSequentially('plaza', { delay: 50 })
+    await page.waitForTimeout(400)
+    expect(searches).toHaveLength(0)
+    await input.press('Enter')
+    await expect.poll(() => searches.length).toBeGreaterThan(0)
+  })
+
+  test('finds a saved toilet by name, opens its details, and moves the map to it', async ({
+    page,
+  }) => {
+    await openMap(page)
+    await page.getByTestId('search-bar').getByRole('searchbox').fill('Lucky Chinatown')
+    await page.getByTestId('search-submit').click()
+    // Several matches are listed, saved toilets first. Choosing the toilet opens its details.
+    const results = page.getByTestId('search-result')
+    await expect(results.first()).toContainText('Lucky Chinatown Mall', { timeout: 15_000 })
+    await expect(results.first()).toContainText('Toilet')
+    await results.first().click()
+    await expect(drawer(page)).toBeVisible({ timeout: 15_000 })
+    await expect(drawer(page)).toContainText('Lucky Chinatown Mall')
+    await expect.poll(() => page.evaluate(() => window.__poopal!.map()!.zoom())).toBeGreaterThan(15)
+  })
+
+  test('says so when nothing matches', async ({ page }) => {
+    await openMap(page)
+    await page.getByTestId('search-bar').getByRole('searchbox').fill('qqqzzzxxxwwwvvv')
+    await page.getByTestId('search-submit').click()
+    await expect(page.getByText(/nothing found|isn't available/i)).toBeVisible({ timeout: 15_000 })
+  })
+})
+
+test.describe('when the toilets cannot be loaded', () => {
+  test('says so, and offers another try', async ({ page, context }) => {
+    await openMap(page)
+    await context.setOffline(true)
+    await moveTo(page, -10, 100, 11)
+    await expect(page.getByText(/can't load toilets/i)).toBeVisible({ timeout: 15_000 })
+    await context.setOffline(false)
+    await moveTo(page, 14.5995, 120.9842, 15)
+    await page.getByTestId('retry').click()
+    await expect(page.getByText(/can't load toilets/i)).toHaveCount(0, { timeout: 15_000 })
+  })
+})

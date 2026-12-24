@@ -3,6 +3,7 @@ import { CurveType } from '@unovis/ts'
 import { VisAxis, VisLine, VisXYContainer } from '@unovis/vue'
 import { format } from 'date-fns'
 import { computed, ref } from 'vue'
+import { DURATION, motionDuration } from '@/lib/motion'
 import {
   ChartContainer,
   ChartCrosshair,
@@ -30,6 +31,9 @@ const series = computed(() =>
   chartSeries(props.entries, view.value, props.now, { weekStartsOn: props.weekStartsOn ?? 1 }),
 )
 const points = computed(() => series.value.points)
+
+/** The chart animates when its data changes, unless the user asked for reduced motion (FR-004). */
+const animationMs = motionDuration(DURATION.slow) * 1000
 
 const config: ChartConfig = { count: { label: 'Poops', color: 'var(--foreground)' } }
 
@@ -105,12 +109,14 @@ function choose(next: ChartView) {
           :padding="{ top: 8, right: 8, bottom: 4, left: 4 }"
         >
           <VisLine
+            :duration="animationMs"
             :x="(_: ChartPoint, index: number) => index"
             :y="(point: ChartPoint) => point.count"
             :curve-type="CurveType.Linear"
             color="var(--foreground)"
           />
           <VisAxis
+            :duration="animationMs"
             type="x"
             :tick-format="tickFormat"
             :tick-values="xTickValues"
@@ -118,6 +124,7 @@ function choose(next: ChartView) {
             :domain-line="false"
           />
           <VisAxis
+            :duration="animationMs"
             type="y"
             :num-ticks="yTicks"
             :tick-format="(value: number) => (Number.isInteger(value) ? String(value) : '')"
