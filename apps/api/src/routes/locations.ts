@@ -2,6 +2,7 @@ import { createRoute, z, type RouteHandler } from '@hono/zod-openapi'
 import {
   LatSchema,
   LIMITS,
+  ListItemSchema,
   LngSchema,
   LocationDetailsSchema,
   MapPointSchema,
@@ -16,6 +17,8 @@ import type { Geocoder } from '../services/geocoder'
 import { suggestLocation } from '../services/suggestions'
 import {
   approvedInBox,
+  decodeListCursor,
+  listLocations,
   locationDetails,
   nearestApproved,
   parseBoundingBox,
@@ -72,6 +75,51 @@ export const bboxRoute = createRoute({
 export const bboxHandler: RouteHandler<typeof bboxRoute, OptionalAuthEnv> = async (c) => {
   const box = parseBoundingBox(c.req.valid('query').bbox)!
   return c.json({ items: await approvedInBox(db, box, LIMITS.mapPointsMax) }, 200)
+}
+
+/**
+ * GET /v1/locations/list: the list drawer. What a caller sees depends on their role (FR-049), so the token
+ * is read when there is one and the route also works without. Registered before `{id}` so "list" is not
+ * taken for an id.
+ */
+export const listRoute = createRoute({
+  method: 'get',
+  path: '/v1/locations/list',
+  middleware: [optionalUser] as const,
+  request: {
+    query: z.object({
+      cursor: z
+        .string()
+        .refine((text) => decodeListCursor(text) !== null, 'That cursor is not one the list gave')
+        .optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'One page of locations',
+      content: {
+        'application/json': {
+          schema: z.object({
+            items: z.array(ListItemSchema),
+            nextCursor: z.string().nullable(),
+          }),
+        },
+      },
+    },
+  },
+})
+
+export const listHandler: RouteHandler<typeof listRoute, OptionalAuthEnv> = async (c) => {
+  const { cursor, limit } = c.req.valid('query')
+  const viewer = c.get('user')
+  return c.json(
+    await listLocations(db, viewer ? { id: viewer.id, role: viewer.role } : null, {
+      cursor: cursor ? decodeListCursor(cursor) : null,
+      limit,
+    }),
+    200,
+  )
 }
 
 /** GET /v1/locations/{id}: the details drawer. Public for approved locations (FR-023, FR-024, FR-035). */

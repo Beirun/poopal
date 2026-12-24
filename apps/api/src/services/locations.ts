@@ -1,5 +1,6 @@
 import {
   LIMITS,
+  type ListItem,
   type LocationDetails,
   type LocationStatus,
   type MapPoint,
@@ -194,4 +195,98 @@ export async function searchApproved(db: Db, query: string, limit: number): Prom
     lng: Number(row.lng),
     addressText: row.address_text,
   }))
+}
+
+/** Where the next page of the list starts: the rank group, then the creation time and id of the last row. */
+interface ListCursor {
+  rank: number
+  createdAt: string
+  id: string
+}
+
+const CURSOR_PATTERN = {
+  createdAt: /^\d{4}-\d{2}-\d{2}[ T][\d:.]+(?:Z|[+-]\d{2}(?::?\d{2})?)$/,
+  id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+}
+
+export const encodeListCursor = (cursor: ListCursor): string =>
+  Buffer.from(JSON.stringify(cursor)).toString('base64url')
+
+/** Reads a cursor the list handed out. Anything else, including a hand-made one, is null. */
+export function decodeListCursor(text: string): ListCursor | null {
+  try {
+    const value = JSON.parse(Buffer.from(text, 'base64url').toString('utf8')) as Partial<ListCursor>
+    if (
+      (value.rank !== 0 && value.rank !== 1) ||
+      typeof value.createdAt !== 'string' ||
+      !CURSOR_PATTERN.createdAt.test(value.createdAt) ||
+      typeof value.id !== 'string' ||
+      !CURSOR_PATTERN.id.test(value.id)
+    )
+      return null
+    return { rank: value.rank, createdAt: value.createdAt, id: value.id }
+  } catch {
+    return null
+  }
+}
+
+type ListRow = {
+  id: string
+  address_text: string
+  status: LocationStatus
+  lat: number
+  lng: number
+  rank: number
+  created: string
+}
+
+/**
+ * What the list drawer shows (FR-049). Signed out: approved only. A regular user: approved plus their own
+ * in any status. An admin: everything, pending first. Newest first inside each group, and the cursor is a
+ * position, not an offset, so rows added while the user pages do not repeat or hide a row.
+ */
+export async function listLocations(
+  db: Db,
+  viewer: { id: string; role: Role } | null,
+  page: { cursor: ListCursor | null; limit: number },
+): Promise<{ items: ListItem[]; nextCursor: string | null }> {
+  const isAdmin = viewer?.role === 'admin'
+  const viewerId = viewer?.id ?? null
+  const after = page.cursor
+    ? sql`where rank > ${page.cursor.rank}
+        or (rank = ${page.cursor.rank} and (created_at < ${page.cursor.createdAt}::timestamptz
+          or (created_at = ${page.cursor.createdAt}::timestamptz and id < ${page.cursor.id}::uuid)))`
+    : sql``
+  const rows = (await db.execute(sql`
+    select id, address_text, status, lat, lng, rank, created_at::text as created
+    from (
+      select l.id, l.address_text, l.status, l.created_at,
+             ST_Y(l.geom::geometry) as lat,
+             ST_X(l.geom::geometry) as lng,
+             case when ${isAdmin}::boolean and l.status = 'pending' then 0 else 1 end as rank
+      from toilet_location l
+      where l.status = 'approved'
+         or ${isAdmin}::boolean
+         or (${viewerId}::text is not null and l.submitted_by = ${viewerId}::text)
+    ) visible
+    ${after}
+    order by rank, created_at desc, id desc
+    limit ${page.limit + 1}
+  `)) as unknown as ListRow[]
+
+  const shown = rows.slice(0, page.limit)
+  const last = shown[shown.length - 1]
+  return {
+    items: shown.map((row) => ({
+      id: row.id,
+      addressText: row.address_text,
+      status: row.status,
+      lat: Number(row.lat),
+      lng: Number(row.lng),
+    })),
+    nextCursor:
+      rows.length > page.limit && last
+        ? encodeListCursor({ rank: last.rank, createdAt: last.created, id: last.id })
+        : null,
+  }
 }

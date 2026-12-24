@@ -26,6 +26,8 @@ import {
   bboxRoute,
   detailsHandler,
   detailsRoute,
+  listHandler,
+  listRoute,
   nearbyHandler,
   nearbyRoute,
   suggestHandler,
@@ -83,6 +85,7 @@ export function buildApp(options: AppOptions = {}) {
   const routes = app
     .openapi(nearbyRoute, nearbyHandler)
     .openapi(bboxRoute, bboxHandler)
+    .openapi(listRoute, listHandler)
     .openapi(detailsRoute, detailsHandler)
     .openapi(geocodeRoute, geocodeHandler(options.geocoder ?? defaultGeocoder()))
     .openapi(suggestRoute, suggestHandler(options.geocoder ?? defaultGeocoder()))
