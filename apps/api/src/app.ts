@@ -3,7 +3,7 @@ import { LIMITS, MeSchema } from '@poopal/shared'
 import { and, count, eq } from 'drizzle-orm'
 import { cors } from 'hono/cors'
 import { auth } from './auth/auth'
-import { requireUser, type AuthedEnv } from './auth/roles'
+import { requireUser, type OptionalAuthEnv } from './auth/roles'
 import { db } from './db/client'
 import { toiletLocation } from './db/schema'
 import { config } from './lib/config'
@@ -29,7 +29,7 @@ const meRoute = createRoute({
 export type AppOptions = { hub?: Hub; pingIntervalMs?: number }
 
 export function buildApp(options: AppOptions = {}) {
-  const app = new OpenAPIHono<AuthedEnv>({
+  const app = new OpenAPIHono<OptionalAuthEnv>({
     // The contract says validation failures are 422 with a stable code.
     defaultHook: (result, c) => {
       if (!result.success)
@@ -54,7 +54,9 @@ export function buildApp(options: AppOptions = {}) {
 
   // Chain the .openapi(...) routes first. Plain routes added before them lose the route types.
   const routes = app.openapi(nearbyRoute, nearbyHandler).openapi(meRoute, async (c) => {
+    // requireUser already refused callers without a user. This check keeps the types honest.
     const user = c.get('user')
+    if (!user) throw new AppError('unauthenticated', 'Sign in to continue')
     const rows = await db
       .select({ pending: count() })
       .from(toiletLocation)
