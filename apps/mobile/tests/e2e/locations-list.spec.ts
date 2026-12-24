@@ -1,6 +1,6 @@
 // The locations list end to end, against the real map, API, and live events (US6 scenarios 1 to 9).
-// Needs the services and sample data from `pnpm env:reset`. A status change is made through the
-// development-only decide route, because the admin review screen comes later.
+// Needs the services and sample data from `pnpm env:reset`. A status change is made through the real
+// decision route, as an admin would.
 import { expect, test, type Page } from '@playwright/test'
 
 const API = 'http://localhost:8787'
@@ -39,8 +39,21 @@ const rows = (page: Page) => page.getByTestId('list-row')
 const rowFor = (page: Page, text: string) => rows(page).filter({ hasText: text })
 const token = (page: Page) => page.evaluate(() => localStorage.getItem('poopal.token'))
 
+async function adminToken() {
+  const res = await fetch(`${API}/api/auth/sign-in/email`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost:1420' },
+    body: JSON.stringify({ email: ADMIN, password: PASSWORD }),
+  })
+  return res.headers.get('set-auth-token')!
+}
+
+/** An admin decides it, through the real decision route. */
 async function decide(page: Page, id: string, status: 'approved' | 'disapproved') {
-  const res = await page.request.post(`${API}/dev/decide-suggestion`, { data: { id, status } })
+  const res = await page.request.post(`${API}/v1/locations/${id}/decision`, {
+    headers: { authorization: `Bearer ${await adminToken()}` },
+    data: { decision: status === 'approved' ? 'approve' : 'disapprove' },
+  })
   expect(res.ok()).toBe(true)
 }
 
@@ -170,7 +183,7 @@ test.describe('details and back (scenarios 5 and 6)', () => {
     const visible = rows(page).nth(index)
     const name = (await visible.getByTestId('row-text').textContent())!
     // A click event straight on the row, so the test itself does not scroll the list first.
-    await visible.dispatchEvent('click')
+    await visible.getByTestId('row-open').dispatchEvent('click')
     const details = page.getByTestId('list-details')
     await expect(details).toBeVisible()
     await expect(details.locator('canvas')).toBeVisible({ timeout: 15_000 })

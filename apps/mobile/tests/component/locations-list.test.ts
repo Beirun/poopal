@@ -95,14 +95,14 @@ describe('rows (scenario 3)', () => {
 
   test('the row says its status to a screen reader as part of its name', async () => {
     await open()
-    expect(find('[data-testid="list-row"]')[1]!.attributes('aria-label')).toBe(
+    expect(find('[data-testid="row-open"]')[1]!.attributes('aria-label')).toBe(
       'Toilet number 2, Pending',
     )
   })
 
   test('a tap on a row asks for that location', async () => {
     const wrapper = await open()
-    ;(find('[data-testid="list-row"]')[1]!.element as HTMLElement).click()
+    ;(find('[data-testid="row-open"]')[1]!.element as HTMLElement).click()
     expect(wrapper.emitted('select')?.[0]).toEqual([id(2)])
   })
 })

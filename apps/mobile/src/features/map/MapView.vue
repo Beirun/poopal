@@ -12,11 +12,13 @@ import AddLocationButton from './AddLocationButton.vue'
 import AddLocationForm from './AddLocationForm.vue'
 import ListButton from './ListButton.vue'
 import LocationsListDrawer from './LocationsListDrawer.vue'
+import ReviewDialog from './ReviewDialog.vue'
 import SearchBar from './SearchBar.vue'
 import ToiletMap from './ToiletMap.vue'
 import type { Bounds } from './map-data'
 import { useAddFlow } from './add-flow'
 import { explainSubmitError, fetchQuota, submitSuggestion } from './submit'
+import { reviewMessage, useReview } from './review'
 import { useLocationsList } from './use-list'
 import { useSearch, type SearchResult } from './use-search'
 import { useToiletDetails, useToilets } from './use-toilets'
@@ -28,6 +30,7 @@ const search = useSearch()
 const flow = useAddFlow()
 const list = useLocationsList()
 const listOpen = ref(false)
+const review = useReview()
 const chrome = useChrome()
 /** Shown when a signed-out user taps the add button (FR-027). */
 const signInPrompt = ref(false)
@@ -82,8 +85,36 @@ function openList() {
 
 function setListOpen(open: boolean) {
   listOpen.value = open
-  if (!open) list.close()
+  if (!open) {
+    review.close()
+    list.close()
+  }
 }
+
+function askReview(id: string, action: 'approve' | 'disapprove') {
+  const item = list.items.value.find((i) => i.id === id)
+  if (item) review.ask(item, action)
+}
+
+async function confirmReview() {
+  const result = await review.proceed()
+  if (!result) return
+  if (result.kind === 'decided') list.applyDecision(result.details)
+  else {
+    // The list is out of date or the action cannot work. Say so, and read the list again.
+    const message = reviewMessage(result)
+    if (message) toast.error(message)
+    if (result.kind === 'already_decided' || result.kind === 'gone') void list.refresh()
+  }
+}
+
+// Signing out takes the admin's powers away, including a dialog that is open.
+watch(
+  () => session.isAdmin,
+  (isAdmin) => {
+    if (!isAdmin) review.close()
+  },
+)
 
 // While a toilet is being added, the controls slide away and the tab bar goes with them (FR-040).
 watch(
@@ -103,6 +134,7 @@ watch(
 
 // Leaving the Map tab ends the flow, so the tab bar can never be left hidden.
 onBeforeUnmount(() => {
+  review.close()
   list.close()
   flow.cancel()
   chrome.showTabBar('add-flow')
@@ -284,11 +316,25 @@ async function onSubmit() {
       :selected-id="list.selectedId.value"
       :details="list.details.value"
       :details-problem="list.detailsProblem.value"
+      :is-admin="session.isAdmin"
+      :deciding="review.deciding.value ? review.target.value?.id : null"
       @update:open="setListOpen"
       @select="list.select"
       @back="list.back"
       @retry="list.open"
       @load-more="list.loadMore"
+      @review="askReview"
+    />
+
+    <ReviewDialog
+      v-if="review.target.value"
+      :open="true"
+      :action="review.target.value.action"
+      :name="review.target.value.name"
+      :busy="review.deciding.value"
+      @cancel="review.cancel"
+      @expire="review.cancel"
+      @proceed="confirmReview"
     />
 
     <LocationDetailsDrawer

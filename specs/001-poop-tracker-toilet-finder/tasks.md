@@ -298,16 +298,16 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 
 - [X] T122 [P] [US7] Integration tests for `POST /v1/locations/{id}/decision` in `apps/api/tests/integration/decision.test.ts`: admin only (403 otherwise, 401 signed out), approve and disapprove set `toilet_location.status`, `toilet_location.decided_by`, and `toilet_location.decided_at`, only a pending row changes, two concurrent decisions give exactly one success and one 409 `already_decided`, and events `location.decided`, `location.approved`, and `quota.changed` are delivered (scenarios 9, 10, 11)
 - [X] T123 [P] [US7] Integration tests in `apps/api/tests/integration/role-guard.test.ts` that every admin route (`decision` and the analytics routes) rejects regular and signed-out callers (SC-018, FR-029)
-- [ ] T124 [P] [US7] Component tests for `ReviewDialog` in `apps/mobile/tests/component/review-dialog.test.ts` with a fake clock: names the location and the action, shows Proceed, Cancel, and a progress bar from 10 seconds, Proceed applies, Cancel changes nothing, reaching zero closes the dialog and cancels, only one dialog at a time, signing out closes it, backgrounding does not stop the countdown (scenarios 4 to 8; FR-054 to FR-058; SC-013)
-- [ ] T125 [P] [US7] Component tests for the admin list rows in `apps/mobile/tests/component/admin-rows.test.ts`: pending rows have check and X, decided rows have only a status label, regular and signed-out users never see the buttons (scenarios 1 to 3)
-- [ ] T126 [P] [US7] End-to-end test in `apps/mobile/tests/e2e/admin-review.spec.ts` with two browser contexts covering scenarios 1 to 11: confirm, cancel, and timeout paths, the submitter's list and the map update within 2 seconds, and the second admin sees "already decided" (SC-007, SC-012)
+- [X] T124 [P] [US7] Component tests for `ReviewDialog` in `apps/mobile/tests/component/review-dialog.test.ts` with a fake clock: names the location and the action, shows Proceed, Cancel, and a progress bar from 10 seconds, Proceed applies, Cancel changes nothing, reaching zero closes the dialog and cancels, only one dialog at a time, signing out closes it, backgrounding does not stop the countdown (scenarios 4 to 8; FR-054 to FR-058; SC-013)
+- [X] T125 [P] [US7] Component tests for the admin list rows in `apps/mobile/tests/component/admin-rows.test.ts`: pending rows have check and X, decided rows have only a status label, regular and signed-out users never see the buttons (scenarios 1 to 3)
+- [X] T126 [P] [US7] End-to-end test in `apps/mobile/tests/e2e/admin-review.spec.ts` with two browser contexts covering scenarios 1 to 11: confirm, cancel, and timeout paths, the submitter's list and the map update within 2 seconds, and the second admin sees "already decided" (SC-007, SC-012)
 
 ### Implementation for User Story 7
 
 - [X] T127 [US7] Implement `apps/api/src/services/decisions.ts` (one conditional update on `toilet_location.status = 'pending'`, set decider fields, publish events) and `POST /v1/locations/{id}/decision` behind `requireAdmin` (depends on T122, T123, T022, T104)
-- [ ] T128 [US7] Implement `apps/mobile/src/features/map/ReviewDialog.vue` (Alert Dialog, Progress countdown from an injectable clock, one open at a time) (depends on T124)
-- [ ] T129 [US7] Add the check and X buttons to admin rows in `LocationsListDrawer.vue`, call the decision API, show the "already decided" and offline messages (depends on T125, T128, T127, T119)
-- [ ] T130 [US7] Seed admin review data (pending suggestions from two different users) in `apps/api/seed/locations.ts` for quickstart story 7 (depends on T105)
+- [X] T128 [US7] Implement `apps/mobile/src/features/map/ReviewDialog.vue` (Alert Dialog, Progress countdown from an injectable clock, one open at a time) (depends on T124)
+- [X] T129 [US7] Add the check and X buttons to admin rows in `LocationsListDrawer.vue`, call the decision API, show the "already decided" and offline messages (depends on T125, T128, T127, T119)
+- [X] T130 [US7] Seed admin review data (pending suggestions from two different users) in `apps/api/seed/locations.ts` for quickstart story 7 (depends on T105)
 
 **Checkpoint**: Suggestions can be approved or disapproved.
 

@@ -33,6 +33,7 @@ Seed accounts (development only; the password is also in `README.md`):
 | Test user | `user@poopal.test` | user |
 | Second test user | `user2@poopal.test` | user |
 | Test admin | `admin@poopal.test` | admin |
+| Second test admin | `admin2@poopal.test` | admin |
 
 The seed also holds a handful of approved locations around one test area and several pending suggestions (FR-078).
 

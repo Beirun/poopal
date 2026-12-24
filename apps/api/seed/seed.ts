@@ -1,4 +1,4 @@
-// Sample data for development: a test user, a second user, an admin, and approved toilet locations
+// Sample data for development: a test user, a second user, two admins, and approved toilet locations
 // (FR-078). Safe to run more than once.
 import { eq } from 'drizzle-orm'
 import { auth } from '../src/auth/auth'
@@ -13,6 +13,7 @@ export const SEED_USERS: { email: string; name: string; role: Role }[] = [
   { email: 'user@poopal.test', name: 'Test User', role: 'user' },
   { email: 'user2@poopal.test', name: 'Second Test User', role: 'user' },
   { email: 'admin@poopal.test', name: 'Test Admin', role: 'admin' },
+  { email: 'admin2@poopal.test', name: 'Second Test Admin', role: 'admin' },
 ]
 
 export async function runSeed() {

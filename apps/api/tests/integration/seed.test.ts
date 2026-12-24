@@ -7,7 +7,7 @@ import { sql } from '../../src/db/client'
 import { call, json } from '../helpers'
 
 describe('seed', () => {
-  test('creates the test accounts, with one admin, and can be run twice', async () => {
+  test('creates the test accounts, with two admins so a second can review at the same time, and can be run twice', async () => {
     await runSeed()
     await runSeed()
     for (const account of SEED_USERS) {
@@ -15,7 +15,10 @@ describe('seed', () => {
       expect(rows).toHaveLength(1)
       expect(rows[0]?.role).toBe(account.role)
     }
-    expect(SEED_USERS.filter((account) => account.role === 'admin')).toHaveLength(1)
+    expect(SEED_USERS.filter((account) => account.role === 'admin').map((a) => a.email)).toEqual([
+      'admin@poopal.test',
+      'admin2@poopal.test',
+    ])
   })
 
   test('the seeded accounts can sign in with the documented password', async () => {

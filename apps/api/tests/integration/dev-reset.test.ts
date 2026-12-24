@@ -109,38 +109,23 @@ describe('POST /dev/reset-suggestions', () => {
   })
 })
 
-describe('POST /dev/decide-suggestion', () => {
-  const decide = (id: string, status: string, target: ReturnType<typeof buildApp> = app) =>
-    call(target, '/dev/decide-suggestion', json({ id, status }))
+describe('decisions on the seeded suggestions', () => {
   const pendingSeed = SEED_PENDING[0]!.id
 
-  test('does not exist in the production app', async () => {
-    expect((await decide(pendingSeed, 'approved', prod)).status).toBe(404)
-  })
-
-  test.each(['approved', 'disapproved'])('marks a pending suggestion %s', async (status) => {
-    await reset()
-    const res = await decide(pendingSeed, status)
-    expect(res.status).toBe(200)
-    const [row] =
-      await sql`select status, decided_at from toilet_location where id = ${pendingSeed}`
-    expect(row).toMatchObject({ status })
-    expect(row!.decided_at).not.toBeNull()
-    await reset()
-  })
-
-  test('refuses a status that is not a decision, and a location that does not exist', async () => {
-    expect((await decide(pendingSeed, 'pending')).status).toBe(422)
-    expect((await decide('not-an-id', 'approved')).status).toBe(422)
-    expect((await decide(crypto.randomUUID(), 'approved')).status).toBe(404)
-  })
-
-  test('the reset undoes decisions on the seeded suggestions', async () => {
-    await decide(pendingSeed, 'disapproved')
+  test('the reset undoes them, so each browser test starts from the same state', async () => {
+    await sql`update toilet_location set status = 'disapproved', decided_at = now() where id = ${pendingSeed}`
     await reset()
     const [row] =
       await sql`select status, decided_at from toilet_location where id = ${pendingSeed}`
     expect(row).toMatchObject({ status: 'pending', decided_at: null })
+  })
+
+  test('and clears who decided them', async () => {
+    const { user } = await signUp(app)
+    await sql`update toilet_location set status = 'approved', decided_at = now(), decided_by = ${user!.id} where id = ${pendingSeed}`
+    await reset()
+    const [row] = await sql`select decided_by from toilet_location where id = ${pendingSeed}`
+    expect(row?.decided_by).toBeNull()
   })
 })
 

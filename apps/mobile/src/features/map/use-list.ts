@@ -118,6 +118,14 @@ export function useLocationsList() {
     await loadDetails(id)
   }
 
+  /** A decision this device just made: show it at once, before the server's own announcement arrives. */
+  function applyDecision(decided: LocationDetails) {
+    items.value = items.value.map((i) =>
+      i.id === decided.id ? { ...i, status: decided.status } : i,
+    )
+    if (selectedId.value === decided.id) details.value = decided
+  }
+
   function back() {
     detailsToken++
     selectedId.value = null
@@ -150,6 +158,7 @@ export function useLocationsList() {
     open,
     loadMore,
     refresh,
+    applyDecision,
     select,
     back,
     close,
