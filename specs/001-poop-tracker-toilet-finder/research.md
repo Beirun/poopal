@@ -211,7 +211,7 @@ Exact versions and license checks are recorded in the lockfile and in each depen
 
 ## 9. Open items that do not block design
 
-- **Map data credit**: the map no longer shows the on-map credit label (the "OpenStreetMap contributors" and CARTO text). Both sources ask to be credited, and OpenStreetMap's licence requires it. Before launch, show the credit somewhere else, for example in an About section in Settings, and confirm the exact wording each provider requires.
+- **Map data credit**: shown in an About section on the Settings screen, since the map itself shows no credit label. It uses the wording and links the map style declares. Before launch, check each provider's current attribution terms, and revisit this if the tile provider changes (see the production map tiles item).
 - **Production map tiles**: the CARTO default is fine for development, but its terms limit commercial use. Pick OpenFreeMap, a paid tile host, or self-hosted PMTiles before launch.
 - **Production geocoding**: replace public Nominatim with a self-hosted instance or a paid provider before launch.
 - **Hosting, database, and storage in production**: undecided, as the spec says. The design uses plain PostgreSQL, S3, and SMTP so any host works.
