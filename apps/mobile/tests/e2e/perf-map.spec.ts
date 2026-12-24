@@ -67,6 +67,8 @@ test.describe('the map with 5,000 toilets (SC-008)', () => {
   })
 
   test('keeps at least 30 frames a second while panning and zooming', async ({ page }) => {
+    // About 25 seconds of driving the map, which a slow CI runner stretches past the default 30.
+    test.setTimeout(120_000)
     await serve5000(page)
     await openMap(page)
     await expect.poll(() => rendered(page), { timeout: 20_000 }).toBeGreaterThan(0)
