@@ -24,6 +24,8 @@ const open = async (page: Page) => {
 const radios = (page: Page) => page.getByRole('radio')
 const save = (page: Page) => page.getByRole('button', { name: 'Save entry' })
 const count = (page: Page) => page.getByTestId('count')
+/** The number on the card now. A signed-in account may already hold entries from earlier runs. */
+const current = async (page: Page) => Number(await count(page).innerText())
 
 async function signIn(page: Page, email = 'user@poopal.test') {
   await page.goto('/#/sign-in')
@@ -155,10 +157,11 @@ test.describe('signed in', () => {
 
   test('a pinned entry reaches the account, linked to its toilet', async ({ page }) => {
     const before = (await serverEntries(page)).length
+    const shown = await current(page)
     await open(page)
     await radios(page).nth(2).click()
     await save(page).click()
-    await expect(count(page)).toHaveText('1')
+    await expect(count(page)).toHaveText(String(shown + 1))
     await expect
       .poll(async () => (await serverEntries(page)).length, { timeout: 10_000 })
       .toBe(before + 1)
@@ -179,11 +182,12 @@ test.describe('signed in', () => {
     context,
   }) => {
     const before = (await serverEntries(page)).length
+    const shown = await current(page)
     await context.setOffline(true)
     await open(page)
     await radios(page).nth(0).click()
     await save(page).click()
-    await expect(count(page)).toHaveText('1')
+    await expect(count(page)).toHaveText(String(shown + 1))
     await expect(page.getByTestId('history-row').first()).toContainText('Home')
 
     await context.setOffline(false)

@@ -78,5 +78,6 @@ test('entries survive a reload, and the screen keeps working with no network', a
 test('an empty history points to Log new entry', async ({ page }) => {
   await open(page, [])
   await expect(count(page)).toHaveText('0')
-  await expect(page.getByText('Log new entry')).toBeVisible()
+  await expect(page.getByText('No entries in this period yet')).toContainText('Log new entry')
+  await expect(page.getByRole('button', { name: 'Log new entry' })).toBeVisible()
 })

@@ -3,7 +3,13 @@ import { computed, ref } from 'vue'
 import { useSessionStore } from '@/features/auth/session'
 import { clock } from '@/lib/clock-instance'
 import { openLocalDb } from '@/lib/local-db'
-import { deleteEntry, listEntries, type LocalEntry } from '@/lib/local-db/entry-repo'
+import {
+  deleteEntry,
+  insertEntry,
+  listEntries,
+  type LocalEntry,
+  type Place,
+} from '@/lib/local-db/entry-repo'
 import { localeFirstDay, resolvePeriod, PRESETS, type PeriodInput } from './period'
 
 const RANGE_MESSAGES = {
@@ -64,6 +70,12 @@ export const useTrackerStore = defineStore('tracker', () => {
     await refresh()
   }
 
+  /** Saves an entry for now, at the chosen place, then reloads the lists. Saving never waits for the network. */
+  async function addEntry(place: Place) {
+    await insertEntry(await openLocalDb(), { owner: owner.value, loggedAt: clock().now(), place })
+    await refresh()
+  }
+
   async function remove(id: string) {
     await deleteEntry(await openLocalDb(), id, owner.value)
     await refresh()
@@ -82,6 +94,7 @@ export const useTrackerStore = defineStore('tracker', () => {
     refresh,
     choose,
     setRange,
+    addEntry,
     remove,
   }
 })
