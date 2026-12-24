@@ -384,6 +384,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T165 Make `pnpm install --frozen-lockfile` pass in CI: list the two dependencies whose build scripts pnpm 12 reports as ignored (`@prisma/client` and `better-sqlite3`, both optional extras of Better Auth that this project does not use) as not allowed in `allowBuilds` in `pnpm-workspace.yaml`, so the install no longer stops on them, and make the browser tests wait for the map to be ready and retry once in CI
 - [ ] T166 Cut the first release: a `release/task-166` branch from `staging` that carries all nine user stories, opened as a pull request to `main`, with the pull request merged by the maintainer (squash and merge) and the result merged back into `staging`
 - [X] T167 Stop two tests failing by timing on a slow CI runner: give the account deletion test in `apps/mobile/tests/component/account-settings.test.ts` up to 10 seconds to reach the Dashboard, since the first visit loads the whole screen
+- [X] T168 Add a `/release-pr` skill in `.claude/skills/release-pr/SKILL.md` that writes the release PR title and description, computes the version from tags, and cuts or fast-forwards the release branch from `staging`, so each release is prepared the same way
 - [X] T169 Stop a chart timer from failing the unit test run after the test environment is gone: unmount every component after each test in `apps/mobile/tests/setup.ts`
 
 ---
