@@ -75,7 +75,7 @@ export function periodsFor(granularity: Granularity, now: Date, firstYear: numbe
 
 export function createAnalytics(db: Db, options: AnalyticsOptions = {}) {
   const clock = options.clock ?? systemClock
-  const summaryTtl = options.summaryTtlMs ?? 10_000
+  const summaryTtl = options.summaryTtlMs ?? 2_000
   const seriesTtl = options.seriesTtlMs ?? 30_000
   const kept = new Map<string, { at: number; value: unknown }>()
 
