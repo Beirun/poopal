@@ -1,9 +1,10 @@
-// Sample data for development: a test user, a second user, and an admin (FR-078).
-// Safe to run more than once. Sample locations are added by later seed files.
+// Sample data for development: a test user, a second user, an admin, and approved toilet locations
+// (FR-078). Safe to run more than once.
 import { eq } from 'drizzle-orm'
 import { auth } from '../src/auth/auth'
 import { db, sql } from '../src/db/client'
 import { user } from '../src/db/schema'
+import { seedLocations } from './locations'
 import type { Role } from '@poopal/shared'
 
 export const SEED_PASSWORD = 'poopal-dev-1234'
@@ -28,6 +29,7 @@ export async function runSeed() {
     // Sign-up can never create an admin, so the role is set directly in the database.
     await db.update(user).set({ role: account.role }).where(eq(user.email, account.email))
   }
+  await seedLocations(db)
 }
 
 const isMain =
