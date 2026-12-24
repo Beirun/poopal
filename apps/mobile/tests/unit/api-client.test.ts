@@ -30,7 +30,7 @@ describe('the API client', () => {
   })
 
   test('sends JSON bodies with a content type', async () => {
-    const fetchImpl = vi.fn(async () => jsonResponse({ id: 1 }))
+    const fetchImpl = vi.fn(async (_url: string, _init?: RequestInit) => jsonResponse({ id: 1 }))
     const client = createApiClient({
       baseUrl: 'http://api.test',
       tokenStorage: createMemoryTokenStorage(),
