@@ -129,7 +129,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 
 ### Implementation for User Story 1
 
-- [ ] T048 [US1] Implement `apps/mobile/src/features/dashboard/period.ts` (depends on T044)
+- [X] T048 [US1] Implement `apps/mobile/src/features/dashboard/period.ts` (depends on T044)
 - [ ] T049 [US1] Implement `apps/mobile/src/lib/local-db/entry-repo.ts` (insert, delete, list, count, owner filter) (depends on T045, T033)
 - [ ] T050 [P] [US1] Implement `apps/mobile/src/features/dashboard/SummaryCard.vue` and `PeriodSelector.vue` (This year, This month, This week, Today, Specific range with the Range Calendar) (depends on T048)
 - [ ] T051 [P] [US1] Implement `apps/mobile/src/features/dashboard/HistoryList.vue` with place labels, delete, and the empty state (depends on T049)
