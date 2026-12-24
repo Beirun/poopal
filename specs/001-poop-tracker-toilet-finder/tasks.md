@@ -77,7 +77,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 
 ### Shared package
 
-- [ ] T018 [P] Write failing tests for the shared schemas in `packages/shared/tests/schemas.test.ts`: `NewLocation` bounds (data-model.md `toilet_location.floor_number`, `toilet_location.nearby`, `toilet_location.other_details`, `toilet_location.geom`), `NewEntry` rule that `locationId` is required exactly when `placeKind` is `location` (data-model.md `poop_entry.place_kind`, `poop_entry.location_id`), and the limits constants
+- [X] T018 [P] Write failing tests for the shared schemas in `packages/shared/tests/schemas.test.ts`: `NewLocation` bounds (data-model.md `toilet_location.floor_number`, `toilet_location.nearby`, `toilet_location.other_details`, `toilet_location.geom`), `NewEntry` rule that `locationId` is required exactly when `placeKind` is `location` (data-model.md `poop_entry.place_kind`, `poop_entry.location_id`), and the limits constants
 - [ ] T019 Implement `packages/shared/src/limits.ts` (suggestion limit 5, photo count 5, photo size 5 MB, nearby limit 10, ping interval 25 s, watchdog 60 s), `src/enums.ts`, and `src/schemas/` (`location.ts`, `entry.ts`, `analytics.ts`, `errors.ts`, `me.ts`) matching `contracts/openapi.yaml` and citing data-model.md for every constrained field, then export them from `src/index.ts` (depends on T018)
 
 ### API foundation
