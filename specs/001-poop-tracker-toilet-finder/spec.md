@@ -281,7 +281,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **FR-001**: The app MUST be designed first for phone-sized screens and remain usable on larger ones.
 - **FR-002**: The app MUST show a floating, pill-shaped tab bar at the bottom center with three tabs: Dashboard, Map, and Settings, and MUST highlight the active tab.
 - **FR-003**: The app MUST use a monochrome visual theme with a light and a dark variant.
-- **FR-004**: Screen changes, drawers, dialogs, toasts, and the hiding and showing of floating controls MUST use short animations.
+- **FR-004**: Screen changes, drawers, dialogs, toasts, and the hiding and showing of floating controls MUST use animations that last between 150 and 300 milliseconds.
 
 **Dashboard for regular and signed-out users: tracking**
 
@@ -411,7 +411,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **SC-005**: A user can find a nearby toilet and read its details within 10 seconds of opening the Map tab.
 - **SC-006**: A signed-in user can submit a new toilet suggestion in under 2 minutes, from tapping the add button to seeing the confirmation toast.
 - **SC-007**: When an admin decides a suggestion, the new status shows on the submitter's open list, and an approved toilet shows on other users' maps, within 2 seconds.
-- **SC-008**: The map stays responsive when panning and zooming with 5,000 saved locations in the loaded area, with no pause the user would notice.
+- **SC-008**: The map keeps at least 30 frames per second while panning and zooming with 5,000 saved locations in the loaded area, and shows markers within 1 second of becoming visible.
 - **SC-009**: Every screen is fully usable on a 360 pixel wide phone display without sideways scrolling.
 - **SC-010**: The calendar and chart match the history exactly for the same period, with zero mismatched counts.
 - **SC-011**: A developer who has Docker installed can go from a fresh checkout to a running development environment with sample data in under 10 minutes, not counting the time to download images, by running one command.
