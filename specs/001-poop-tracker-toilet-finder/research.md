@@ -185,7 +185,7 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 | Tailwind CSS, shadcn-vue, Reka UI, Unovis, vue-sonner | Styling, components, charts, toasts | Active, MIT |
 | `motion-v` | Animation | Active, MIT |
 | mapcn-vue (copied into repo) and `maplibre-gl` | Map components | mapcn-vue is young and small, MIT. MapLibre is active, BSD-3-Clause. Patchable because the source is in our repo |
-| VeeValidate, Zod | Forms, validation | Active, MIT |
+| Zod | Forms and API validation, shared by the app and the API | Active, MIT |
 | date-fns | Date math in tracking views | Active, MIT |
 | `@sqlite.org/sqlite-wasm` | SQLite for tests and browser | Maintained by the SQLite project, public domain |
 | Hono, `@hono/zod-openapi`, `@hono/node-server` | API framework and OpenAPI | Active, MIT |
@@ -198,8 +198,18 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 | ESLint, Prettier, `typescript-eslint`, `eslint-plugin-vue` | Lint and format | Active, MIT |
 | `vue-tsc` | Type check for Vue files | Active, MIT |
 | Ajv and `yaml` | Validate API responses against `contracts/openapi.yaml` in contract tests | Active, MIT and ISC |
+| `@lucide/vue` | Icons | Active, ISC |
+| `class-variance-authority`, `clsx`, `cn`, `tailwind-merge`, `tw-animate-css` | Class names and animations that the shadcn-vue components import | Active, MIT and Apache-2.0 |
+| `@vueuse/core`, `@internationalized/date` | Helpers the shadcn-vue components and the calendar use | Active, MIT |
+| `tsx` | Runs the API and the seed in development | Active, MIT |
+| `@better-auth/cli` | Generates Better Auth's database tables (development only) | Active, MIT |
 
 Exact versions and license checks are recorded in the lockfile and in each dependency's pull request.
+
+Two dependencies were removed at the end (T157) because nothing used them: VeeValidate, which only the generated
+form components imported (the forms here validate with Zod directly), and those unused generated components
+(`dialog`, `form`, `range-calendar`, `scroll-area`, `skeleton`). The `shadcn-vue` command line tool moved to
+development dependencies, since it only scaffolds components and does not ship in the app.
 
 ## 8. Decisions that cross modules
 
@@ -208,6 +218,25 @@ Exact versions and license checks are recorded in the lockfile and in each depen
 - Entered-here precedence: the icon is active when the server's `viewerHasEntered` or a local non-deleted linked entry says so. The number N always comes from the server and ignores entries still waiting to be sent, so a pending entry can show an active icon before N changes.
 - Roles are checked in one API middleware and one app-side guard that only hides screens. The server decides (FR-029).
 - Error codes for expected failures are fixed names, such as `suggestion_limit_reached` and `already_decided`, listed in [contracts/openapi.yaml](./contracts/openapi.yaml), so the app can show the right message and test it.
+
+### Decisions that changed during implementation
+
+- **Live updates use server-sent events**, not WebSockets, as decided in section 3. Events carry ids, statuses and
+  counts only, and there is no replay: after a reconnect the app fetches again.
+- **The admin Dashboard caches for 2 seconds (the four counts) and 30 seconds (the charts)**, not 30 seconds for
+  everything. With 30 seconds, a refresh caused by a new suggestion could still show the old count.
+- **Activity pings are per user and per day.** The device's `activity_outbox` has no owner column, so a different
+  person signing in on the same phone drops the previous person's unsent pings and never sends them as themselves.
+- **Account deletion requires the password in the request,** through a Better Auth hook. By default a session that is
+  still "fresh" from signing in could delete without it.
+- **Entries made while signed out join the account at sign-in** by changing their owner, and are removed from the
+  device at sign-out. The pull cursor is forgotten at sign-out, so the next sign-in fetches everything.
+- **Dark mode is saved in `app_setting` and mirrored in localStorage,** which a small script in `index.html` reads
+  before the first paint.
+- **The map credit moved to Settings.** The map shows no zoom buttons, locate button, or credit label.
+- **Every control is at least 44 px** (buttons, fields, calendar cells), and a drawer returns focus to what opened it.
+- **Browser tests retry once in CI,** since a shared runner is slower than a laptop. A test that needs the retry is
+  reported as flaky.
 
 ## 9. Open items that do not block design
 
