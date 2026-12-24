@@ -183,7 +183,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 
 - [X] T071 [P] [US3] Unit tests for calendar aggregation in `apps/mobile/tests/unit/aggregates-calendar.test.ts`: one entry gives an icon, three give a badge of 3, an empty day gives nothing, grouping uses the device's local day (scenarios 1 to 3, SC-010)
 - [X] T072 [P] [US3] Unit tests for chart series in `apps/mobile/tests/unit/aggregates-chart.test.ts`: one point per day for weekly, monthly, and yearly views, zero filled for empty periods, and only these three views exist (scenarios 5 to 7, SC-010)
-- [ ] T073 [P] [US3] Component tests for `CalendarCard` in `apps/mobile/tests/component/calendar-card.test.ts`: icon and badge rendering, moving to another month shows that month's marks (scenario 4)
+- [X] T073 [P] [US3] Component tests for `CalendarCard` in `apps/mobile/tests/component/calendar-card.test.ts`: icon and badge rendering, moving to another month shows that month's marks (scenario 4)
 - [ ] T074 [P] [US3] Component tests for `ChartCard` in `apps/mobile/tests/component/chart-card.test.ts`: view toggle, day on the horizontal axis and count on the vertical axis, flat line at zero (scenarios 5 to 7)
 - [ ] T075 [P] [US3] End-to-end test in `apps/mobile/tests/e2e/calendar-chart.spec.ts` checking that calendar, chart, and history agree for the same seeded period (scenarios 1 to 7, SC-010)
 
