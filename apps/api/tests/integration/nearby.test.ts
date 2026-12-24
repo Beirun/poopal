@@ -28,7 +28,7 @@ async function addLocation(name: string, metersNorth: number, status = 'approved
 
 const nearby = (query = '') =>
   call(app, `/v1/locations/nearby?lat=${ORIGIN.lat}&lng=${ORIGIN.lng}${query}`)
-const ours = (items: { addressText: string }[]) =>
+const ours = <T extends { addressText: string }>(items: T[]) =>
   items.filter((item) => item.addressText.startsWith(TAG))
 
 beforeAll(async () => {
