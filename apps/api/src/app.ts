@@ -9,6 +9,14 @@ import { toiletLocation } from './db/schema'
 import { config } from './lib/config'
 import { AppError, errorBody } from './lib/errors'
 import { logger } from './lib/logger'
+import {
+  changesHandler,
+  changesRoute,
+  deleteEntryHandler,
+  deleteEntryRoute,
+  putEntryHandler,
+  putEntryRoute,
+} from './routes/entries'
 import { eventsRoutes } from './routes/events'
 import { nearbyHandler, nearbyRoute } from './routes/locations'
 import { resetPageRoutes } from './routes/reset-page'
@@ -53,26 +61,29 @@ export function buildApp(options: AppOptions = {}) {
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
 
   // Chain the .openapi(...) routes first. Plain routes added before them lose the route types.
-  const routes = app.openapi(nearbyRoute, nearbyHandler).openapi(meRoute, async (c) => {
-    // requireUser already refused callers without a user. This check keeps the types honest.
-    const user = c.get('user')
-    if (!user) throw new AppError('unauthenticated', 'Sign in to continue')
-    const rows = await db
-      .select({ pending: count() })
-      .from(toiletLocation)
-      .where(and(eq(toiletLocation.submittedBy, user.id), eq(toiletLocation.status, 'pending')))
-    const pending = rows[0]?.pending ?? 0
-    return c.json(
-      {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        suggestions: { pending, limit: user.role === 'admin' ? null : LIMITS.suggestionPending },
-      },
-      200,
-    )
-  })
+  const routes = app
+    .openapi(nearbyRoute, nearbyHandler)
+    .openapi(changesRoute, changesHandler)
+    .openapi(putEntryRoute, putEntryHandler)
+    .openapi(deleteEntryRoute, deleteEntryHandler)
+    .openapi(meRoute, async (c) => {
+      const user = c.get('user')
+      const rows = await db
+        .select({ pending: count() })
+        .from(toiletLocation)
+        .where(and(eq(toiletLocation.submittedBy, user.id), eq(toiletLocation.status, 'pending')))
+      const pending = rows[0]?.pending ?? 0
+      return c.json(
+        {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          suggestions: { pending, limit: user.role === 'admin' ? null : LIMITS.suggestionPending },
+        },
+        200,
+      )
+    })
 
   app.route(
     '/v1/events',
