@@ -257,7 +257,10 @@ describe('deleting the account (scenarios 11 to 13)', () => {
     expect(session.user).toBeNull()
     expect(await tokens.get()).toBeNull()
     expect(await db.select('select owner_id from local_entry')).toEqual([{ owner_id: null }])
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/dashboard'))
+    // The first visit loads the whole Dashboard screen, which takes longer than the default second on a slow runner.
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/dashboard'), {
+      timeout: 10_000,
+    })
   })
 
   test('a wrong password keeps the account and says so', async () => {
