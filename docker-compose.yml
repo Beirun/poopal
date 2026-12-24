@@ -1,0 +1,77 @@
+# Development services for Poopal. The app itself runs on your machine, not in a container.
+# Start with `pnpm env:up`. See README.md.
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: poopal
+      POSTGRES_PASSWORD: poopal
+      POSTGRES_DB: poopal
+    ports: ['5433:5432']
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U poopal -d poopal']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # MinIO's free images left Docker Hub. Chainguard maintains a fork.
+  # It has no shell, so there is no container healthcheck: scripts/env.sh polls /minio/health/live.
+  s3:
+    image: cgr.dev/chainguard/minio:latest
+    # The image runs as UID 65532 and a fresh named volume is root-owned, so run as root in dev.
+    user: '0:0'
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: poopaladmin
+      MINIO_ROOT_PASSWORD: poopaladmin123
+    ports: ['9000:9000', '9001:9001']
+    volumes:
+      - s3data:/data
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ['1025:1025', '8025:8025']
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+      s3: { condition: service_started }
+    environment:
+      PORT: '8787'
+      DATABASE_URL: postgres://poopal:poopal@postgres:5432/poopal
+      BASE_URL: ${API_BASE_URL:-http://localhost:8787}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:1420,tauri://localhost,http://tauri.localhost,https://tauri.localhost}
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      S3_ENDPOINT: http://s3:9000
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: poopaladmin
+      S3_SECRET_KEY: poopaladmin123
+      S3_BUCKET: poopal-photos
+      AUTH_SECRET: ${AUTH_SECRET:-dev-only-secret-change-me-dev-only-secret-change-me}
+    ports: ['8787:8787']
+    volumes:
+      - ./apps/api:/repo/apps/api
+      - ./packages/shared:/repo/packages/shared
+      - api_node_modules:/repo/node_modules
+      - api_app_node_modules:/repo/apps/api/node_modules
+    command: pnpm --filter @poopal/api run dev
+
+volumes:
+  pgdata:
+  s3data:
+  api_node_modules:
+  api_app_node_modules:
