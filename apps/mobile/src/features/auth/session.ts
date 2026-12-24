@@ -54,12 +54,29 @@ export const useSessionStore = defineStore('session', () => {
 
   const isSignedIn = computed(() => user.value !== null)
   const isAdmin = computed(() => user.value?.role === 'admin')
+  /** At the limit of suggestions waiting for review. Never true for an admin or for someone signed out (FR-038). */
+  const atSuggestionLimit = computed(() => {
+    const { pending, limit } = suggestions.value
+    return isSignedIn.value && !isAdmin.value && limit !== null && pending >= limit
+  })
 
   async function loadProfile() {
     const me = await services().api.get<Me>('/v1/me')
     user.value = { id: me.id, name: me.name, email: me.email, role: me.role }
     suggestions.value = me.suggestions
     writeProfile(user.value)
+  }
+
+  /**
+   * Takes a quota from a live event or from the server. A payload that is not what it should be is ignored,
+   * so a bad event cannot change what the add button does.
+   */
+  function applyQuota(quota: unknown) {
+    if (typeof quota !== 'object' || quota === null) return
+    const { pending, limit } = quota as { pending?: unknown; limit?: unknown }
+    const validPending = typeof pending === 'number' && Number.isInteger(pending) && pending >= 0
+    const validLimit = limit === null || (typeof limit === 'number' && Number.isInteger(limit))
+    if (validPending && validLimit) suggestions.value = { pending, limit }
   }
 
   async function restore() {
@@ -108,6 +125,8 @@ export const useSessionStore = defineStore('session', () => {
     ready,
     isSignedIn,
     isAdmin,
+    atSuggestionLimit,
+    applyQuota,
     restore,
     signIn,
     signUp,

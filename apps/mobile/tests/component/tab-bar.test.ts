@@ -1,6 +1,8 @@
 // The floating pill tab bar (FR-002, US9 scenarios 1 and 2).
 import { mount } from '@vue/test-utils'
-import { describe, expect, test, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { useChrome } from '../../src/stores/chrome'
 import { createMemoryHistory } from 'vue-router'
 import { createAppRouter } from '../../src/router'
 import TabBar from '../../src/components/TabBar.vue'
@@ -9,7 +11,7 @@ async function setup(path = '/dashboard') {
   const router = createAppRouter(createMemoryHistory())
   router.push(path)
   await router.isReady()
-  const wrapper = mount(TabBar, { global: { plugins: [router] } })
+  const wrapper = mount(TabBar, { global: { plugins: [router, createPinia()] } })
   return { router, wrapper }
 }
 
@@ -47,5 +49,27 @@ describe('TabBar', () => {
   test('every tab is at least 44 px to tap', async () => {
     const { wrapper } = await setup()
     for (const link of wrapper.findAll('a')) expect(link.classes().join(' ')).toMatch(/min-h-11/)
+  })
+})
+
+describe('hiding (FR-040)', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  test('slides out of view and cannot be tapped while something asks it to hide', async () => {
+    const router = createAppRouter(createMemoryHistory())
+    router.push('/map')
+    await router.isReady()
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(TabBar, { global: { plugins: [router, pinia] } })
+    const nav = wrapper.get('nav')
+    expect(nav.attributes('data-hidden')).toBe('false')
+    useChrome().hideTabBar('add-flow')
+    await vi.waitFor(() => expect(nav.attributes('data-hidden')).toBe('true'))
+    expect(nav.attributes('aria-hidden')).toBe('true')
+    expect(nav.classes().join(' ')).toMatch(/pointer-events-none/)
+    useChrome().showTabBar('add-flow')
+    await vi.waitFor(() => expect(nav.attributes('data-hidden')).toBe('false'))
+    expect(nav.attributes('aria-hidden')).toBeUndefined()
   })
 })

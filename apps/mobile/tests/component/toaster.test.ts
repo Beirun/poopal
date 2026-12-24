@@ -1,5 +1,6 @@
 // Toasts appear at the top of the screen unless a caller asks for somewhere else.
 import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { describe, expect, test } from 'vitest'
 import { defineComponent, h } from 'vue'
 import App from '../../src/App.vue'
@@ -29,7 +30,7 @@ describe('Toaster', () => {
     await router.isReady()
     const wrapper = mount(App, {
       global: {
-        plugins: [router],
+        plugins: [router, createPinia()],
         stubs: { RouterView: defineComponent({ render: () => h('div') }) },
       },
     })

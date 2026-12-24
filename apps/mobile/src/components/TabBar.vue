@@ -2,7 +2,8 @@
 import { ChartNoAxesColumn, Map, Settings } from '@lucide/vue'
 import { motion } from 'motion-v'
 import { useRoute } from 'vue-router'
-import { TRANSITION, DURATION } from '@/lib/motion'
+import { useChrome } from '@/stores/chrome'
+import { DURATION, TRANSITION } from '@/lib/motion'
 
 const tabs = [
   { to: '/dashboard', label: 'Dashboard', icon: ChartNoAxesColumn },
@@ -11,13 +12,22 @@ const tabs = [
 ] as const
 
 const route = useRoute()
+const chrome = useChrome()
 const isActive = (to: string) => route.path === to || route.path.startsWith(`${to}/`)
 </script>
 
 <template>
-  <nav
+  <!-- It slides down and out of reach while something asks it to hide, such as adding a toilet (FR-040). -->
+  <motion.nav
     aria-label="Main"
+    :data-hidden="chrome.tabBarHidden"
+    :aria-hidden="chrome.tabBarHidden ? 'true' : undefined"
+    :inert="chrome.tabBarHidden"
+    :animate="{ y: chrome.tabBarHidden ? 120 : 0, opacity: chrome.tabBarHidden ? 0 : 1 }"
+    :initial="false"
+    :transition="TRANSITION(DURATION.base)"
     class="fixed bottom-[calc(1rem+var(--safe-bottom))] left-1/2 z-40 flex -translate-x-1/2 gap-1 rounded-full border bg-background/90 p-1 shadow-lg backdrop-blur"
+    :class="chrome.tabBarHidden ? 'pointer-events-none' : ''"
   >
     <RouterLink
       v-for="tab in tabs"
@@ -35,5 +45,5 @@ const isActive = (to: string) => route.path === to || route.path.startsWith(`${t
       <component :is="tab.icon" class="relative size-4" aria-hidden="true" />
       <span class="relative">{{ tab.label }}</span>
     </RouterLink>
-  </nav>
+  </motion.nav>
 </template>

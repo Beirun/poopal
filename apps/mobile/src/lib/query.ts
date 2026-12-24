@@ -29,10 +29,15 @@ export function invalidationsFor(type: string): QueryKey[] {
 }
 
 /** Refreshes cached data when the server says it changed, and after every reconnect. */
-export function invalidateOnEvents(queryClient: QueryClient, onEntriesChanged?: () => void) {
+export function invalidateOnEvents(
+  queryClient: QueryClient,
+  onEntriesChanged?: () => void,
+  onQuotaChanged?: (quota: unknown) => void,
+) {
   return {
-    onEvent(type: string) {
+    onEvent(type: string, data?: unknown) {
       if (type === 'entries.changed') onEntriesChanged?.()
+      if (type === 'quota.changed') onQuotaChanged?.(data)
       if (type === 'location.approved' || type === 'location.decided') notifyLocationsChanged()
       for (const key of invalidationsFor(type))
         void queryClient.invalidateQueries({ queryKey: key })

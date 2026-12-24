@@ -17,6 +17,7 @@ import {
   putEntryHandler,
   putEntryRoute,
 } from './routes/entries'
+import { devResetRoutes } from './routes/dev-reset'
 import { eventsRoutes } from './routes/events'
 import { geocodeHandler, geocodeRoute } from './routes/geocode'
 import { uploadHandler, uploadRoute } from './routes/uploads'
@@ -46,7 +47,13 @@ const meRoute = createRoute({
   },
 })
 
-export type AppOptions = { hub?: Hub; pingIntervalMs?: number; geocoder?: Geocoder }
+export type AppOptions = {
+  hub?: Hub
+  pingIntervalMs?: number
+  geocoder?: Geocoder
+  /** Mounts the development-only reset route. Defaults to on outside production. */
+  devReset?: boolean
+}
 
 export function buildApp(options: AppOptions = {}) {
   const app = new OpenAPIHono<OptionalAuthEnv>({
@@ -111,6 +118,9 @@ export function buildApp(options: AppOptions = {}) {
   )
 
   app.route('/', resetPageRoutes())
+
+  // Only outside production, and only when asked for. Browser tests use it to start clean.
+  if (options.devReset ?? config.nodeEnv !== 'production') app.route('/', devResetRoutes())
 
   app.doc('/openapi.json', { openapi: '3.1.0', info: { title: 'Poopal API', version: '0.1.0' } })
 

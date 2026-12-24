@@ -12,8 +12,15 @@ const props = defineProps<{
   points: readonly MapPoint[]
   target: { lat: number; lng: number; zoom?: number } | null
   selectedId: string | null
+  /** The user is placing a pin. Taps on toilets and clusters then mean "put the pin here", not "open it". */
+  pinning: boolean
+  pin: { lat: number; lng: number } | null
 }>()
-const emit = defineEmits<{ select: [id: string]; move: [bounds: Bounds] }>()
+const emit = defineEmits<{
+  select: [id: string]
+  move: [bounds: Bounds]
+  tap: [point: { lat: number; lng: number }]
+}>()
 
 const { map, isLoaded } = useMap()
 const id = useId()
@@ -22,6 +29,8 @@ const clusterLayer = `toilet-clusters-${id}`
 const clusterCount = `toilet-cluster-count-${id}`
 const pointLayer = `toilet-points-${id}`
 const selectedLayer = `toilet-selected-${id}`
+const pinSource = `new-pin-${id}`
+const pinLayer = `new-pin-layer-${id}`
 const theme = useResolvedTheme(() => undefined)
 
 /** Light map: black badge, white toilet. Dark map: white badge, black toilet. */
@@ -29,6 +38,21 @@ const colors = () =>
   theme.value === 'dark'
     ? { background: '#fafafa', foreground: '#0a0a0a' }
     : { background: '#0a0a0a', foreground: '#fafafa' }
+
+const pinData = (
+  pin: { lat: number; lng: number } | null,
+): import('maplibre-gl').GeoJSONSourceSpecification['data'] => ({
+  type: 'FeatureCollection',
+  features: pin
+    ? [
+        {
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'Point', coordinates: [pin.lng, pin.lat] },
+        },
+      ]
+    : [],
+})
 
 function reportBounds() {
   const m = map.value
@@ -97,7 +121,22 @@ useMapLayer(map, isLoaded, (m) => {
     },
   })
 
+  // The pin the user is placing: a ring and a dot, drawn above everything else.
+  m.addSource(pinSource, { type: 'geojson', data: pinData(props.pin) })
+  m.addLayer({
+    id: pinLayer,
+    type: 'circle',
+    source: pinSource,
+    paint: {
+      'circle-radius': 9,
+      'circle-color': palette.background,
+      'circle-stroke-width': 4,
+      'circle-stroke-color': palette.foreground,
+    },
+  })
+
   const onCluster = async (e: MapMouseEvent) => {
+    if (props.pinning) return
     const feature = m.queryRenderedFeatures(e.point, { layers: [clusterLayer] })[0]
     if (!feature) return
     const clusterId = feature.properties?.cluster_id as number
@@ -107,11 +146,17 @@ useMapLayer(map, isLoaded, (m) => {
     m.easeTo({ center: coordinates, zoom })
   }
   const onPoint = (e: MapMouseEvent & { features?: MapGeoJSONFeature[] }) => {
+    if (props.pinning) return
     const properties = e.features?.[0]?.properties as ToiletProperties | undefined
     if (properties?.id) emit('select', properties.id)
   }
   const pointer = () => (m.getCanvas().style.cursor = 'pointer')
   const plain = () => (m.getCanvas().style.cursor = '')
+  // Any tap on the map is a pin while the user is adding a toilet, even over a toilet icon.
+  const onMapTap = (e: MapMouseEvent) => {
+    if (props.pinning) emit('tap', { lat: e.lngLat.lat, lng: e.lngLat.lng })
+  }
+  m.on('click', onMapTap)
   m.on('click', clusterLayer, onCluster)
   m.on('click', pointLayer, onPoint)
   for (const layer of [clusterLayer, pointLayer]) {
@@ -122,6 +167,7 @@ useMapLayer(map, isLoaded, (m) => {
   reportBounds()
 
   return () => {
+    m.off('click', onMapTap)
     m.off('click', clusterLayer, onCluster)
     m.off('click', pointLayer, onPoint)
     for (const layer of [clusterLayer, pointLayer]) {
@@ -130,9 +176,9 @@ useMapLayer(map, isLoaded, (m) => {
     }
     m.off('moveend', reportBounds)
     try {
-      for (const layer of [selectedLayer, pointLayer, clusterCount, clusterLayer])
+      for (const layer of [pinLayer, selectedLayer, pointLayer, clusterCount, clusterLayer])
         if (m.getLayer(layer)) m.removeLayer(layer)
-      if (m.getSource(source)) m.removeSource(source)
+      for (const name of [pinSource, source]) if (m.getSource(name)) m.removeSource(name)
       if (m.hasImage(TOILET_IMAGE)) m.removeImage(TOILET_IMAGE)
     } catch {
       // The style may already be gone, for example after a theme switch.
@@ -145,6 +191,23 @@ watch(
   (points) => {
     const data = map.value?.getSource(source) as GeoJSONSource | undefined
     data?.setData(toFeatureCollection(points))
+  },
+)
+
+watch(
+  () => props.pin,
+  (pin) => {
+    const data = map.value?.getSource(pinSource) as GeoJSONSource | undefined
+    data?.setData(pinData(pin) as never)
+  },
+)
+
+// A crosshair tells the user the next tap places a pin.
+watch(
+  () => props.pinning,
+  (pinning) => {
+    const canvas = map.value?.getCanvas()
+    if (canvas) canvas.style.cursor = pinning ? 'crosshair' : ''
   },
 )
 

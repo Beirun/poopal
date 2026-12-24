@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { toast } from 'vue-sonner'
+import { preparePhoto, realUploadDeps, uploadPhoto } from '@/lib/photos'
+import { RouterLink } from 'vue-router'
 import { useSessionStore } from '@/features/auth/session'
 import { getPosition } from '@/lib/geolocation'
 import { locationsVersion } from '@/lib/locations-signal'
 import LocationDetailsDrawer from './LocationDetailsDrawer.vue'
+import { useChrome } from '@/stores/chrome'
+import AddLocationButton from './AddLocationButton.vue'
+import AddLocationForm from './AddLocationForm.vue'
 import SearchBar from './SearchBar.vue'
 import ToiletMap from './ToiletMap.vue'
 import type { Bounds } from './map-data'
+import { useAddFlow } from './add-flow'
+import { explainSubmitError, fetchQuota, submitSuggestion } from './submit'
 import { useSearch, type SearchResult } from './use-search'
 import { useToiletDetails, useToilets } from './use-toilets'
 
@@ -14,6 +22,47 @@ const session = useSessionStore()
 const toilets = useToilets()
 const detail = useToiletDetails(() => session.user?.id ?? null)
 const search = useSearch()
+const flow = useAddFlow()
+const chrome = useChrome()
+/** Shown when a signed-out user taps the add button (FR-027). */
+const signInPrompt = ref(false)
+
+// The form is open while the flow is on the form, or while it is being sent.
+const formOpen = computed(() => flow.state === 'form' || flow.state === 'submitting')
+const submitError = ref('')
+/** Goes up for each new suggestion, so the form starts empty. */
+const formKey = ref(0)
+const uploadDeps = realUploadDeps()
+const uploadOne = (photo: Parameters<typeof uploadPhoto>[0], report: (fraction: number) => void) =>
+  uploadPhoto(photo, uploadDeps, report)
+
+function closeForm(open: boolean) {
+  // Closing while it is being sent is ignored. The suggestion is not left half done.
+  if (!open && flow.state === 'form') flow.backToPin()
+}
+
+async function onSuggestionSubmit(value: Parameters<typeof submitSuggestion>[0]) {
+  if (!flow.beginSubmit()) return
+  submitError.value = ''
+  try {
+    const { message } = await submitSuggestion(value, session.isAdmin ? 'admin' : 'user')
+    // A guess, so the add button is right at once. The server's own number follows.
+    if (!session.isAdmin)
+      session.applyQuota({
+        pending: session.suggestions.pending + 1,
+        limit: session.suggestions.limit,
+      })
+    flow.succeed()
+    formKey.value += 1
+    toast.success(message)
+    void fetchQuota().then((quota) => quota && session.applyQuota(quota))
+  } catch (error) {
+    flow.fail()
+    submitError.value = explainSubmitError(error)
+    // The limit may have been reached from another device. Ask the server so the add button is right.
+    void fetchQuota().then((quota) => quota && session.applyQuota(quota))
+  }
+}
 
 // Central Manila until the device position is known, then the device position.
 const center = ref({ lat: 14.5995, lng: 120.9842 })
@@ -21,7 +70,31 @@ const target = ref<{ lat: number; lng: number; zoom?: number } | null>(null)
 const selectedId = ref<string | null>(null)
 const drawerOpen = ref(false)
 
+// While a toilet is being added, the controls slide away and the tab bar goes with them (FR-040).
+watch(
+  () => flow.hidesFloatingUi,
+  (hides) => {
+    if (hides) {
+      chrome.hideTabBar('add-flow')
+      // Details and search results must not stay open over the pin.
+      drawerOpen.value = false
+      search.clear()
+    } else {
+      chrome.showTabBar('add-flow')
+    }
+  },
+  { immediate: true },
+)
+
+// Leaving the Map tab ends the flow, so the tab bar can never be left hidden.
+onBeforeUnmount(() => {
+  flow.cancel()
+  chrome.showTabBar('add-flow')
+})
+
 onMounted(async () => {
+  // The Unpinned Location dialog may have asked for the flow to start (FR-022).
+  flow.startFromRequest()
   const position = await getPosition()
   if (position) {
     center.value = position
@@ -69,15 +142,18 @@ async function onSubmit() {
 <template>
   <section class="fixed inset-0">
     <ToiletMap
+      :pinning="flow.state === 'pinning' || flow.state === 'pinned'"
+      :pin="flow.pin"
       :points="toilets.points.value"
       :center="center"
       :target="target"
       :selected-id="selectedId"
+      @tap="flow.placePin"
       @select="selectToilet"
       @move="onMove"
     />
 
-    <SearchBar v-model="search.query.value" @submit="onSubmit" />
+    <SearchBar v-model="search.query.value" :hidden="flow.hidesFloatingUi" @submit="onSubmit" />
 
     <ul
       v-if="search.results.value.length > 1"
@@ -135,6 +211,52 @@ async function onSubmit() {
         Try again
       </button>
     </div>
+
+    <p
+      v-if="flow.prompt"
+      data-testid="pin-prompt"
+      role="status"
+      class="pointer-events-none absolute top-1/2 left-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full border bg-background/95 px-5 py-3 text-center text-sm font-medium shadow-lg"
+    >
+      {{ flow.prompt }}
+    </p>
+
+    <AddLocationButton @sign-in-required="signInPrompt = true" />
+
+    <div
+      v-if="signInPrompt"
+      data-testid="sign-in-prompt"
+      role="alert"
+      class="absolute inset-x-4 bottom-44 z-40 flex items-center justify-between gap-3 rounded-2xl border bg-background p-3 text-sm shadow-lg"
+    >
+      <span>Sign in to add a toilet.</span>
+      <span class="flex gap-2">
+        <RouterLink
+          :to="{ path: '/sign-in', query: { redirect: '/map' } }"
+          class="touch-target flex items-center rounded-full border px-3"
+          >Sign in</RouterLink
+        >
+        <button
+          type="button"
+          class="touch-target rounded-full px-3 text-muted-foreground"
+          @click="signInPrompt = false"
+        >
+          Not now
+        </button>
+      </span>
+    </div>
+
+    <AddLocationForm
+      :open="formOpen"
+      :pin="flow.pin"
+      :submitting="flow.state === 'submitting'"
+      :error="submitError"
+      :prepare="preparePhoto"
+      :upload="uploadOne"
+      :reset-key="formKey"
+      @update:open="closeForm"
+      @submit="onSuggestionSubmit"
+    />
 
     <LocationDetailsDrawer
       v-model:open="drawerOpen"

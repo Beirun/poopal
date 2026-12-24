@@ -24,11 +24,15 @@ export function startSyncRuntime(options: {
   onEntriesChanged: () => void
 }) {
   const { session } = options
-  const handlers = invalidateOnEvents(options.queryClient, () => active?.entriesChanged())
+  const handlers = invalidateOnEvents(
+    options.queryClient,
+    () => active?.entriesChanged(),
+    (quota) => session.applyQuota(quota),
+  )
   const realtime = createRealtimeClient({
     baseUrl: API_BASE_URL,
     tokenStorage: services().tokenStorage,
-    onEvent: (type) => handlers.onEvent(type),
+    onEvent: (type, data) => handlers.onEvent(type, data),
     onReconnect: () => handlers.onReconnect(),
   })
 

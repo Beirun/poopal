@@ -12,14 +12,23 @@ defineProps<{
   /** Moves the map here whenever it changes. */
   target?: { lat: number; lng: number; zoom?: number } | null
   selectedId?: string | null
+  /** The user is placing a pin, so taps mean "pin here". */
+  pinning?: boolean
+  /** The pin they have placed so far. */
+  pin?: { lat: number; lng: number } | null
 }>()
-const emit = defineEmits<{ select: [id: string]; move: [bounds: Bounds] }>()
+const emit = defineEmits<{
+  select: [id: string]
+  move: [bounds: Bounds]
+  tap: [point: { lat: number; lng: number }]
+}>()
 
 // Before any map is created.
 configureMapWorker(MapLibre)
 </script>
 
 <template>
+  <!-- eslint-disable vue/attribute-hyphenation -- MapLibre reads this option by its camelCase name -->
   <!--
     No zoom buttons, locate button, or credit label. Pinch and scroll still zoom.
     Map.vue hands extra attributes to MapLibre with their names unchanged, so this one must be camelCase.
@@ -29,8 +38,11 @@ configureMapWorker(MapLibre)
       :points="points"
       :target="target ?? null"
       :selected-id="selectedId ?? null"
+      :pinning="pinning ?? false"
+      :pin="pin ?? null"
       @select="emit('select', $event)"
       @move="emit('move', $event)"
+      @tap="emit('tap', $event)"
     />
   </Map>
 </template>
