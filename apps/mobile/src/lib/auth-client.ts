@@ -14,6 +14,8 @@ export function createAuthClient(options: {
     baseURL: options.baseUrl,
     fetchOptions: {
       customFetchImpl: options.fetchImpl,
+      // No cookies: requests carry the bearer token, and the server does not allow credentials.
+      credentials: 'omit',
       auth: { type: 'Bearer', token: async () => (await options.tokenStorage.get()) ?? '' },
       onSuccess: async (context) => {
         const token = context.response.headers.get('set-auth-token')
