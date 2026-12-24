@@ -382,6 +382,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T163 Show the map data credit in an About section on the Settings screen: `apps/mobile/src/features/settings/AboutSection.vue` and `apps/mobile/tests/component/about-section.test.ts`, with the wording and links the map style declares (research.md section 9)
 - [X] T164 Load the toast stylesheet so toasts really appear at the top: import `vue-sonner/style.css` in `apps/mobile/src/styles/main.css`, with a test that checks the toaster is positioned at the top of the screen and not only labelled top (`apps/mobile/tests/e2e/toast-position.spec.ts`)
 - [ ] T165 Make `pnpm install --frozen-lockfile` pass in CI: list the two dependencies whose build scripts pnpm 12 reports as ignored (`@prisma/client` and `better-sqlite3`, both optional extras of Better Auth that this project does not use) as not allowed in `allowBuilds` in `pnpm-workspace.yaml`, so the install no longer stops on them
+- [ ] T166 Cut the first release: a `release/task-166` branch from `staging` that carries all nine user stories, opened as a pull request to `main`, with the pull request merged by the maintainer (squash and merge) and the result merged back into `staging`
 
 ---
 
