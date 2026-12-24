@@ -23,9 +23,44 @@ describe('loadConfig', () => {
     expect(config.s3.publicEndpoint).toBe('http://10.0.2.2:9000')
   })
 
+  const production = {
+    NODE_ENV: 'production',
+    AUTH_SECRET: 'x'.repeat(32),
+    DATABASE_URL: 'postgres://app:strong@db.internal:5432/poopal',
+    S3_ACCESS_KEY: 'prod-access-key',
+    S3_SECRET_KEY: 'prod-secret-key-with-length',
+  }
+
   test('refuses the development secret in production', () => {
     expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow()
-    expect(() => loadConfig({ NODE_ENV: 'production', AUTH_SECRET: 'x'.repeat(32) })).not.toThrow()
+    expect(() => loadConfig({ ...production, AUTH_SECRET: 'short' })).toThrow()
+    expect(() => loadConfig(production)).not.toThrow()
+  })
+
+  test('refuses the development database and storage keys in production', () => {
+    for (const key of ['DATABASE_URL', 'S3_ACCESS_KEY', 'S3_SECRET_KEY'] as const) {
+      const without = { ...production } as Record<string, string | undefined>
+      delete without[key]
+      expect(() => loadConfig(without), key).toThrow(new RegExp(key))
+    }
+    expect(() => loadConfig({ ...production, S3_ACCESS_KEY: 'poopaladmin' })).toThrow(
+      /S3_ACCESS_KEY/,
+    )
+    expect(() => loadConfig({ ...production, S3_SECRET_KEY: 'poopaladmin123' })).toThrow(
+      /S3_SECRET_KEY/,
+    )
+  })
+
+  test('development keeps working with the defaults', () => {
+    expect(() => loadConfig({ NODE_ENV: 'development' })).not.toThrow()
+    expect(() => loadConfig({})).not.toThrow()
+  })
+
+  test('rate limits follow production unless told otherwise', () => {
+    expect(loadConfig({}).rateLimit.enabled).toBe(false)
+    expect(loadConfig(production).rateLimit.enabled).toBe(true)
+    expect(loadConfig({ RATE_LIMIT: 'on' }).rateLimit.enabled).toBe(true)
+    expect(loadConfig({ ...production, RATE_LIMIT: 'off' }).rateLimit.enabled).toBe(false)
   })
 })
 
