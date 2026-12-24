@@ -2,6 +2,7 @@
   "name": "poopal",
   "private": true,
   "version": "0.0.0",
+  "packageManager": "pnpm@12.28.0",
   "description": "Poopal: a poop tracker and toilet finder",
   "type": "module",
   "engines": {
