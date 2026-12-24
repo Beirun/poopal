@@ -180,6 +180,21 @@ describe('the session store', () => {
     expect(session.ready).toBe(true)
   })
 
+  test('stays signed in from the saved profile when the server cannot be reached', async () => {
+    const { tokens, api } = fakeServices()
+    await tokens.set('saved')
+    const first = useSessionStore()
+    await first.restore()
+    expect(first.isSignedIn).toBe(true)
+
+    setActivePinia(createPinia())
+    api.get.mockRejectedValueOnce(Object.assign(new Error('offline'), { name: 'NetworkError' }))
+    const second = useSessionStore()
+    await second.restore()
+    expect(second.isSignedIn).toBe(true)
+    expect(second.user?.email).toBe('sam@poopal.test')
+  })
+
   test('starts signed out when there is no saved token', async () => {
     fakeServices()
     const session = useSessionStore()
