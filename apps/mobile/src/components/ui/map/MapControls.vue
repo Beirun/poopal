@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
-import { Locate, Loader2, Maximize, Minus, Plus } from "lucide-vue-next";
+import { Locate, Loader2, Maximize, Minus, Plus } from "@lucide/vue";
 import { cn } from "@/lib/utils";
 import { useMap } from "./composables/use-map";
 
