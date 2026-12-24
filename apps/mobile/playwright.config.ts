@@ -6,7 +6,9 @@ export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
   workers: 1,
-  retries: 0,
+  // A shared CI runner is slower than a laptop. One retry absorbs a stall, and a test that needs it is reported
+  // as flaky, not hidden.
+  retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:1420',

@@ -26,7 +26,19 @@ async function signIn(page: Page, email: string) {
 async function openMap(page: Page) {
   await page.getByRole('link', { name: 'Map' }).click()
   await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
-  await page.waitForTimeout(800)
+  // Wait until the toilets are drawn: only then are the map's layers and tap handling in place. A fixed pause
+  // was enough on a fast machine and not on a slow CI runner.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const r = window.__poopal!.map()!.rendered()
+          return r.clusters.length + r.toilets.length
+        }),
+      { timeout: 40_000 },
+    )
+    .toBeGreaterThan(0)
+  await page.waitForTimeout(500)
 }
 
 const add = (page: Page) => page.getByTestId('add-button')
