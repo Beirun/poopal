@@ -11,14 +11,16 @@
     "env:up": "bash scripts/env.sh up",
     "env:down": "bash scripts/env.sh down",
     "env:reset": "bash scripts/env.sh reset",
-    "lint": "eslint . && prettier --check .",
+    "lint": "eslint . && prettier --check . && pnpm lint:rust",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "test:integration": "pnpm --filter @poopal/api run test:integration",
     "test:e2e": "pnpm --filter @poopal/mobile run test:e2e",
     "dev:web": "pnpm --filter @poopal/mobile run dev",
     "dev:tauri": "pnpm --filter @poopal/mobile run tauri dev",
-    "dev:android": "pnpm --filter @poopal/mobile run tauri android dev"
+    "dev:android": "pnpm --filter @poopal/mobile run tauri android dev",
+    "lint:rust": "cargo fmt --manifest-path apps/mobile/src-tauri/Cargo.toml --check && cargo clippy --manifest-path apps/mobile/src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "test:rust": "cargo test --manifest-path apps/mobile/src-tauri/Cargo.toml"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
