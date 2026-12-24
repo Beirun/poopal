@@ -7,3 +7,7 @@ allowBuilds:
   esbuild: true
   vue-demi: true
   vue-router: false
+  # Optional extras of Better Auth that this project does not use. Naming them here is what stops pnpm 12 from
+  # failing every install with ERR_PNPM_IGNORED_BUILDS.
+  '@prisma/client': false
+  better-sqlite3: false
