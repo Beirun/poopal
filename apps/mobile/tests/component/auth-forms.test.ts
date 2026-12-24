@@ -7,6 +7,9 @@ import SignInView from '../../src/features/auth/SignInView.vue'
 import SignUpView from '../../src/features/auth/SignUpView.vue'
 import { useSessionStore } from '../../src/features/auth/session'
 import { installGuards } from '../../src/features/auth/guards'
+import { setLocalDb } from '../../src/lib/local-db'
+import { migrate } from '../../src/lib/local-db/migrations'
+import { createWasmExecutor } from '../../src/lib/local-db/wasm-executor'
 import { setServices } from '../../src/lib/services'
 import { createMemoryTokenStorage } from '../../src/lib/token-storage'
 import { createAppRouter } from '../../src/router'
@@ -59,7 +62,13 @@ const fill = async (wrapper: ReturnType<typeof mount>, values: Record<string, st
     await wrapper.get(`input[name="${name}"]`).setValue(value)
 }
 
-beforeEach(() => setActivePinia(createPinia()))
+beforeEach(async () => {
+  setActivePinia(createPinia())
+  // Signing in hands over entries made while signed out, so the device database has to exist.
+  const db = await createWasmExecutor({ storage: 'memory' })
+  await migrate(db)
+  setLocalDb(db)
+})
 
 describe('SignInView', () => {
   test('has email and password fields and a Sign in button', async () => {

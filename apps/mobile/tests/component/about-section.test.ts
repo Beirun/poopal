@@ -2,9 +2,12 @@
 // OpenStreetMap's licence requires the credit, and CARTO asks for it. The wording and links are the ones the
 // map style itself declares.
 import { mount } from '@vue/test-utils'
-import { describe, expect, test } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, test } from 'vitest'
+import { createMemoryHistory } from 'vue-router'
 import AboutSection from '../../src/features/settings/AboutSection.vue'
 import SettingsView from '../../src/features/settings/SettingsView.vue'
+import { createAppRouter } from '../../src/router'
 
 const links = (wrapper: ReturnType<typeof mount>) =>
   Object.fromEntries(wrapper.findAll('a').map((a) => [a.text(), a.attributes('href')]))
@@ -40,13 +43,17 @@ describe('AboutSection', () => {
 })
 
 describe('the Settings screen', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+  const settings = () =>
+    mount(SettingsView, { global: { plugins: [createAppRouter(createMemoryHistory())] } })
+
   test('shows the About section', () => {
-    const wrapper = mount(SettingsView)
+    const wrapper = settings()
     expect(wrapper.text()).toContain('About')
     expect(wrapper.text()).toMatch(/OpenStreetMap contributors/)
   })
 
   test('keeps clear of the floating tab bar', () => {
-    expect(mount(SettingsView).get('section').classes()).toContain('pb-tabbar')
+    expect(settings().get('section').classes()).toContain('pb-tabbar')
   })
 })

@@ -19,6 +19,17 @@ describe('GET /reset-password', () => {
     expect(html).toContain('/api/auth/reset-password')
   })
 
+  test('serves its script as real JavaScript, not as escaped text, so the form can be submitted', async () => {
+    const html = await (await page('?token=abc123')).text()
+    const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? ''
+    expect(script).toContain("addEventListener('submit'")
+    expect(script).not.toMatch(/&#39;|&gt;|&lt;|&quot;|&amp;/)
+    // It has to parse, or nothing on the page works.
+    expect(() => new Function(script)).not.toThrow()
+    const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? ''
+    expect(style).not.toMatch(/&#39;|&gt;|&lt;|&quot;|&amp;/)
+  })
+
   test('escapes the token so a crafted link cannot inject markup', async () => {
     const html = await (
       await page('?token=' + encodeURIComponent('"><script>alert(1)</script>'))

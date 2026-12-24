@@ -7,18 +7,29 @@ import { createAppRouter } from '../../src/router'
 const router = () => createAppRouter(createMemoryHistory())
 
 describe('routes', () => {
-  test.each(['/dashboard', '/map', '/settings', '/sign-in', '/sign-up'])(
-    '%s has a screen',
-    (path) => {
-      expect(router().resolve(path).matched.length, `${path} has no route`).toBeGreaterThan(0)
-    },
-  )
+  test.each([
+    '/dashboard',
+    '/map',
+    '/settings',
+    '/settings/account',
+    '/sign-in',
+    '/sign-up',
+    '/forgot-password',
+  ])('%s has a screen', (path) => {
+    expect(router().resolve(path).matched.length, `${path} has no route`).toBeGreaterThan(0)
+  })
 
   test('the root goes to the Dashboard', () => {
     expect(router().resolve('/').redirectedFrom ?? router().resolve('/').fullPath).toBeTruthy()
     const r = router()
     r.push('/')
     return r.isReady().then(() => expect(r.currentRoute.value.path).toBe('/dashboard'))
+  })
+
+  test('account settings need a signed-in user, and the forgot password screen does not', () => {
+    expect(router().resolve('/settings/account').meta.requiresAuth).toBe(true)
+    expect(router().resolve('/forgot-password').meta.requiresAuth).toBeUndefined()
+    expect(router().resolve('/forgot-password').meta.hideTabBar).toBe(true)
   })
 
   test('the sign-in and sign-up screens hide the tab bar, and the three tabs do not', () => {

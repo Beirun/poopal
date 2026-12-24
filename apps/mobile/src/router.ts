@@ -19,6 +19,18 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('./features/settings/SettingsView.vue'),
   },
   {
+    path: '/settings/account',
+    name: 'account',
+    component: () => import('./features/settings/AccountSettings.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/forgot-password',
+    name: 'forgot-password',
+    component: () => import('./features/auth/ForgotPasswordView.vue'),
+    meta: { hideTabBar: true },
+  },
+  {
     path: '/sign-in',
     name: 'sign-in',
     component: () => import('./features/auth/SignInView.vue'),

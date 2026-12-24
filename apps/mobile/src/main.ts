@@ -6,6 +6,7 @@ import { installGuards } from './features/auth/guards'
 import { useSessionStore } from './features/auth/session'
 import { useTrackerStore } from './features/dashboard/tracker-store'
 import { createQueryClient } from './lib/query'
+import { useThemeStore } from './lib/theme'
 import { startSyncRuntime } from './lib/sync/runtime'
 import { createAppRouter } from './router'
 import './styles/main.css'
@@ -23,6 +24,7 @@ startSyncRuntime({
   queryClient,
   onEntriesChanged: () => void useTrackerStore(pinia).refresh(),
 })
+void useThemeStore(pinia).init()
 if (import.meta.env.DEV) await import('./lib/test-hooks')
 
 app.mount('#app')

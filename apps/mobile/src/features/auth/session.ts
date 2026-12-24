@@ -2,7 +2,9 @@ import type { Me, Role } from '@poopal/shared'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { NetworkError } from '@/lib/api-client'
+import { openLocalDb } from '@/lib/local-db'
 import { services } from '@/lib/services'
+import { carryOverLocalEntries, purgeAccountData } from '@/lib/sync/session-lifecycle'
 
 export interface SessionUser {
   id: string
@@ -60,8 +62,15 @@ export const useSessionStore = defineStore('session', () => {
     return isSignedIn.value && !isAdmin.value && limit !== null && pending >= limit
   })
 
-  async function loadProfile() {
+  /**
+   * Reads the profile. On a fresh sign-in or sign-up, entries made while signed out are given to the account
+   * first, so they are already the user's when the Dashboard switches to them (FR-026). An admin has no
+   * personal tracking, so nothing is carried over for one.
+   */
+  async function loadProfile(options: { carryOver?: boolean } = {}) {
     const me = await services().api.get<Me>('/v1/me')
+    if (options.carryOver && me.role !== 'admin')
+      await carryOverLocalEntries(await openLocalDb(), me.id)
     user.value = { id: me.id, name: me.name, email: me.email, role: me.role }
     suggestions.value = me.suggestions
     writeProfile(user.value)
@@ -99,24 +108,44 @@ export const useSessionStore = defineStore('session', () => {
   async function signIn(email: string, password: string): Promise<AuthOutcome> {
     const result = await services().auth.signIn.email({ email, password })
     if (result.error) return { ok: false, message: friendly(result.error) }
-    await loadProfile()
+    await loadProfile({ carryOver: true })
     return { ok: true }
   }
 
   async function signUp(name: string, email: string, password: string): Promise<AuthOutcome> {
     const result = await services().auth.signUp.email({ name, email, password })
     if (result.error) return { ok: false, message: friendly(result.error) }
-    await loadProfile()
+    await loadProfile({ carryOver: true })
     return { ok: true }
   }
 
   async function signOut() {
+    const owner = user.value?.id ?? null
     await services()
       .auth.signOut()
       .catch(() => undefined)
     await services().tokenStorage.clear()
     writeProfile(null)
     user.value = null
+    // The next person sees only what was made while signed out (FR-076).
+    if (owner) await purgeAccountData(await openLocalDb(), owner)
+  }
+
+  /** The account was deleted on the server, which also ended every session. Clear what is left here. */
+  async function finishAccountDeletion() {
+    const owner = user.value?.id ?? null
+    await services().tokenStorage.clear()
+    writeProfile(null)
+    user.value = null
+    suggestions.value = { pending: 0, limit: 5 }
+    if (owner) await purgeAccountData(await openLocalDb(), owner)
+  }
+
+  /** Changes the name shown in the app, after the server accepted it. */
+  function setName(name: string) {
+    if (!user.value) return
+    user.value = { ...user.value, name }
+    writeProfile(user.value)
   }
 
   return {
@@ -131,6 +160,8 @@ export const useSessionStore = defineStore('session', () => {
     signIn,
     signUp,
     signOut,
+    finishAccountDeletion,
+    setName,
     loadProfile,
   }
 })

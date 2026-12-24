@@ -348,19 +348,19 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 ### Tests for User Story 9 (write first, confirm they fail)
 
 - [X] T141 [P] [US9] Integration tests for account deletion effects in `apps/api/tests/integration/account-deletion.test.ts`: entries and activity cascade, suggested locations stay with `toilet_location.submitted_by` null, entered-here numbers drop, sessions are revoked, the password is required, admins are refused with 403 (scenarios 11 to 14; FR-075; SC-019)
-- [ ] T142 [P] [US9] Component tests for the Settings view in `apps/mobile/tests/component/settings-view.test.ts`: signed-in list shows Account settings, dark mode switch, and a full-width Logout, signed-out shows Sign in and Sign up instead of Logout, dark mode switch applies immediately and persists in `app_setting` (scenarios 3, 4, 5)
-- [ ] T143 [P] [US9] Unit tests for the session lifecycle in `apps/mobile/tests/unit/session-lifecycle.test.ts`: on sign-in every `local_entry.owner_id` null becomes the user and `pending`, pushed once with none lost or duplicated, a second sign-in adds nothing twice, sign-out warns with the pending count, then removes the user's rows and keeps unowned rows (scenarios 6 and 7; SC-004; FR-026; FR-076)
-- [ ] T144 [P] [US9] Component tests for `AccountSettings` in `apps/mobile/tests/component/account-settings.test.ts`: change display name and password, Delete account with a confirmation and cancel, offline message, no Delete action for an admin (scenarios 8, 11, 12, 13)
-- [ ] T145 [P] [US9] Component tests for the Forgot password screens in `apps/mobile/tests/component/forgot-password.test.ts`: the same message whether or not an account exists, used and expired link messages (scenarios 15 to 17)
-- [ ] T146 [P] [US9] End-to-end test in `apps/mobile/tests/e2e/settings-account.spec.ts` covering scenarios 3 to 17 with Mailpit: reset email, API-hosted reset page, new password works, old one fails, link reuse is rejected, account deletion, and signup after deletion with the same email (scenario 14)
+- [X] T142 [P] [US9] Component tests for the Settings view in `apps/mobile/tests/component/settings-view.test.ts`: signed-in list shows Account settings, dark mode switch, and a full-width Logout, signed-out shows Sign in and Sign up instead of Logout, dark mode switch applies immediately and persists in `app_setting` (scenarios 3, 4, 5)
+- [X] T143 [P] [US9] Unit tests for the session lifecycle in `apps/mobile/tests/unit/session-lifecycle.test.ts`: on sign-in every `local_entry.owner_id` null becomes the user and `pending`, pushed once with none lost or duplicated, a second sign-in adds nothing twice, sign-out warns with the pending count, then removes the user's rows and keeps unowned rows (scenarios 6 and 7; SC-004; FR-026; FR-076)
+- [X] T144 [P] [US9] Component tests for `AccountSettings` in `apps/mobile/tests/component/account-settings.test.ts`: change display name and password, Delete account with a confirmation and cancel, offline message, no Delete action for an admin (scenarios 8, 11, 12, 13)
+- [X] T145 [P] [US9] Component tests for the Forgot password screens in `apps/mobile/tests/component/forgot-password.test.ts`: the same message whether or not an account exists, used and expired link messages (scenarios 15 to 17)
+- [X] T146 [P] [US9] End-to-end test in `apps/mobile/tests/e2e/settings-account.spec.ts` covering scenarios 3 to 17 with Mailpit: reset email, API-hosted reset page, new password works, old one fails, link reuse is rejected, account deletion, and signup after deletion with the same email (scenario 14)
 
 ### Implementation for User Story 9
 
-- [ ] T147 [US9] Implement `apps/mobile/src/features/settings/SettingsView.vue` (list, dark mode switch, full-width Logout or Sign in and Sign up row) (depends on T142, T042)
-- [ ] T148 [US9] Implement dark mode persistence in `apps/mobile/src/lib/theme.ts` using `app_setting`, applied to the shadcn-vue theme tokens (FR-071) (depends on T142, T043)
-- [ ] T149 [US9] Implement `apps/mobile/src/features/settings/AccountSettings.vue` (display name, password change, Delete account dialog with password, hidden for admins) (depends on T144, T141)
-- [ ] T150 [US9] Implement `apps/mobile/src/features/auth/ForgotPasswordView.vue` and the link from the sign-in form (the reset link opens the API-hosted page from T031) (depends on T145, T031)
-- [ ] T151 [US9] Implement `apps/mobile/src/lib/sync/session-lifecycle.ts` (carry-over on sign-in, sign-out purge and warning dialog) and wire it into the session store (depends on T143, T067)
+- [X] T147 [US9] Implement `apps/mobile/src/features/settings/SettingsView.vue` (list, dark mode switch, full-width Logout or Sign in and Sign up row) (depends on T142, T042)
+- [X] T148 [US9] Implement dark mode persistence in `apps/mobile/src/lib/theme.ts` using `app_setting`, applied to the shadcn-vue theme tokens (FR-071) (depends on T142, T043)
+- [X] T149 [US9] Implement `apps/mobile/src/features/settings/AccountSettings.vue` (display name, password change, Delete account dialog with password, hidden for admins) (depends on T144, T141)
+- [X] T150 [US9] Implement `apps/mobile/src/features/auth/ForgotPasswordView.vue` and the link from the sign-in form (the reset link opens the API-hosted page from T031) (depends on T145, T031)
+- [X] T151 [US9] Implement `apps/mobile/src/lib/sync/session-lifecycle.ts` (carry-over on sign-in, sign-out purge and warning dialog) and wire it into the session store (depends on T143, T067)
 
 **Checkpoint**: All user stories are complete.
 

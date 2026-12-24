@@ -10,8 +10,10 @@ async function start(page: Page) {
   await page.goto('/#/dashboard')
   await page.waitForFunction(() => window.__poopal !== undefined)
   await page.evaluate(async () => {
-    localStorage.clear()
     await window.__poopal!.clear()
+    // Only the app's own keys: the device database lives in localStorage too, and must stay.
+    for (const key of ['poopal.token', 'poopal.profile', 'poopal.dark'])
+      localStorage.removeItem(key)
   })
   await page.reload()
   await expect(page.getByTestId('count')).toHaveText('0')

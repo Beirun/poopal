@@ -66,6 +66,7 @@ services:
     volumes:
       - ./apps/api:/repo/apps/api
       - ./packages/shared:/repo/packages/shared
+      - ./tsconfig.base.json:/repo/tsconfig.base.json:ro
       - api_node_modules:/repo/node_modules
       - api_app_node_modules:/repo/apps/api/node_modules
     command: pnpm --filter @poopal/api run dev

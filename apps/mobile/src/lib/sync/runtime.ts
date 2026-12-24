@@ -19,6 +19,12 @@ export function syncNow() {
   void active?.sync()
 }
 
+/** Sends and pulls now, and resolves when that is done or after a few seconds, whichever is first. */
+export async function syncAndWait(maxMs = 4000): Promise<void> {
+  if (!active) return
+  await Promise.race([active.sync(), new Promise<void>((resolve) => setTimeout(resolve, maxMs))])
+}
+
 export function startSyncRuntime(options: {
   session: ReturnType<typeof useSessionStore>
   queryClient: QueryClient

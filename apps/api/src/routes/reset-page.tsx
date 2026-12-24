@@ -1,5 +1,4 @@
 import { Hono } from 'hono'
-import { html } from 'hono/html'
 
 const STYLE = `
   :root { color-scheme: light dark; }
@@ -48,7 +47,7 @@ function Page(props: { token: string | undefined; failed: boolean }) {
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Reset your Poopal password</title>
-        <style>{html`${STYLE}`}</style>
+        <style dangerouslySetInnerHTML={{ __html: STYLE }} />
       </head>
       <body>
         <main>
@@ -77,7 +76,7 @@ function Page(props: { token: string | undefined; failed: boolean }) {
                 <button type="submit">Change password</button>
               </form>
               <p id="message" class="message" role="status"></p>
-              <script>{html`${SCRIPT}`}</script>
+              <script dangerouslySetInnerHTML={{ __html: SCRIPT }} />
             </>
           ) : (
             <p role="alert">
