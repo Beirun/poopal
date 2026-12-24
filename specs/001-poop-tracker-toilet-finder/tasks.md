@@ -273,16 +273,16 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 ### Tests for User Story 6 (write first, confirm they fail)
 
 - [X] T114 [P] [US6] Integration tests for `GET /v1/locations/list` in `apps/api/tests/integration/locations-list.test.ts`: signed out sees approved, a regular user sees approved plus their own in any status, an admin sees all with pending first, cursor paging (scenarios 2 and 9; FR-049)
-- [ ] T115 [P] [US6] Component tests for `LocationsListDrawer` in `apps/mobile/tests/component/locations-list.test.ts`: opens full-screen from the circular button left of the search bar, rows show icon, text, and a status label, long text is truncated with an ellipsis and does not push the label out, empty message (scenarios 1, 3, 4, and 8)
-- [ ] T116 [P] [US6] Component tests for the details view in `apps/mobile/tests/component/list-details.test.ts`: a row opens details (small map with the pin, bidet, floor, nearby, other details, photos, status) and Back returns to the list at the same scroll position (scenarios 5 and 6)
-- [ ] T117 [P] [US6] End-to-end test in `apps/mobile/tests/e2e/locations-list.spec.ts` covering scenarios 1 to 9, including a status change made through the API reaching the open list within 2 seconds (scenario 7)
+- [X] T115 [P] [US6] Component tests for `LocationsListDrawer` in `apps/mobile/tests/component/locations-list.test.ts`: opens full-screen from the circular button left of the search bar, rows show icon, text, and a status label, long text is truncated with an ellipsis and does not push the label out, empty message (scenarios 1, 3, 4, and 8)
+- [X] T116 [P] [US6] Component tests for the details view in `apps/mobile/tests/component/list-details.test.ts`: a row opens details (small map with the pin, bidet, floor, nearby, other details, photos, status) and Back returns to the list at the same scroll position (scenarios 5 and 6)
+- [X] T117 [P] [US6] End-to-end test in `apps/mobile/tests/e2e/locations-list.spec.ts` covering scenarios 1 to 9, including a status change made through the API reaching the open list within 2 seconds (scenario 7)
 
 ### Implementation for User Story 6
 
 - [X] T118 [US6] Implement the list service and `GET /v1/locations/list` in `apps/api/src/services/locations.ts` and `apps/api/src/routes/locations.ts`, using `optionalUser` so signed-out, regular, and admin callers each get their own list (depends on T114, T087)
-- [ ] T119 [US6] Implement `apps/mobile/src/features/map/LocationsListDrawer.vue` and the circular list button in `MapView.vue` (depends on T115, T118, T090)
-- [ ] T120 [US6] Implement the in-drawer details view with the small map and the Back button in `apps/mobile/src/features/map/ListDetailsView.vue` (depends on T116, T119)
-- [ ] T121 [US6] Invalidate and refresh the open list on `location.submitted`, `location.decided`, and `location.approved` events in `apps/mobile/src/lib/query.ts` (FR-052) (depends on T119, T038)
+- [X] T119 [US6] Implement `apps/mobile/src/features/map/LocationsListDrawer.vue` and the circular list button in `MapView.vue` (depends on T115, T118, T090)
+- [X] T120 [US6] Implement the in-drawer details view with the small map and the Back button in `apps/mobile/src/features/map/ListDetailsView.vue` (depends on T116, T119)
+- [X] T121 [US6] Invalidate and refresh the open list on `location.submitted`, `location.decided`, and `location.approved` events in `apps/mobile/src/lib/query.ts` (FR-052) (depends on T119, T038)
 
 **Checkpoint**: Users can follow their suggestions.
 

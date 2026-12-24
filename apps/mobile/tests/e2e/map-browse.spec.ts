@@ -47,7 +47,11 @@ test.describe('the map screen', () => {
     const bar = page.getByTestId('search-bar')
     await expect(bar).toBeVisible()
     const box = (await bar.boundingBox())!
-    expect(box.width).toBeGreaterThan(300)
+    // The list button sits at its left, so the bar and the button together span the screen.
+    const button = (await page.getByTestId('list-button').boundingBox())!
+    expect(button.x).toBeLessThan(24)
+    expect(box.x + box.width).toBeGreaterThan(330)
+    expect(box.width).toBeGreaterThan(240)
     expect(box.y).toBeLessThan(40)
     expect(await bar.evaluate((el) => getComputedStyle(el).borderRadius)).not.toBe('0px')
     const map = (await page.locator('canvas').first().boundingBox())!

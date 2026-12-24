@@ -10,11 +10,14 @@ import LocationDetailsDrawer from './LocationDetailsDrawer.vue'
 import { useChrome } from '@/stores/chrome'
 import AddLocationButton from './AddLocationButton.vue'
 import AddLocationForm from './AddLocationForm.vue'
+import ListButton from './ListButton.vue'
+import LocationsListDrawer from './LocationsListDrawer.vue'
 import SearchBar from './SearchBar.vue'
 import ToiletMap from './ToiletMap.vue'
 import type { Bounds } from './map-data'
 import { useAddFlow } from './add-flow'
 import { explainSubmitError, fetchQuota, submitSuggestion } from './submit'
+import { useLocationsList } from './use-list'
 import { useSearch, type SearchResult } from './use-search'
 import { useToiletDetails, useToilets } from './use-toilets'
 
@@ -23,6 +26,8 @@ const toilets = useToilets()
 const detail = useToiletDetails(() => session.user?.id ?? null)
 const search = useSearch()
 const flow = useAddFlow()
+const list = useLocationsList()
+const listOpen = ref(false)
 const chrome = useChrome()
 /** Shown when a signed-out user taps the add button (FR-027). */
 const signInPrompt = ref(false)
@@ -70,6 +75,16 @@ const target = ref<{ lat: number; lng: number; zoom?: number } | null>(null)
 const selectedId = ref<string | null>(null)
 const drawerOpen = ref(false)
 
+function openList() {
+  listOpen.value = true
+  void list.open()
+}
+
+function setListOpen(open: boolean) {
+  listOpen.value = open
+  if (!open) list.close()
+}
+
 // While a toilet is being added, the controls slide away and the tab bar goes with them (FR-040).
 watch(
   () => flow.hidesFloatingUi,
@@ -88,6 +103,7 @@ watch(
 
 // Leaving the Map tab ends the flow, so the tab bar can never be left hidden.
 onBeforeUnmount(() => {
+  list.close()
   flow.cancel()
   chrome.showTabBar('add-flow')
 })
@@ -153,6 +169,7 @@ async function onSubmit() {
       @move="onMove"
     />
 
+    <ListButton :hidden="flow.hidesFloatingUi" @open="openList" />
     <SearchBar v-model="search.query.value" :hidden="flow.hidesFloatingUi" @submit="onSubmit" />
 
     <ul
@@ -256,6 +273,22 @@ async function onSubmit() {
       :reset-key="formKey"
       @update:open="closeForm"
       @submit="onSuggestionSubmit"
+    />
+
+    <LocationsListDrawer
+      :open="listOpen"
+      :items="list.items.value"
+      :status="list.status.value"
+      :has-more="list.hasMore.value"
+      :more-failed="list.moreFailed.value"
+      :selected-id="list.selectedId.value"
+      :details="list.details.value"
+      :details-problem="list.detailsProblem.value"
+      @update:open="setListOpen"
+      @select="list.select"
+      @back="list.back"
+      @retry="list.open"
+      @load-more="list.loadMore"
     />
 
     <LocationDetailsDrawer

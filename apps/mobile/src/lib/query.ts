@@ -1,5 +1,5 @@
 import { QueryClient, type QueryKey } from '@tanstack/vue-query'
-import { notifyLocationsChanged } from './locations-signal'
+import { notifyListChanged, notifyLocationsChanged } from './locations-signal'
 import type { RealtimeClient } from './realtime'
 
 /** One shared cache for server data. Entries live on the device and sync separately. */
@@ -39,6 +39,7 @@ export function invalidateOnEvents(
       if (type === 'entries.changed') onEntriesChanged?.()
       if (type === 'quota.changed') onQuotaChanged?.(data)
       if (type === 'location.approved' || type === 'location.decided') notifyLocationsChanged()
+      if (type === 'location.submitted') notifyListChanged()
       for (const key of invalidationsFor(type))
         void queryClient.invalidateQueries({ queryKey: key })
     },

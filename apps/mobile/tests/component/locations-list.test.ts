@@ -1,0 +1,175 @@
+// The locations list drawer (US6 scenarios 1, 3, 4, and 8).
+import type { ListItem } from '@poopal/shared'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, test } from 'vitest'
+import LocationsListDrawer from '../../src/features/map/LocationsListDrawer.vue'
+
+const mounted: ReturnType<typeof mount>[] = []
+const find = (selector: string) =>
+  Array.from(document.body.querySelectorAll(selector)).map((el) => new DOMWrapper(el))
+const one = (selector: string) => document.body.querySelector<HTMLElement>(selector)
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const row = (n: number, over: Partial<ListItem> = {}): ListItem => ({
+  id: id(n),
+  addressText: `Toilet number ${n}`,
+  status: 'approved',
+  lat: 14.6,
+  lng: 121,
+  ...over,
+})
+
+type Props = Partial<InstanceType<typeof LocationsListDrawer>['$props']>
+async function open(props: Props = {}) {
+  const wrapper = mount(LocationsListDrawer, {
+    props: {
+      open: true,
+      items: [row(1), row(2, { status: 'pending' }), row(3, { status: 'disapproved' })],
+      status: 'ready',
+      hasMore: false,
+      moreFailed: false,
+      selectedId: null,
+      details: null,
+      detailsProblem: null,
+      ...props,
+    },
+    attachTo: document.body,
+    global: { stubs: { PinMap: { template: '<div data-testid="pin-map" />' } } },
+  })
+  mounted.push(wrapper)
+  await flushPromises()
+  return wrapper
+}
+
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount()
+  document.body.innerHTML = ''
+})
+
+describe('opening (scenario 1)', () => {
+  test('covers the whole screen and says what it is', async () => {
+    await open()
+    const content = one('[data-slot="drawer-content"]')!
+    expect(content.className).toContain('h-dvh')
+    expect(content.className).toContain('rounded-none')
+    expect(content.textContent).toContain('Locations')
+  })
+
+  test('is not there while closed', async () => {
+    await open({ open: false })
+    expect(one('[data-slot="drawer-content"]')).toBeNull()
+  })
+
+  test('the close button asks to close', async () => {
+    const wrapper = await open()
+    one('button[aria-label="Close"]')!.click()
+    expect(wrapper.emitted('update:open')?.[0]).toEqual([false])
+  })
+})
+
+describe('rows (scenario 3)', () => {
+  test('each row has a toilet icon, then the text, then the status', async () => {
+    await open()
+    const rows = find('[data-testid="list-row"]')
+    expect(rows).toHaveLength(3)
+    const first = rows[0]!.element as HTMLElement
+    const kids = Array.from(
+      first.querySelectorAll('svg, [data-testid="row-text"], [data-testid="row-status"]'),
+    )
+    expect(kids.map((k) => k.getAttribute('data-testid') ?? k.tagName.toLowerCase())).toEqual([
+      'svg',
+      'row-text',
+      'row-status',
+    ])
+    expect(first.querySelector('[data-testid="row-text"]')!.textContent).toBe('Toilet number 1')
+  })
+
+  test.each([
+    [0, 'Approved'],
+    [1, 'Pending'],
+    [2, 'Disapproved'],
+  ])('row %i is labelled %s', async (index, label) => {
+    await open()
+    expect(find('[data-testid="row-status"]')[index]!.text()).toBe(label)
+  })
+
+  test('the row says its status to a screen reader as part of its name', async () => {
+    await open()
+    expect(find('[data-testid="list-row"]')[1]!.attributes('aria-label')).toBe(
+      'Toilet number 2, Pending',
+    )
+  })
+
+  test('a tap on a row asks for that location', async () => {
+    const wrapper = await open()
+    ;(find('[data-testid="list-row"]')[1]!.element as HTMLElement).click()
+    expect(wrapper.emitted('select')?.[0]).toEqual([id(2)])
+  })
+})
+
+describe('long text (scenario 4)', () => {
+  const long = 'A very long place name '.repeat(20).trim()
+
+  test('the text is cut off on one line and the status stays whole', async () => {
+    await open({ items: [row(1, { addressText: long })] })
+    const text = one('[data-testid="row-text"]')!
+    const status = one('[data-testid="row-status"]')!
+    expect(text.className).toContain('truncate')
+    expect(text.className).toContain('min-w-0')
+    expect(text.className).not.toMatch(/whitespace-(normal|pre-wrap)|line-clamp/)
+    expect(status.className).toContain('shrink-0')
+    expect(text.textContent).toBe(long)
+  })
+
+  test('the row lets its text shrink instead of growing', async () => {
+    await open({ items: [row(1, { addressText: long })] })
+    const rowEl = one('[data-testid="list-row"]')!
+    expect(rowEl.className).toContain('w-full')
+    expect(rowEl.className).toContain('overflow-hidden')
+  })
+})
+
+describe('what is shown before and instead of rows (scenario 8)', () => {
+  test('an empty list says so, and shows no rows', async () => {
+    await open({ items: [] })
+    expect(one('[data-testid="list-empty"]')!.textContent).toMatch(/no locations/i)
+    expect(find('[data-testid="list-row"]')).toHaveLength(0)
+  })
+
+  test('the empty message is not shown while loading or when offline', async () => {
+    await open({ items: [], status: 'loading' })
+    expect(one('[data-testid="list-empty"]')).toBeNull()
+    expect(one('[data-testid="list-loading"]')).not.toBeNull()
+  })
+
+  test('offline offers a way to try again', async () => {
+    const wrapper = await open({ items: [], status: 'offline' })
+    expect(one('[role="alert"]')!.textContent).toMatch(/offline/i)
+    expect(one('[data-testid="list-empty"]')).toBeNull()
+    one('[data-testid="list-retry"]')!.click()
+    expect(wrapper.emitted('retry')).toHaveLength(1)
+  })
+
+  test('rows that are already loaded stay while a refresh runs', async () => {
+    await open({ status: 'loading' })
+    expect(find('[data-testid="list-row"]')).toHaveLength(3)
+  })
+})
+
+describe('paging', () => {
+  test('a Show more button appears only when there is more, and asks for it', async () => {
+    const wrapper = await open({ hasMore: true })
+    one('[data-testid="list-more"]')!.click()
+    expect(wrapper.emitted('loadMore')).toHaveLength(1)
+  })
+
+  test('there is no button on the last page', async () => {
+    await open({ hasMore: false })
+    expect(one('[data-testid="list-more"]')).toBeNull()
+  })
+
+  test('a failed page says so and the button reads Try again', async () => {
+    await open({ hasMore: true, moreFailed: true })
+    expect(one('[data-testid="list-more"]')!.textContent).toMatch(/try again/i)
+  })
+})

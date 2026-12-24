@@ -139,8 +139,10 @@ describe('GET /v1/geocode', () => {
       const body = (await (await call(app, `/v1/geocode?q=${encodeURIComponent(q)}`)).json()) as {
         locations: { addressText: string }[]
       }
+      // The seeded "Harbor Square Parking" toilet may also match a fuzzy search, depending on the random tag,
+      // so look only at this test's own rows.
       expect(
-        body.locations.map((l) => l.addressText),
+        body.locations.map((l) => l.addressText).filter((text) => text.startsWith(TAG)),
         q,
       ).toEqual([`${TAG} Harbor Square Restroom`])
     }
@@ -154,9 +156,9 @@ describe('GET /v1/geocode', () => {
       `/v1/geocode?q=${encodeURIComponent(TAG + ' Harbor Square')}`,
     )
     expect(res.status).toBe(200)
-    const body = (await res.json()) as { places: unknown[]; locations: unknown[] }
+    const body = (await res.json()) as { places: unknown[]; locations: { addressText: string }[] }
     expect(body.places).toEqual([])
-    expect(body.locations).toHaveLength(1)
+    expect(body.locations.filter((l) => l.addressText.startsWith(TAG))).toHaveLength(1)
   })
 
   test('is 503 search_unavailable when the provider is down and nothing saved matches', async () => {
