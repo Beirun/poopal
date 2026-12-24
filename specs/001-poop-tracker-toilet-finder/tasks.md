@@ -124,7 +124,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 
 - [X] T044 [P] [US1] Unit tests for period utilities in `apps/mobile/tests/unit/period.test.ts`: Today, This week (locale first weekday), This month, This year, custom range with both end days included, and an end date before the start date is invalid (scenarios 2 and 3)
 - [X] T045 [P] [US1] Unit tests for the entry repository in `apps/mobile/tests/unit/entry-repo.test.ts` on the WebAssembly executor: insert with a place, owner filtering (null versus a user id), delete, count and list for a period newest first, place label per row (scenarios 4, 6, and 7; data-model.md `local_entry.owner_id`, `local_entry.place_kind`, `local_entry.location_label`)
-- [ ] T046 [P] [US1] Component tests for the tracker Dashboard in `apps/mobile/tests/component/dashboard-tracker.test.ts`: card and history follow the period (scenario 2), custom range (scenario 3), empty state pointing to Log new entry (scenario 5), delete lowers the count (scenario 6), rows show Home, Unpinned Location, or the toilet name (scenario 7)
+- [X] T046 [P] [US1] Component tests for the tracker Dashboard in `apps/mobile/tests/component/dashboard-tracker.test.ts`: card and history follow the period (scenario 2), custom range (scenario 3), empty state pointing to Log new entry (scenario 5), delete lowers the count (scenario 6), rows show Home, Unpinned Location, or the toilet name (scenario 7)
 - [ ] T047 [P] [US1] End-to-end test in `apps/mobile/tests/e2e/tracker.spec.ts`: seed entries, check every period option, reload the page offline and confirm the entries remain (scenarios 2 to 5)
 
 ### Implementation for User Story 1
