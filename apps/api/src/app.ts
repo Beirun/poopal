@@ -9,6 +9,8 @@ import { toiletLocation } from './db/schema'
 import { config } from './lib/config'
 import { AppError, errorBody } from './lib/errors'
 import { logger } from './lib/logger'
+import { eventsRoutes } from './routes/events'
+import { hub as defaultHub, type Hub } from './services/realtime'
 
 const meRoute = createRoute({
   method: 'get',
@@ -22,7 +24,9 @@ const meRoute = createRoute({
   },
 })
 
-export function buildApp() {
+export type AppOptions = { hub?: Hub; pingIntervalMs?: number }
+
+export function buildApp(options: AppOptions = {}) {
   const app = new OpenAPIHono<AuthedEnv>({
     // The contract says validation failures are 422 with a stable code.
     defaultHook: (result, c) => {
@@ -65,6 +69,14 @@ export function buildApp() {
       200,
     )
   })
+
+  app.route(
+    '/v1/events',
+    eventsRoutes({
+      hub: options.hub ?? defaultHub,
+      pingIntervalMs: options.pingIntervalMs ?? LIMITS.pingIntervalMs,
+    }),
+  )
 
   app.doc('/openapi.json', { openapi: '3.1.0', info: { title: 'Poopal API', version: '0.1.0' } })
 
