@@ -11,5 +11,5 @@ const route = useRoute()
     <RouterView />
   </main>
   <TabBar v-if="!route.meta.hideTabBar" />
-  <Toaster position="top-center" />
+  <Toaster />
 </template>

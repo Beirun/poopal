@@ -378,6 +378,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [ ] T159 Record the launch decisions listed in research.md section 9 (production map tiles and their license, production geocoder, hosting, email provider, CI provider, session token storage) in `specs/001-poop-tracker-toilet-finder/launch-decisions.md`, each with an owner and a decision date
 - [ ] T160 Run the whole `quickstart.md` validation end to end against a fresh `pnpm env:reset`, fix any gaps, and tick each scenario
 - [ ] T161 Check the scenario coverage table in `specs/001-poop-tracker-toilet-finder/tasks.md` against the test files under `apps/api/tests` and `apps/mobile/tests`, and confirm every acceptance scenario has a passing test (Principle III)
+- [X] T162 Simplify the map screen and fix where toasts appear: remove the zoom buttons, the locate button, and the on-map credit label from `apps/mobile/src/features/map/ToiletMap.vue`, and make toasts appear at the top by default in `apps/mobile/src/components/ui/sonner/Sonner.vue`. The map data credit is still owed to its sources, so this leaves a pre-launch item in research.md section 9
 
 ---
 

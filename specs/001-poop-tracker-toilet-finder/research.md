@@ -27,7 +27,7 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 
 ### 1.4 Map
 
-- **Decision**: mapcn-vue, installed with `npx shadcn-vue@latest add https://mapcn-vue.com/r/map.json`. It copies components into `components/ui/map/` and adds `maplibre-gl`. Use `Map`, `MapMarker`, `MapControls`, and `MapClusterLayer`.
+- **Decision**: mapcn-vue, installed with `npx shadcn-vue@latest add https://mapcn-vue.com/r/map.json`. It copies components into `components/ui/map/` and adds `maplibre-gl`. Use `Map`, `MapMarker`, and `MapClusterLayer`. The screen draws its own toilet and cluster layers, and shows no zoom, locate, or credit controls.
 - **Rationale**: Fixed by the request. It is MIT licensed, built on MapLibre GL, styled with Tailwind, and has a `MapClusterLayer` that uses MapLibre's built-in clustering and emits `point-click`.
 - **Risk**: the project is small and young (about 20 commits and 11 stars at the time of research), and the docs for cluster click events and custom cluster badges are thin. The components are copied into our repo, so we can patch them. If the cluster layer cannot show a count badge or a toilet icon, drop down to MapLibre's API for that layer (a `symbol` layer for the toilet icon and the `point_count` property for the badge). This stays inside `components/ui/map/`.
 - **Alternatives**: plain `maplibre-gl` with our own wrappers (kept as the fallback), Leaflet (rejected, no vector clustering and weaker mobile performance).
@@ -211,6 +211,7 @@ Exact versions and license checks are recorded in the lockfile and in each depen
 
 ## 9. Open items that do not block design
 
+- **Map data credit**: the map no longer shows the on-map credit label (the "OpenStreetMap contributors" and CARTO text). Both sources ask to be credited, and OpenStreetMap's licence requires it. Before launch, show the credit somewhere else, for example in an About section in Settings, and confirm the exact wording each provider requires.
 - **Production map tiles**: the CARTO default is fine for development, but its terms limit commercial use. Pick OpenFreeMap, a paid tile host, or self-hosted PMTiles before launch.
 - **Production geocoding**: replace public Nominatim with a self-hosted instance or a paid provider before launch.
 - **Hosting, database, and storage in production**: undecided, as the spec says. The design uses plain PostgreSQL, S3, and SMTP so any host works.

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MapPoint } from '@poopal/shared'
 import * as MapLibre from 'maplibre-gl'
-import { Map, MapControls } from '@/components/ui/map'
+import { Map } from '@/components/ui/map'
 import type { Bounds } from './map-data'
 import ToiletLayer from './ToiletLayer.vue'
 import { configureMapWorker } from './worker'
@@ -20,7 +20,11 @@ configureMapWorker(MapLibre)
 </script>
 
 <template>
-  <Map class="size-full" :center="[center.lng, center.lat]" :zoom="14">
+  <!--
+    No zoom buttons, locate button, or credit label. Pinch and scroll still zoom.
+    Map.vue hands extra attributes to MapLibre with their names unchanged, so this one must be camelCase.
+  -->
+  <Map class="size-full" :center="[center.lng, center.lat]" :zoom="14" :attributionControl="false">
     <ToiletLayer
       :points="points"
       :target="target ?? null"
@@ -28,6 +32,5 @@ configureMapWorker(MapLibre)
       @select="emit('select', $event)"
       @move="emit('move', $event)"
     />
-    <MapControls position="bottom-left" :show-zoom="true" :show-locate="true" />
   </Map>
 </template>

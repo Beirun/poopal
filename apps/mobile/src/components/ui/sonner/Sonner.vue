@@ -13,7 +13,8 @@ import { reactiveOmit } from '@vueuse/core'
 import { cn } from 'cn'
 import { Toaster as Sonner } from 'vue-sonner'
 
-const props = defineProps<ToasterProps>()
+// Toasts appear at the top, centred, unless a caller asks for another place.
+const props = withDefaults(defineProps<ToasterProps>(), { position: 'top-center' })
 const delegatedProps = reactiveOmit(props, 'class', 'toastOptions')
 </script>
 
