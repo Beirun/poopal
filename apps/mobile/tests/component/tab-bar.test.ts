@@ -1,6 +1,6 @@
 // The floating pill tab bar (FR-002, US9 scenarios 1 and 2).
 import { mount } from '@vue/test-utils'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 import { createAppRouter } from '../../src/router'
 import TabBar from '../../src/components/TabBar.vue'
@@ -37,9 +37,7 @@ describe('TabBar', () => {
   test('tapping another tab opens its screen and moves the highlight', async () => {
     const { wrapper, router } = await setup('/dashboard')
     await wrapper.findAll('a')[2]!.trigger('click')
-    await router.isReady()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(router.currentRoute.value.path).toBe('/settings')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/settings'))
     const current = wrapper.findAll('a').filter((a) => a.attributes('aria-current') === 'page')
     expect(current.map((a) => a.text())).toEqual(['Settings'])
   })

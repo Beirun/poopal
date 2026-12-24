@@ -108,7 +108,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [ ] T040 Implement `apps/mobile/src/router.ts` (hash history, three tab routes), `apps/mobile/src/App.vue`, `apps/mobile/src/components/TabBar.vue` (`motion-v` with `layoutId` for the active pill), and placeholder views for Dashboard, Map, and Settings (depends on T039)
 - [ ] T041 [P] Write failing component tests in `apps/mobile/tests/component/auth-forms.test.ts` for the sign-in and sign-up forms: validation with the shared schemas, error messages, signed-in state in the session store with the role (covers US9 scenarios 9 and 10 at the UI level, FR-072)
 - [ ] T042 Implement `apps/mobile/src/features/auth/` (`SignInView.vue`, `SignUpView.vue`, `session.ts` Pinia store with role, route guards that only hide admin screens) (depends on T041, T036, T040)
-- [ ] T043 [P] Define the monochrome theme tokens (light and dark) in `apps/mobile/src/styles/theme.css`, the reduced-motion helper in `apps/mobile/src/lib/motion.ts`, and safe-area and 44 px touch-target utilities (FR-001, FR-003, FR-004)
+- [X] T043 [P] Define the monochrome theme tokens (light and dark) in `apps/mobile/src/styles/theme.css`, the reduced-motion helper in `apps/mobile/src/lib/motion.ts`, and safe-area and 44 px touch-target utilities (FR-001, FR-003, FR-004)
 
 **Checkpoint**: Foundation ready. Stories can start.
 
