@@ -134,6 +134,13 @@ describe('in production', () => {
     vi.resetModules()
     vi.stubEnv('NODE_ENV', 'production')
     vi.stubEnv('AUTH_SECRET', 'x'.repeat(40))
+    // Production refuses the development database and storage keys. This one is the same server, named differently.
+    vi.stubEnv(
+      'DATABASE_URL',
+      'postgres://poopal:poopal@localhost:5433/poopal?application_name=production-test',
+    )
+    vi.stubEnv('S3_ACCESS_KEY', 'production-test-key')
+    vi.stubEnv('S3_SECRET_KEY', 'production-test-secret-value')
     try {
       const { buildApp: buildForProduction } = await import('../../src/app')
       const res = await buildForProduction().request('http://localhost/dev/reset-suggestions', {

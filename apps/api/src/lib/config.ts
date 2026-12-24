@@ -1,6 +1,8 @@
 import { z } from 'zod'
 
 const DEV_SECRET = 'dev-only-secret-change-me-dev-only-secret-change-me'
+const DEV_DATABASE = 'postgres://poopal:poopal@localhost:5433/poopal'
+const DEV_S3_KEYS = { access: 'poopaladmin', secret: 'poopaladmin123' }
 
 const list = (value: string) =>
   value
@@ -12,7 +14,7 @@ const EnvSchema = z
   .object({
     NODE_ENV: z.string().default('development'),
     PORT: z.coerce.number().int().default(8787),
-    DATABASE_URL: z.string().default('postgres://poopal:poopal@localhost:5433/poopal'),
+    DATABASE_URL: z.string().default(DEV_DATABASE),
     API_BASE_URL: z.string().default('http://localhost:8787'),
     ALLOWED_ORIGINS: z
       .string()
@@ -24,12 +26,14 @@ const EnvSchema = z
     S3_ENDPOINT: z.string().default('http://localhost:9000'),
     S3_PUBLIC_ENDPOINT: z.string().optional(),
     S3_REGION: z.string().default('us-east-1'),
-    S3_ACCESS_KEY: z.string().default('poopaladmin'),
-    S3_SECRET_KEY: z.string().default('poopaladmin123'),
+    S3_ACCESS_KEY: z.string().default(DEV_S3_KEYS.access),
+    S3_SECRET_KEY: z.string().default(DEV_S3_KEYS.secret),
     S3_BUCKET: z.string().default('poopal-photos'),
     AUTH_SECRET: z.string().default(DEV_SECRET),
     GEOCODER_USER_AGENT: z.string().default('Poopal/0.1 (+https://github.com/Beirun/poopal)'),
     LOG_LEVEL: z.string().optional(),
+    /** `on` or `off`. Left out, it follows production. */
+    RATE_LIMIT: z.enum(['on', 'off']).optional(),
   })
   .refine(
     (env) =>
@@ -40,6 +44,20 @@ const EnvSchema = z
       path: ['AUTH_SECRET'],
     },
   )
+  // The development database and storage keys are published in docker-compose.yml, so production must not
+  // run on them, even by forgetting to set them.
+  .refine((env) => env.NODE_ENV !== 'production' || env.DATABASE_URL !== DEV_DATABASE, {
+    message: 'DATABASE_URL must be set in production',
+    path: ['DATABASE_URL'],
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.S3_ACCESS_KEY !== DEV_S3_KEYS.access, {
+    message: 'S3_ACCESS_KEY must be set in production',
+    path: ['S3_ACCESS_KEY'],
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.S3_SECRET_KEY !== DEV_S3_KEYS.secret, {
+    message: 'S3_SECRET_KEY must be set in production',
+    path: ['S3_SECRET_KEY'],
+  })
 
 export function loadConfig(env: Record<string, string | undefined>) {
   const e = EnvSchema.parse(env)
@@ -63,6 +81,9 @@ export function loadConfig(env: Record<string, string | undefined>) {
     /** Names the app to the geocoding service, which refuses library default agents. */
     geocoderUserAgent: e.GEOCODER_USER_AGENT,
     logLevel: e.LOG_LEVEL,
+    rateLimit: {
+      enabled: e.RATE_LIMIT ? e.RATE_LIMIT === 'on' : e.NODE_ENV === 'production',
+    },
   }
 }
 
