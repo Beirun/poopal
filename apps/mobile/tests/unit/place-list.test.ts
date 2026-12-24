@@ -35,7 +35,9 @@ describe('buildPlaceList', () => {
       problem: null,
     })
     expect(rows.slice(2).map((row) => row.label)).toEqual(['Toilet 1', 'Toilet 2', 'Toilet 3'])
-    expect(rows.slice(2).map((row) => row.distanceMeters)).toEqual([50, 400, 900])
+    expect(
+      rows.slice(2).map((row) => (row.kind === 'location' ? row.distanceMeters : null)),
+    ).toEqual([50, 400, 900])
     expect(rows[2]).toMatchObject({ kind: 'location', locationId: toilet(1, 50).id })
   })
 
