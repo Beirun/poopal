@@ -10,6 +10,7 @@ import { config } from './lib/config'
 import { AppError, errorBody } from './lib/errors'
 import { logger } from './lib/logger'
 import { eventsRoutes } from './routes/events'
+import { resetPageRoutes } from './routes/reset-page'
 import { hub as defaultHub, type Hub } from './services/realtime'
 
 const meRoute = createRoute({
@@ -77,6 +78,8 @@ export function buildApp(options: AppOptions = {}) {
       pingIntervalMs: options.pingIntervalMs ?? LIMITS.pingIntervalMs,
     }),
   )
+
+  app.route('/', resetPageRoutes())
 
   app.doc('/openapi.json', { openapi: '3.1.0', info: { title: 'Poopal API', version: '0.1.0' } })
 
