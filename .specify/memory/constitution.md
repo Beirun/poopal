@@ -204,8 +204,8 @@ How a pull request lands depends on where it goes:
   comes before the code. The reviewer checks that order on the branch before it is squashed, since
   the squash removes it from `staging`.
 
-Rationale: one commit per task, release, and hotfix keeps `staging` and `main` easy to read, bisect, and
-revert. Rebasing first keeps those commits applying to the code that is really there.
+Rationale: one commit per task, release, and hotfix keeps `staging` and `main` easy to read,
+bisect, and revert. Rebasing first keeps those commits applying to the code that is really there.
 
 ### Commits
 
