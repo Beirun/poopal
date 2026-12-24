@@ -32,6 +32,16 @@
   padding-bottom: calc(5.5rem + var(--safe-bottom));
 }
 
+/* The fade between screens. Each half is 150 ms, the shortest standard animation (FR-004). */
+.screen-enter-active,
+.screen-leave-active {
+  transition: opacity 150ms ease-out;
+}
+.screen-enter-from,
+.screen-leave-to {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
