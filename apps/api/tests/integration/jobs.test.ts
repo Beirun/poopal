@@ -15,7 +15,7 @@ describe('purgeTombstones', () => {
     const add = async (deletedAt: Date | null) => {
       const id = crypto.randomUUID()
       await sql`insert into poop_entry (id, user_id, logged_at, place_kind, deleted_at)
-        values (${id}, ${user!.id}, ${now}, 'home', ${deletedAt})`
+        values (${id}, ${user!.id}, ${now.toISOString()}, 'home', ${deletedAt ? deletedAt.toISOString() : null})`
       return id
     }
     const old = await add(new Date(now.getTime() - 31 * DAY))
