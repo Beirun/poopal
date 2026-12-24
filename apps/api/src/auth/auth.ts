@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { APIError } from 'better-auth/api'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { bearer } from 'better-auth/plugins'
 import { LIMITS } from '@poopal/shared'
 import { db } from '../db/client'
@@ -24,6 +24,16 @@ export const auth = betterAuth({
         text: `Open this link to choose a new password:\n${url}\n`,
       })
     },
+  },
+  hooks: {
+    // FR-075: deleting an account always asks for the password again, even in a session that is still
+    // "fresh" from signing in, because deleting cannot be undone.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== '/delete-user') return
+      const password = (ctx.body as { password?: unknown } | undefined)?.password
+      if (typeof password !== 'string' || password === '')
+        throw new APIError('BAD_REQUEST', { message: 'Enter your password to delete your account' })
+    }),
   },
   plugins: [bearer()],
   user: {
