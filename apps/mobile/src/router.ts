@@ -18,6 +18,18 @@ export const routes: RouteRecordRaw[] = [
     name: 'settings',
     component: () => import('./features/settings/SettingsView.vue'),
   },
+  {
+    path: '/sign-in',
+    name: 'sign-in',
+    component: () => import('./features/auth/SignInView.vue'),
+    meta: { hideTabBar: true },
+  },
+  {
+    path: '/sign-up',
+    name: 'sign-up',
+    component: () => import('./features/auth/SignUpView.vue'),
+    meta: { hideTabBar: true },
+  },
 ]
 
 /** Hash history avoids server routing in the Tauri webview. Tests pass a memory history. */
