@@ -59,15 +59,15 @@ function onPlaceholder(value: DateValue) {
       :week-starts-on="weekStartsOn ?? 1"
       :fixed-weeks="true"
       :prevent-deselect="true"
-      class="rounded-xl border p-3"
+      class="rounded-xl border px-1 py-3"
       @update:placeholder="onPlaceholder"
     >
       <CalendarHeader class="relative flex items-center justify-between pb-2">
-        <CalendarPrevButton data-testid="calendar-prev" aria-label="Previous month">
+        <CalendarPrevButton data-testid="calendar-prev" aria-label="Previous month" class="size-11">
           <ChevronLeft class="size-4" aria-hidden="true" />
         </CalendarPrevButton>
         <CalendarHeading data-testid="calendar-heading" />
-        <CalendarNextButton data-testid="calendar-next" aria-label="Next month">
+        <CalendarNextButton data-testid="calendar-next" aria-label="Next month" class="size-11">
           <ChevronRight class="size-4" aria-hidden="true" />
         </CalendarNextButton>
       </CalendarHeader>
@@ -85,7 +85,7 @@ function onPlaceholder(value: DateValue) {
                 :month="month.value"
                 :data-testid="`day-${date.toString()}`"
                 :aria-label="dayLabel(date)"
-                class="relative size-10 w-full"
+                class="relative h-11 w-full"
               >
                 <span aria-hidden="true">{{ date.day }}</span>
                 <span
