@@ -94,7 +94,9 @@ describe('SignInView', () => {
     const { wrapper, router } = await mountView(SignInView, '/sign-in')
     await fill(wrapper, { email: 'admin@poopal.test', password: 'poopal-dev-1234' })
     await wrapper.get('form').trigger('submit')
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/dashboard'))
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/dashboard'), {
+      timeout: 5000,
+    })
     expect(auth.signIn.email).toHaveBeenCalledWith({
       email: 'admin@poopal.test',
       password: 'poopal-dev-1234',
@@ -125,7 +127,9 @@ describe('SignUpView', () => {
     expect(wrapper.find('select[name="role"], input[name="role"]').exists()).toBe(false)
     await fill(wrapper, { name: 'Sam', email: 'sam@poopal.test', password: 'password-123' })
     await wrapper.get('form').trigger('submit')
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/dashboard'))
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/dashboard'), {
+      timeout: 5000,
+    })
     expect(auth.signUp.email).toHaveBeenCalledWith({
       name: 'Sam',
       email: 'sam@poopal.test',

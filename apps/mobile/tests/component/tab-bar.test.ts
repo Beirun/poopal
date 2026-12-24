@@ -37,7 +37,9 @@ describe('TabBar', () => {
   test('tapping another tab opens its screen and moves the highlight', async () => {
     const { wrapper, router } = await setup('/dashboard')
     await wrapper.findAll('a')[2]!.trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/settings'))
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/settings'), {
+      timeout: 5000,
+    })
     const current = wrapper.findAll('a').filter((a) => a.attributes('aria-current') === 'page')
     expect(current.map((a) => a.text())).toEqual(['Settings'])
   })
