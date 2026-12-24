@@ -365,3 +365,48 @@ test.describe('deleting an account (scenarios 11 to 14)', () => {
     await expect(count(page)).toHaveText('0')
   })
 })
+
+test.describe('moving between tabs (scenario 2; FR-004)', () => {
+  /** Watches for screen transitions and reports how long each was set to last, in milliseconds. */
+  async function watchTransitions(page: Page) {
+    await page.evaluate(() => {
+      const w = window as unknown as { __transitions: number[] }
+      w.__transitions = []
+      document.addEventListener('transitionrun', (event) => {
+        const el = event.target as HTMLElement
+        if (!el.className.toString().includes('screen-')) return
+        const first = getComputedStyle(el).transitionDuration.split(',')[0]!
+        w.__transitions.push(parseFloat(first) * (first.endsWith('ms') ? 1 : 1000))
+      })
+    })
+  }
+  const seen = (page: Page) =>
+    page.evaluate(() => (window as unknown as { __transitions: number[] }).__transitions)
+
+  test('the next screen opens with a short transition', async ({ page }) => {
+    await page.goto('/#/dashboard')
+    await expect(page.getByTestId('count')).toBeVisible()
+    await watchTransitions(page)
+    await tab(page, 'Settings')
+    await expect(page.getByTestId('dark-mode-switch')).toBeVisible()
+    const durations = await seen(page)
+    expect(durations.length).toBeGreaterThan(0)
+    for (const ms of durations) {
+      expect(ms).toBeGreaterThanOrEqual(150)
+      expect(ms).toBeLessThanOrEqual(300)
+    }
+  })
+
+  test.describe('when the user asks for less motion', () => {
+    test.use({ reducedMotion: 'reduce' })
+
+    test('the transition is skipped', async ({ page }) => {
+      await page.goto('/#/dashboard')
+      await expect(page.getByTestId('count')).toBeVisible()
+      await watchTransitions(page)
+      await tab(page, 'Settings')
+      await expect(page.getByTestId('dark-mode-switch')).toBeVisible()
+      for (const ms of await seen(page)) expect(ms).toBeLessThan(1)
+    })
+  })
+})

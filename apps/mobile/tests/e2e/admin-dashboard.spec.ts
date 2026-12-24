@@ -158,7 +158,8 @@ test.describe('keeping up (scenario 8)', () => {
   }) => {
     test.setTimeout(150_000)
     await signIn(page, ADMIN)
-    await expect(stat(page, 'pending-locations').getByTestId('stat-value')).toBeVisible()
+    // Wait for a real figure: until the first answer arrives the card shows a dash.
+    await expect(stat(page, 'pending-locations').getByTestId('stat-value')).toHaveText(/\d/)
     const pending = await number(page, 'pending-locations')
     const total = await number(page, 'total-locations')
 
