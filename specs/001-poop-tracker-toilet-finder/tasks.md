@@ -165,8 +165,8 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T065 [US2] Seed approved toilet locations around a test area in `apps/api/seed/locations.ts` (data-model.md `toilet_location.status`, `toilet_location.address_text`, `toilet_location.geom`) and call it from `apps/api/seed/seed.ts`
 - [X] T066 [P] [US2] Implement `apps/mobile/src/features/logging/place-list.ts` (depends on T055)
 - [X] T067 [US2] Implement `apps/mobile/src/lib/sync/sync-engine.ts` (outbox push, cursor pull, triggers on reconnect, launch, and `entries.changed`) and `apps/mobile/src/lib/sync/index.ts` wired to the session store (depends on T056, T038, T049, T063)
-- [ ] T068 [US2] Implement `apps/mobile/src/features/logging/LogEntryDrawer.vue` (full-screen Drawer, rows, selection, full-width Save entry, close control) using `place-list.ts`, the geolocation wrapper, and the nearby API (depends on T058, T066, T062)
-- [ ] T069 [US2] Implement `apps/mobile/src/features/logging/UnpinnedDialog.vue` and `apps/mobile/src/stores/add-flow-request.ts` (an intent flag the Map tab reads in User Story 5) (depends on T059)
+- [X] T068 [US2] Implement `apps/mobile/src/features/logging/LogEntryDrawer.vue` (full-screen Drawer, rows, selection, full-width Save entry, close control) using `place-list.ts`, the geolocation wrapper, and the nearby API (depends on T058, T066, T062)
+- [X] T069 [US2] Implement `apps/mobile/src/features/logging/UnpinnedDialog.vue` and `apps/mobile/src/stores/add-flow-request.ts` (an intent flag the Map tab reads in User Story 5) (depends on T059)
 - [ ] T070 [US2] Wire the Log new entry button into `apps/mobile/src/features/dashboard/TrackerDashboard.vue`: open the drawer, save through the entry repository with `local_entry.location_label` copied at save time, trigger the sync engine, show the Unpinned Location dialog (depends on T068, T069, T052, T067)
 
 **Checkpoint**: Stories 1 and 2 together are the MVP: log with a place, signed out or in, online or off.
