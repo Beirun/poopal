@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm'
 import { auth } from '../src/auth/auth'
 import { db, sql } from '../src/db/client'
 import { user } from '../src/db/schema'
+import { seedAnalytics } from './analytics'
 import { seedLocations, seedPending } from './locations'
 import type { Role } from '@poopal/shared'
 
@@ -32,6 +33,7 @@ export async function runSeed() {
   }
   await seedLocations(db)
   await seedPending(db)
+  await seedAnalytics(db)
 }
 
 const isMain =

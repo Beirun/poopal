@@ -15,6 +15,17 @@ const ADMIN_ROUTES: { method: 'GET' | 'POST'; path: string; body?: unknown; name
     path: `/v1/locations/${crypto.randomUUID()}/decision`,
     body: { decision: 'approve' },
   },
+  { name: 'read the usage summary', method: 'GET', path: '/v1/admin/analytics/summary' },
+  {
+    name: 'read the registered users series',
+    method: 'GET',
+    path: '/v1/admin/analytics/registered-users?granularity=day',
+  },
+  {
+    name: 'read the active users series',
+    method: 'GET',
+    path: '/v1/admin/analytics/active-users?granularity=day',
+  },
 ]
 
 const send = (route: (typeof ADMIN_ROUTES)[number], token?: string | null) =>

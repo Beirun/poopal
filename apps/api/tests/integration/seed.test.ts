@@ -92,3 +92,53 @@ describe('seeded suggestions waiting for review (FR-078; data-model.md toilet_lo
     expect(admin[0]?.n).toBe(0)
   })
 })
+
+describe('seeded usage history for the admin analytics (data-model.md activity_record.day, user.created_at)', () => {
+  const demo = () =>
+    sql`select id, created_at, role from "user" where email like 'demo-%@poopal.test'`
+
+  test('adds demo accounts created over more than a year, none of them admins', async () => {
+    await runSeed()
+    const rows = await demo()
+    expect(rows.length).toBeGreaterThanOrEqual(30)
+    const times = rows.map((r) => new Date(r.created_at as string).getTime())
+    const spreadDays = (Math.max(...times) - Math.min(...times)) / 86_400_000
+    expect(spreadDays).toBeGreaterThan(300)
+    expect(rows.every((r) => r.role === 'user')).toBe(true)
+    // None is created in the future, and some were created recently enough to show in the day chart.
+    expect(Math.max(...times)).toBeLessThanOrEqual(Date.now())
+    expect(times.filter((t) => t > Date.now() - 30 * 86_400_000).length).toBeGreaterThan(0)
+  })
+
+  test('gives them activity on different days, never before they existed or in the future', async () => {
+    await runSeed()
+    const rows = await sql`select u.created_at, a.day::text as day
+      from activity_record a join "user" u on u.id = a.user_id where u.email like 'demo-%@poopal.test'`
+    expect(rows.length).toBeGreaterThan(100)
+    expect(new Set(rows.map((r) => r.day)).size).toBeGreaterThan(20)
+    for (const row of rows) {
+      const day = new Date(`${row.day}T00:00:00Z`).getTime()
+      expect(day).toBeLessThanOrEqual(Date.now())
+      expect(day + 86_400_000).toBeGreaterThan(new Date(row.created_at as string).getTime())
+    }
+  })
+
+  test('a second run changes nothing in the counts', async () => {
+    await runSeed()
+    const count = async () => ({
+      users: (await demo()).length,
+      activity: Number(
+        (
+          await sql`select count(*)::int as n from activity_record a join "user" u on u.id = a.user_id where u.email like 'demo-%@poopal.test'`
+        )[0]?.n,
+      ),
+    })
+    const first = await count()
+    await runSeed()
+    expect(await count()).toEqual(first)
+  })
+
+  test('the demo accounts are not in the list of accounts that can sign in', async () => {
+    expect(SEED_USERS.some((a) => a.email.startsWith('demo-'))).toBe(false)
+  })
+})

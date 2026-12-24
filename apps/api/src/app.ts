@@ -35,7 +35,17 @@ import {
   suggestHandler,
   suggestRoute,
 } from './routes/locations'
+import { activityHandler, activityRoute } from './routes/activity'
+import {
+  activeUsersHandler,
+  activeUsersRoute,
+  registeredUsersHandler,
+  registeredUsersRoute,
+  summaryHandler,
+  summaryRoute,
+} from './routes/analytics'
 import { resetPageRoutes } from './routes/reset-page'
+import { createAnalytics } from './services/analytics'
 import { defaultGeocoder, type Geocoder } from './services/geocoder'
 import { hub as defaultHub, type Hub } from './services/realtime'
 
@@ -57,6 +67,8 @@ export type AppOptions = {
   geocoder?: Geocoder
   /** Mounts the development-only reset route. Defaults to on outside production. */
   devReset?: boolean
+  /** How long analytics answers are kept, in ms. Tests pass 0 to always read fresh. */
+  analyticsTtlMs?: number
 }
 
 export function buildApp(options: AppOptions = {}) {
@@ -83,6 +95,13 @@ export function buildApp(options: AppOptions = {}) {
 
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
 
+  const analytics = createAnalytics(
+    db,
+    options.analyticsTtlMs === undefined
+      ? {}
+      : { summaryTtlMs: options.analyticsTtlMs, seriesTtlMs: options.analyticsTtlMs },
+  )
+
   // Chain the .openapi(...) routes first. Plain routes added before them lose the route types.
   const routes = app
     .openapi(nearbyRoute, nearbyHandler)
@@ -93,6 +112,10 @@ export function buildApp(options: AppOptions = {}) {
     .openapi(decisionRoute, decisionHandler)
     .openapi(suggestRoute, suggestHandler(options.geocoder ?? defaultGeocoder()))
     .openapi(uploadRoute, uploadHandler)
+    .openapi(activityRoute, activityHandler)
+    .openapi(summaryRoute, summaryHandler(analytics))
+    .openapi(registeredUsersRoute, registeredUsersHandler(analytics))
+    .openapi(activeUsersRoute, activeUsersHandler(analytics))
     .openapi(changesRoute, changesHandler)
     .openapi(putEntryRoute, putEntryHandler)
     .openapi(deleteEntryRoute, deleteEntryHandler)
