@@ -1,0 +1,81 @@
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi'
+import { LIMITS, MeSchema } from '@poopal/shared'
+import { and, count, eq } from 'drizzle-orm'
+import { cors } from 'hono/cors'
+import { auth } from './auth/auth'
+import { requireUser, type AuthedEnv } from './auth/roles'
+import { db } from './db/client'
+import { toiletLocation } from './db/schema'
+import { config } from './lib/config'
+import { AppError, errorBody } from './lib/errors'
+import { logger } from './lib/logger'
+
+const meRoute = createRoute({
+  method: 'get',
+  path: '/v1/me',
+  middleware: [requireUser] as const,
+  responses: {
+    200: {
+      description: 'Profile, role, and suggestion quota',
+      content: { 'application/json': { schema: MeSchema } },
+    },
+  },
+})
+
+export function buildApp() {
+  const app = new OpenAPIHono<AuthedEnv>({
+    // The contract says validation failures are 422 with a stable code.
+    defaultHook: (result, c) => {
+      if (!result.success)
+        return c.json(errorBody(new AppError('validation_failed', result.error.message)), 422)
+    },
+  })
+
+  // Only the configured origins may call the API from a browser or the Tauri webview. The bearer token
+  // comes back in a response header, so the webview must be allowed to read it.
+  app.use(
+    '*',
+    cors({
+      origin: (origin) => (config.allowedOrigins.includes(origin) ? origin : null),
+      allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowHeaders: ['authorization', 'content-type'],
+      exposeHeaders: ['set-auth-token'],
+      maxAge: 600,
+    }),
+  )
+
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
+
+  // Chain the .openapi(...) routes first. Plain routes added before them lose the route types.
+  const routes = app.openapi(meRoute, async (c) => {
+    const user = c.get('user')
+    const rows = await db
+      .select({ pending: count() })
+      .from(toiletLocation)
+      .where(and(eq(toiletLocation.submittedBy, user.id), eq(toiletLocation.status, 'pending')))
+    const pending = rows[0]?.pending ?? 0
+    return c.json(
+      {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        suggestions: { pending, limit: user.role === 'admin' ? null : LIMITS.suggestionPending },
+      },
+      200,
+    )
+  })
+
+  app.doc('/openapi.json', { openapi: '3.1.0', info: { title: 'Poopal API', version: '0.1.0' } })
+
+  app.notFound((c) => c.json(errorBody(new AppError('not_found', 'Not found')), 404))
+  app.onError((error, c) => {
+    if (error instanceof AppError) return c.json(errorBody(error), error.status)
+    logger.error({ err: error }, 'unhandled error')
+    return c.json({ message: 'Something went wrong' }, 500)
+  })
+
+  return routes
+}
+
+export type AppType = ReturnType<typeof buildApp>

@@ -13,7 +13,7 @@ const EnvSchema = z
     NODE_ENV: z.string().default('development'),
     PORT: z.coerce.number().int().default(8787),
     DATABASE_URL: z.string().default('postgres://poopal:poopal@localhost:5433/poopal'),
-    BASE_URL: z.string().default('http://localhost:8787'),
+    API_BASE_URL: z.string().default('http://localhost:8787'),
     ALLOWED_ORIGINS: z
       .string()
       .default(
@@ -46,7 +46,7 @@ export function loadConfig(env: Record<string, string | undefined>) {
     nodeEnv: e.NODE_ENV,
     port: e.PORT,
     databaseUrl: e.DATABASE_URL,
-    baseUrl: e.BASE_URL,
+    baseUrl: e.API_BASE_URL,
     allowedOrigins: list(e.ALLOWED_ORIGINS),
     smtp: { host: e.SMTP_HOST, port: e.SMTP_PORT },
     s3: {

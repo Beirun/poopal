@@ -51,7 +51,7 @@ services:
     environment:
       PORT: '8787'
       DATABASE_URL: postgres://poopal:poopal@postgres:5432/poopal
-      BASE_URL: ${API_BASE_URL:-http://localhost:8787}
+      API_BASE_URL: ${API_BASE_URL:-http://localhost:8787}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:1420,tauri://localhost,http://tauri.localhost,https://tauri.localhost}
       SMTP_HOST: mailpit
       SMTP_PORT: '1025'
