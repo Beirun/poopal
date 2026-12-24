@@ -9,11 +9,18 @@ import {
   NearbyPointSchema,
   NewLocationSchema,
 } from '@poopal/shared'
-import { optionalUser, requireUser, type AuthedEnv, type OptionalAuthEnv } from '../auth/roles'
+import {
+  optionalUser,
+  requireAdmin,
+  requireUser,
+  type AuthedEnv,
+  type OptionalAuthEnv,
+} from '../auth/roles'
 import { db } from '../db/client'
 import { systemClock } from '../lib/clock'
 import { AppError } from '../lib/errors'
 import type { Geocoder } from '../services/geocoder'
+import { decideLocation } from '../services/decisions'
 import { suggestLocation } from '../services/suggestions'
 import {
   approvedInBox,
@@ -178,3 +185,37 @@ export const suggestHandler =
     )
     return c.json(created, 201)
   }
+
+/** POST /v1/locations/{id}/decision: an admin approves or disapproves a pending suggestion (FR-054 to FR-057). */
+export const decisionRoute = createRoute({
+  method: 'post',
+  path: '/v1/locations/{id}/decision',
+  middleware: [requireAdmin] as const,
+  request: {
+    params: z.object({ id: z.uuid() }),
+    body: {
+      content: {
+        'application/json': { schema: z.object({ decision: z.enum(['approve', 'disapprove']) }) },
+      },
+      required: true,
+    },
+  },
+  responses: {
+    200: {
+      description: 'Decision applied',
+      content: { 'application/json': { schema: LocationDetailsSchema } },
+    },
+  },
+})
+
+export const decisionHandler: RouteHandler<typeof decisionRoute, AuthedEnv> = async (c) => {
+  const admin = c.get('user')
+  const decided = await decideLocation(
+    db,
+    photoStorage(),
+    { id: admin.id },
+    c.req.valid('param').id,
+    c.req.valid('json').decision,
+  )
+  return c.json(decided, 200)
+}

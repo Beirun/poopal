@@ -24,6 +24,8 @@ import { uploadHandler, uploadRoute } from './routes/uploads'
 import {
   bboxHandler,
   bboxRoute,
+  decisionHandler,
+  decisionRoute,
   detailsHandler,
   detailsRoute,
   listHandler,
@@ -88,6 +90,7 @@ export function buildApp(options: AppOptions = {}) {
     .openapi(listRoute, listHandler)
     .openapi(detailsRoute, detailsHandler)
     .openapi(geocodeRoute, geocodeHandler(options.geocoder ?? defaultGeocoder()))
+    .openapi(decisionRoute, decisionHandler)
     .openapi(suggestRoute, suggestHandler(options.geocoder ?? defaultGeocoder()))
     .openapi(uploadRoute, uploadHandler)
     .openapi(changesRoute, changesHandler)
