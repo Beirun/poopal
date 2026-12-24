@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Build scripts we allow dependencies to run.
+onlyBuiltDependencies:
+  - esbuild

@@ -1,0 +1,35 @@
+# dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# local environment (see .env.example)
+.env
+.env.*
+!.env.example
+
+# logs and temporary files
+*.log
+*.tmp
+*.swp
+
+# test output
+playwright-report/
+test-results/
+
+# Rust and Tauri
+target/
+apps/mobile/src-tauri/gen/android/.gradle/
+apps/mobile/src-tauri/gen/android/build/
+apps/mobile/src-tauri/gen/android/app/build/
+apps/mobile/src-tauri/gen/apple/build/
+apps/mobile/src-tauri/gen/schemas/
+
+# editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
