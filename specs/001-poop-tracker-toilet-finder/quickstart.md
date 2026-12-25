@@ -4,27 +4,28 @@ How to run Poopal in development and check each user story end to end. It links 
 
 ## Prerequisites
 
-- Docker with Docker Compose
-- Node.js 24 LTS and pnpm
-- Rust stable, 1.94 or newer, for the Tauri shell
+- Docker with Docker Compose: enough to run and try the app
+- To run the checks and the native shells: Node.js 24 LTS and pnpm, and Rust stable, 1.94 or newer
 - For Android: Android Studio with an emulator or a device, plus the Tauri Android prerequisites
 - For iOS: a Mac with Xcode (not available on Linux)
 
 ## Start the environment
 
 ```bash
-pnpm install
-pnpm env:up        # Postgres+PostGIS, MinIO, Mailpit, and the API, loaded with sample data
-pnpm env:down      # stop everything
-pnpm env:reset     # drop data, start again, rerun migrations and the seed
+docker compose up -d          # every service and the app; the first start loads the sample data
+docker compose down           # stop everything, keeping the data
+bash scripts/env.sh reset     # drop data and start again with the sample data (or pnpm env:reset)
 ```
 
 | Service | Address |
 |---------|---------|
+| App (browser build) | http://localhost:1420 |
 | API | http://localhost:8787 |
 | PostgreSQL | localhost:5433 |
 | MinIO console (S3 on port 9000) | http://localhost:9001 |
 | Mailpit (caught emails) | http://localhost:8025 |
+
+Each port can be moved in `.env` (`WEB_PORT`, `API_PORT`, and so on; see `README.md`).
 
 Seed accounts (development only; the password is also in `README.md`):
 
@@ -39,10 +40,12 @@ The seed also holds eight approved locations around one test area, seven pending
 
 ## Run the app
 
+The stack serves the browser build at http://localhost:1420 (it uses SQLite in WebAssembly). The native shells need port 1420 for their own dev server:
+
 ```bash
-pnpm dev:web       # browser build at http://localhost:1420 (uses SQLite in WebAssembly)
-pnpm dev:tauri     # desktop window
-pnpm dev:android   # Android emulator or device
+docker compose stop web   # free port 1420
+pnpm dev:tauri            # desktop window
+pnpm dev:android          # Android emulator or device
 ```
 
 In the browser build, set the fake position from the browser's developer tools or through the `?pos=lat,lng` URL parameter so the nearest-toilet list has something to show.

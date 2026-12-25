@@ -3,7 +3,7 @@
 A mobile-first poop tracker and toilet finder. A Tauri 2 shell wraps a Vue 3 app. A small Hono API
 with PostgreSQL holds the shared data. The design lives in
 [`specs/001-poop-tracker-toilet-finder/`](specs/001-poop-tracker-toilet-finder/): the spec, plan,
-research, data model, contracts, and tasks.
+research, data model, contracts, and tasks. [`ARCHITECTURE.md`](ARCHITECTURE.md) gives the overview.
 
 ## What it does
 
@@ -22,8 +22,11 @@ database migrations, and the seed), and `packages/shared` (the schemas and limit
 
 ## Prerequisites
 
-- Docker with Docker Compose
-- Node.js 24 and pnpm 12 (`corepack enable` or `npm install -g pnpm@12`)
+To run and try the app, you only need Docker with Docker Compose. Everything else runs in containers.
+
+To work on the code, also install:
+
+- Node.js 24 and pnpm 12 (`corepack enable` or `npm install -g pnpm@12`), for the checks and tests
 - Rust stable, 1.94 or newer, for the Tauri shell
 - For Android: Android Studio or the command-line tools with the NDK, and `NDK_HOME` set
 - For iOS: a Mac with Xcode (not possible on Linux)
@@ -31,33 +34,52 @@ database migrations, and the seed), and `packages/shared` (the schemas and limit
 ## Quick start
 
 ```bash
-pnpm install
-cp .env.example .env     # adjust only if you need a device to reach the services
-pnpm env:up              # Postgres + PostGIS, storage, Mailpit, and the API
-pnpm dev:web             # the app in a browser at http://localhost:1420
+docker compose up -d
 ```
 
-## Environment commands
+Then open http://localhost:1420 and sign in with a sample account below. Leave out `-d` to follow every
+service's log in the terminal.
 
-| Command          | What it does                                                                      |
-| ---------------- | --------------------------------------------------------------------------------- |
-| `pnpm env:up`    | Start every supporting service, create the photo bucket, apply migrations         |
-| `pnpm env:down`  | Stop everything. Data stays in Docker volumes                                     |
-| `pnpm env:reset` | Drop all data, start fresh, apply migrations, and load the sample data (the seed) |
+The first start builds two images and pulls the rest, which takes a few minutes. It then creates the photo
+bucket, applies the database migrations, and loads the sample data. Later starts take seconds and keep your
+data. A change you save shows up straight away: the page reloads, and the API restarts by itself.
 
-| Service                 | Address                                             |
-| ----------------------- | --------------------------------------------------- |
-| API                     | http://localhost:8787                               |
-| PostgreSQL              | localhost:5433 (user, password, database: `poopal`) |
-| Storage (S3 API)        | http://localhost:9000                               |
-| Storage console         | http://localhost:9001                               |
-| Mailpit (caught emails) | http://localhost:8025                               |
+No `.env` file is needed. Copy `.env.example` to `.env` only to move a port or to let a phone reach the
+services (see below).
 
-Docker covers local development only. The app shell and the mobile toolchains run on your machine.
+## Start, stop, reset
+
+| What                     | With Docker only                 | With pnpm        |
+| ------------------------ | -------------------------------- | ---------------- |
+| Start everything         | `docker compose up -d`           | `pnpm env:up`    |
+| Stop, keeping the data   | `docker compose down`            | `pnpm env:down`  |
+| Reset to the sample data | `bash scripts/env.sh reset`      | `pnpm env:reset` |
+| Follow the logs          | `docker compose logs -f api web` |                  |
+
+`scripts/env.sh` needs only Bash and Docker. Its `up` and `reset` wait until every service is ready and then
+print the addresses. Reset deletes all data, so the next start loads the sample data again.
+
+| Service                 | Address                                             | Port setting                        |
+| ----------------------- | --------------------------------------------------- | ----------------------------------- |
+| App (browser build)     | http://localhost:1420                               | `WEB_PORT`                          |
+| API                     | http://localhost:8787                               | `API_PORT`                          |
+| PostgreSQL              | localhost:5433 (user, password, database: `poopal`) | `POSTGRES_PORT`                     |
+| Storage (S3 API)        | http://localhost:9000                               | `S3_PORT`                           |
+| Storage console         | http://localhost:9001                               | `S3_CONSOLE_PORT`                   |
+| Mailpit (caught emails) | http://localhost:8025 (SMTP on 1025)                | `MAILPIT_PORT`, `MAILPIT_SMTP_PORT` |
+
+If a port is already taken on your machine, the service that needs it fails to start and Docker names the
+port. Set its setting in `.env`, for example `WEB_PORT=1421`, and start again. The automated tests expect the
+default ports.
+
+The `setup` service runs once on each start and then exits. If it fails (for example, a migration does not
+apply), the API and the app do not start; `docker compose logs setup` shows why.
+
+Docker covers local development only. The desktop and Android shells run on your machine.
 
 ## Sample accounts (development only)
 
-`pnpm env:reset` creates these. The password for all of them is `poopal-dev-1234`.
+The first start creates these. The password for all of them is `poopal-dev-1234`.
 
 | Account           | Email                | Role  |
 | ----------------- | -------------------- | ----- |
@@ -66,20 +88,26 @@ Docker covers local development only. The app shell and the mobile toolchains ru
 | Test admin        | `admin@poopal.test`  | admin |
 | Second test admin | `admin2@poopal.test` | admin |
 
-The seed also adds seven pending suggestions (the second test user has exactly five, so the add button
-starts grayed out for them) and 36 demo accounts with a year of activity, so the admin Dashboard charts have
-a shape. The demo accounts have no password. `pnpm --filter @poopal/api seed` runs the seed again without
-resetting anything.
+The sample data also has eight approved toilets, seven pending suggestions (the second test user has exactly
+five, so the add button starts grayed out for them), and 36 demo accounts with a year of activity, so the
+admin Dashboard charts have a shape. The demo accounts have no password. It loads only into an empty
+database, so it never overwrites your own data. `pnpm --filter @poopal/api seed` loads it again on purpose.
 
 ## Run the app
 
+The stack already serves the browser build at http://localhost:1420. In it, add `?pos=lat,lng` to the URL to
+set a fake device position.
+
+The native shells run on your machine and use their own dev server on port 1420, so stop the stack's one first:
+
 ```bash
-pnpm dev:web       # browser build, SQLite runs in WebAssembly
-pnpm dev:tauri     # desktop window
-pnpm dev:android   # Android emulator or device
+docker compose stop web   # free port 1420; the API and the services keep running
+pnpm install
+pnpm dev:tauri            # desktop window
+pnpm dev:android          # Android emulator or device
 ```
 
-In the browser build, add `?pos=lat,lng` to the URL to set a fake device position.
+`docker compose start web` brings the browser build back.
 
 ## Reaching the services from a device
 
@@ -101,8 +129,8 @@ pnpm lint               # ESLint, Prettier, cargo fmt, cargo clippy
 pnpm typecheck          # vue-tsc and tsc
 pnpm test               # unit and component tests
 pnpm test:rust          # Rust tests
-pnpm test:integration   # API tests against the Docker services (run pnpm env:up first)
-pnpm test:e2e           # Playwright against the browser build and the Docker services
+pnpm test:integration   # API tests against the Docker services (start the stack first)
+pnpm test:e2e           # Playwright against the browser build on port 1420 and the services
 ```
 
 CI runs the same checks on every pull request, and again on `main` after a release or hotfix merges.
@@ -140,6 +168,8 @@ with Xcode and has not been tried.
 - Branches start from `staging` and are named `<type>/<task-###>`, for example `chore/task-012`.
   Each task is one pull request into `staging`, merged with squash and merge after CI passes.
   `main` is production, and only release and hotfix branches reach it, also through a pull request.
-- Commit messages follow `<Type>: <Imperative description>`. See the constitution in
-  `.specify/memory/constitution.md`.
+- Commit messages follow `<Type>: <Imperative description>`.
 - Write the test first, watch it fail, then write the code.
+
+The full rules are in [`CONSTITUTION.md`](CONSTITUTION.md). How the app, the API, and the development stack
+fit together is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
