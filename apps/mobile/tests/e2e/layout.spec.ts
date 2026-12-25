@@ -249,3 +249,26 @@ test.describe('a tablet, 768 px wide (FR-001)', () => {
     })
   }
 })
+
+// On a phone the app draws under the status bar (Android forces edge to edge), and the WebView reports the
+// status bar's height as `safe-area-inset-top`: 52 px on the Android 36 emulator (T156). A desktop browser
+// reports 0, so this sets the same value the phone does through the app's own `--safe-top` variable.
+test.describe('the status bar on a phone (T180)', () => {
+  const STATUS_BAR = 52
+
+  test("the map's list button and search bar start below it, and the search bar keeps its height", async ({
+    page,
+  }) => {
+    await page.goto('/#/map?pos=14.5995,120.9842')
+    await expect(page.getByTestId('search-bar')).toBeVisible()
+    const plainHeight = (await page.getByTestId('search-bar').boundingBox())!.height
+
+    await page.addStyleTag({ content: `:root { --safe-top: ${STATUS_BAR}px !important; }` })
+    for (const id of ['list-button', 'search-bar']) {
+      const box = (await page.getByTestId(id).boundingBox())!
+      expect(box.y, `${id} top`).toBeGreaterThanOrEqual(STATUS_BAR)
+    }
+    const bar = (await page.getByTestId('search-bar').boundingBox())!
+    expect(bar.height).toBe(plainHeight)
+  })
+})
