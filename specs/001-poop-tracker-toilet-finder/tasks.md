@@ -396,6 +396,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T177 Merge `main` back into `staging` after v1.0.1 with a merge commit on its own branch (`chore/task-177`), then fast-forward `staging` to it
 - [X] T178 Change the release flow in `CONSTITUTION.md` (v1.6.0), `README.md`, and `.claude/skills/release-pr/SKILL.md`: a release branch `release/vX.Y.Z` is cut from `main` (the latest release) and takes the chosen `staging` commits as cherry-picks, `main` is no longer merged back into `staging`, task branches are deleted once they merge into `staging`, and release branches are kept
 - [X] T179 Ask the geolocation plugin for a high-accuracy position in `apps/mobile/src/lib/geolocation.ts`, so a phone with GPS but no network location (and the Android emulator) still finds nearby toilets; found during the Android check (T017); test first in `apps/mobile/tests/unit/network-geolocation.test.ts`
+- [X] T180 Keep the Map tab's list button and search bar below a phone's status bar: position them from `--safe-top` in `apps/mobile/src/features/map/ListButton.vue` and `SearchBar.vue` instead of padding the search bar; found during the Android check (T017), where the list button sat under the status bar and could not be tapped; test first in `apps/mobile/tests/e2e/layout.spec.ts`
 
 ---
 
