@@ -1,17 +1,19 @@
 # Launch decisions
 
 What Poopal uses in production in place of the development stand-ins (research.md section 9, task T159).
-Each decision gets an owner and a date once it is made. Until then the recommendation is only a
-recommendation. Prices and free tiers change, so confirm each provider's current terms when deciding.
+All six were decided on 2026-12-25, choosing free options throughout. Free tiers have limits, usually no
+uptime promise, and change over time, so check each provider's current terms when setting it up.
 
-| # | Decision | Development today | Recommendation | Owner | Decided |
-|---|---|---|---|---|---|
-| 1 | Map tiles | OpenFreeMap tiles with openstreetmap-style (decided) | OpenFreeMap | Beirun | 2026-12-25 |
-| 2 | Geocoder | Public Nominatim | LocationIQ (Nominatim-compatible) | | |
-| 3 | Hosting: API, database, photo storage | Docker Compose on a laptop | One small VPS running the same Compose file, with photos on Cloudflare R2 | | |
-| 4 | Email provider | Mailpit | Postmark or Amazon SES | | |
-| 5 | CI provider | GitHub Actions | GitHub Actions (already in use) | | |
-| 6 | Session token storage | Tauri store plugin | Keep the store plugin for launch, review after | | |
+| # | Decision | Chosen | Owner | Decided |
+|---|---|---|---|---|
+| 1 | Map tiles | OpenFreeMap tiles with the bundled openstreetmap-style | Beirun | 2026-12-25 |
+| 2 | Geocoder | LocationIQ's free tier | Beirun | 2026-12-25 |
+| 3 | Hosting: API, database, photo storage | An Oracle Cloud Always Free server running the same Compose file, with photos on Cloudflare R2's free tier | Beirun | 2026-12-25 |
+| 4 | Email provider | Resend's free plan | Beirun | 2026-12-25 |
+| 5 | CI provider | GitHub Actions (free for public repositories) | Beirun | 2026-12-25 |
+| 6 | Session token storage | The Tauri store plugin, with the app's data kept out of Android backups | Beirun | 2026-12-25 |
+
+The only cost is a domain name (about $10 a year), needed for HTTPS and for sending email.
 
 ## 1. Map tiles
 
@@ -42,79 +44,85 @@ The options weighed:
 
 ## 2. Geocoder
 
-The API calls Nominatim for place search (`GET /v1/geocode`) and for the address of a new pin. The public
-service allows about one request a second and is not meant for an app's traffic.
+**Decided: LocationIQ's free tier.** It speaks the Nominatim API the code already uses, and its free tier
+allows far more requests than a new app makes: the search bar only searches on enter, and the API caches
+results and makes at most one call a second. Done in T186: the address and the key are settings
+(`GEOCODER_URL=https://us1.locationiq.com/v1`, `GEOCODER_KEY`), and the API refuses to start in production on
+the public Nominatim service, whose rules do not allow an app's traffic.
+
+If usage outgrows the free tier, a self-hosted Nominatim for the countries in use keeps the same API, so only
+the address changes.
 
 | Option | Cost | Notes |
 |---|---|---|
-| **LocationIQ** | Free tier, then paid | Speaks the Nominatim API, so only the address and a key change |
-| Self-hosted Nominatim | A server with plenty of disk | Same API. A country extract is manageable; the whole planet needs a large server and hours of import |
-| Self-hosted Photon | A server | Fast search on OpenStreetMap data, but a different API, so the geocoder service needs a second adapter |
-| MapTiler or Stadia geocoding | Free tier, then paid | Different APIs. Worth it only if the same provider also serves the tiles |
-
-**Recommendation: LocationIQ.** It is the smallest change: the API already speaks Nominatim, and the
-proxy, caching, and one-call-a-second limit stay as they are. If the app grows past its paid tiers, a
-self-hosted Nominatim for the countries in use is the next step, with the same API.
-
-Code change: the Nominatim address is a default in `apps/api/src/services/geocoder.ts`. Make it a setting
-(`GEOCODER_URL`) and add a key setting (`GEOCODER_KEY`).
+| **LocationIQ** (chosen) | Free tier, then paid | Speaks the Nominatim API, so only the address and a key change |
+| Photon's public server | Free, fair use | No key, but a different API that needs a second adapter, and no promise of service |
+| Self-hosted Nominatim | A server with plenty of disk | Same API. A country extract is manageable; the whole planet is a large import |
+| Public Nominatim | Free | For light use only. Development uses it, production refuses it |
 
 ## 3. Hosting
 
-The API needs Node 24, PostgreSQL with PostGIS, S3-compatible storage for photos, and SMTP. The design
-uses plain versions of each, so any host works.
+**Decided: an Oracle Cloud Always Free server running the same Docker Compose stack, with photos on Cloudflare
+R2's free tier.** Oracle's free ARM server has enough memory for the API and PostgreSQL with PostGIS, so
+production runs what development runs. R2's free tier covers several gigabytes of photos and charges nothing
+for downloads.
 
-| Option | Notes |
-|---|---|
-| **One VPS running Docker Compose** (for example Hetzner or DigitalOcean) | The same Compose file as development, with production settings. Cheapest, and nothing new to learn. Backups, updates, and TLS are ours to run |
-| A platform (Fly.io, Railway, Render) | Deploys from the repository. Managed Postgres with PostGIS is available on most. Costs more as it grows |
-| A cloud provider (AWS: ECS, RDS, S3) | Most robust and most to set up. More than this app needs at launch |
+Things to know:
 
-For photos, **Cloudflare R2** charges nothing for downloads, which suits an app whose photos are read far
-more often than written. Backblaze B2 is the cheaper-storage alternative.
+- Oracle asks for a card at sign-up, although the free tier is not charged. Free servers can be scarce in some
+  regions, and Oracle may reclaim servers it considers idle.
+- Backups, updates, and HTTPS are ours to run. Plan a nightly database dump copied to R2.
+- If Oracle's limits become a problem, a small paid server (Hetzner, about $5 a month) runs the same Compose
+  file unchanged.
 
-**Recommendation: one VPS with Docker Compose, a managed database backup, and R2 for photos.** Before that:
+Still to do before launch: a production Compose file (no development ports, a reverse proxy with HTTPS in
+front of the API), the server, the R2 bucket, and every setting the API requires in production (README,
+"Running it for real"). Rate limits are counted in each API process's memory, which is correct with one API
+process.
 
-- Write a production Compose file (no dev ports, a reverse proxy with TLS in front of the API).
-- Set every value the API demands in production (README, "Running it for real").
-- Rate limits are counted in each API process's memory. With one API process that is correct. Moving
-  them to the database is needed only if more than one runs.
+| Option | Cost | Notes |
+|---|---|---|
+| **Oracle Cloud Always Free + R2** (chosen) | Free | Same stack as development. The quirks above |
+| Render, Neon, Supabase free plans | Free | Pause or sleep when idle, and spread the app across three services |
+| A home server behind Cloudflare Tunnel | Free | Up only while the home internet and power are |
+| A small paid server (Hetzner, DigitalOcean) | About $5 a month | The fallback. Same Compose file |
 
 ## 4. Email provider
 
-Only password reset emails are sent, a few at a time.
+**Decided: Resend's free plan.** The app only sends password reset emails, and the free plan's daily and
+monthly caps are far above that. Set up SPF, DKIM, and DMARC for the sending domain, so reset emails do not
+land in spam (Resend walks through it, and it costs nothing).
 
-| Option | Notes |
-|---|---|
-| **Postmark** | Known for fast, reliable delivery of transactional email. Paid after a small free allowance |
-| **Amazon SES** | Very cheap at any volume. Needs domain verification and leaving the sandbox |
-| Resend or Brevo | Simple setup, generous free tiers |
+Code it needs: the mailer has to sign in to the SMTP server and send from the verified domain. That is T188
+(`SMTP_USER`, `SMTP_PASSWORD`, and the sender address as settings).
 
-**Recommendation: Postmark** for reliable delivery with the least setup, or **Amazon SES** if hosting
-ends up on AWS. Either way, set up SPF, DKIM, and DMARC for the sending domain, so reset emails do not land
-in spam. The API only needs `SMTP_HOST`, `SMTP_PORT`, and credentials.
+| Option | Cost | Notes |
+|---|---|---|
+| **Resend** (chosen) | Free plan | Simple setup, SMTP and an API |
+| Brevo | Free plan | A daily cap, also enough for resets |
+| Postmark | A tiny free allowance, then paid | Known for delivery, but not free |
+| Amazon SES | Very cheap | More setup, best if hosting is on AWS |
 
 ## 5. CI provider
 
-**Recommendation: GitHub Actions, already in use.** It has run every pull request since the first release,
-and `.github/workflows/ci.yml` says the choice was still open. Recording this decision means updating that
-comment and research.md section 9.
+**Decided: GitHub Actions**, which has run every pull request since the first release and is free for public
+repositories. The branch protection on `main` and `staging` depends on its three checks.
 
 ## 6. Session token storage
 
-The session token sits in the Tauri store plugin's file inside the app's private data folder. Android
-keeps that folder away from other apps, but the token is not encrypted at rest, so a rooted phone or an
-unencrypted backup could expose it.
+**Decided: keep the Tauri store plugin for launch, with the app's data kept out of Android backups.** The
+token sits in the app's private folder, which other apps cannot read, and sessions can be revoked from the
+server. Done in T187: the manifest turns off backups and excludes every domain from cloud backups and
+device-to-device transfers, so the token and the device database never leave the phone that way.
+
+Move the token to the system keychain once a maintained Tauri plugin exists, or when the app holds anything
+more sensitive than a revocable session.
 
 | Option | Notes |
 |---|---|
-| **Keep the store plugin for launch** | Works today on Android (checked in T017). Sessions can be revoked from the server |
-| Android Keystore and iOS Keychain through a plugin | Encrypted by the system. Needs a maintained plugin for Tauri 2, or a small one of our own |
-| Tauri Stronghold plugin | Official and encrypted, but heavy for one token and needs a password or key of its own |
-
-**Recommendation: keep the store plugin for launch**, and exclude the app's data from cloud backups in the
-Android manifest. Move to the system keychain once a maintained plugin exists, or when the app holds
-anything more sensitive than a revocable session.
+| **The store plugin, no backups** (chosen) | Works today on Android (checked in T017) |
+| Android Keystore and iOS Keychain through a plugin | Encrypted by the system. Needs a maintained plugin for Tauri 2 |
+| Tauri Stronghold plugin | Official and encrypted, but heavy for one token |
 
 ## Also before launch
 
