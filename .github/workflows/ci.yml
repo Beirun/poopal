@@ -1,8 +1,8 @@
 # Runs on every pull request (constitution, Quality Gates), and again on `main` after a release or
 # hotfix lands. Pushes to `staging` do not run it: every change reaches `staging` through a pull
 # request that has already passed, and the branch is rebased onto `staging` before it merges.
-# Assumes GitHub Actions; the CI provider is still an open decision (research.md section 9), so
-# adjust if another one is chosen.
+# GitHub Actions is the CI provider (launch-decisions.md, decision 5), and the branch protection on
+# `main` and `staging` requires these three jobs by name, so rename them in both places at once.
 name: CI
 
 on:

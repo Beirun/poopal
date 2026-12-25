@@ -249,16 +249,16 @@ development dependencies, since it only scaffolds components and does not ship i
 
 ## 9. Open items that do not block design
 
-The launch items below have options, a recommendation, and a place for the owner and date in
+The launch decisions below were made on 2026-12-25. Each one's choice, owner, and reasons are in
 [launch-decisions.md](./launch-decisions.md).
 
 - **Map data credit**: shown in an About section on the Settings screen, since the map itself shows no credit label. It uses the wording and links the map style declares. Before launch, check each provider's current attribution terms, and revisit this if the tile provider changes (see the production map tiles item).
 - **Production map tiles**: decided. OpenFreeMap tiles with the bundled openstreetmap-style (T184, launch-decisions.md decision 1).
-- **Production geocoding**: replace public Nominatim with a self-hosted instance or a paid provider before launch.
-- **Hosting, database, and storage in production**: undecided, as the spec says. The design uses plain PostgreSQL, S3, and SMTP so any host works.
-- **Email provider**: any SMTP provider works. Pick one before launch.
-- **CI provider**: not chosen. GitHub Actions is the likely one if the repository goes there.
-- **Token storage**: move the session token to the OS keychain after the first release, if a trustworthy plugin exists by then.
+- **Production geocoding**: decided. LocationIQ's free tier, through the `GEOCODER_URL` and `GEOCODER_KEY` settings (T186).
+- **Hosting, database, and storage in production**: decided. An Oracle Cloud Always Free server running the same Compose stack, with photos on Cloudflare R2's free tier. The production Compose file is still to write.
+- **Email provider**: decided. Resend's free plan, which needs SMTP sign-in and the sender address as settings (T188).
+- **CI provider**: decided. GitHub Actions.
+- **Token storage**: decided. The store plugin for launch, with the app's data kept out of Android backups (T187). Move to the OS keychain once a trustworthy plugin exists.
 - **Tauri SQL plugin on mobile**: confirm on a real Android device in the first spike, since the docs do not state a support level.
 - **Accessibility**: the spec has no explicit requirements. The plan relies on Reka UI and shadcn-vue defaults, 44 px minimum touch targets, and reduced-motion support.
 
