@@ -36,11 +36,13 @@ gh pr list --state all --base main --json number,title,headRefName,state
 - The newest tag is the previous release `vA.B.C`. With no tag yet, this is the first
   release and the version is `v1.0.0`.
 - A new release raises the second number and resets the third (`1.2.0` to `1.3.0`). A
-  hotfix raises the third (`1.2.0` to `1.2.1`).
-- The release branch is named after its release task: `release/task-NNN`. Find the task in
-  `specs/*/tasks.md`. If there is none, add one first.
-- If an open PR from `release/task-NNN` to `main` exists, update it (Step 3). Otherwise create
+  hotfix raises the third (`1.2.0` to `1.2.1`). If the user names a version, use it.
+- The release branch is named after the version it ships: `release/vX.Y.Z` (constitution,
+  Branching). It needs no task in `tasks.md`.
+- If an open PR from `release/vX.Y.Z` to `main` exists, update it (Step 3). Otherwise create
   the branch and the PR (Step 2).
+- Release branches are never deleted, before or after the merge. Do not pass `--delete-branch`
+  when merging a release PR.
 
 State the previous and new version and the branch name before creating anything.
 
@@ -50,16 +52,16 @@ New branch, cut from `staging`:
 
 ```bash
 git switch staging && git pull --ff-only
-git switch -c release/task-NNN
-git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin release/task-NNN
+git switch -c release/vX.Y.Z
+git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin release/vX.Y.Z
 ```
 
 Refresh an existing branch (bring it level with `staging`):
 
 ```bash
-git merge-base --is-ancestor origin/release/task-NNN origin/staging && echo fast-forward
-git log --oneline origin/release/task-NNN..origin/staging
-git diff --stat origin/release/task-NNN origin/staging
+git merge-base --is-ancestor origin/release/vX.Y.Z origin/staging && echo fast-forward
+git log --oneline origin/release/vX.Y.Z..origin/staging
+git diff --stat origin/release/vX.Y.Z origin/staging
 ```
 
 - If the branch is an ancestor of `staging`, fast-forward it. Show the user the commits
@@ -67,12 +69,11 @@ git diff --stat origin/release/task-NNN origin/staging
   release branch without force:
 
   ```bash
-  git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin origin/staging:refs/heads/release/task-NNN
+  git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin origin/staging:refs/heads/release/vX.Y.Z
   ```
 
 - If it is not an ancestor (the release branch has commits of its own), stop and ask. Do not
   rebase or reset it on your own.
-- Tick the release task in `tasks.md` only after the PR is merged, never in the release PR.
 
 ## Step 3: Write the title
 
@@ -91,8 +92,8 @@ Release (vX.Y.Z): <short summary of the headline changes>
 Take the changes from the repo, not from commit subjects alone:
 
 ```bash
-git log --oneline <previous-tag-or-main>..origin/release/task-NNN
-git diff --stat <previous-tag-or-main>...origin/release/task-NNN
+git log --oneline <previous-tag-or-main>..origin/release/vX.Y.Z
+git diff --stat <previous-tag-or-main>...origin/release/vX.Y.Z
 gh pr list --state merged --base staging --json number,title,mergedAt,headRefName
 ```
 
@@ -129,7 +130,7 @@ Leave out any section with no entries.
 - **T### — [Area] Short title:** What no longer goes wrong.
 
 ## How this branch was built
-`release/task-NNN` is cut from `staging` at `<short sha>`, and `main` is an ancestor of it. ...
+`release/vX.Y.Z` is cut from `staging` at `<short sha>`, and `main` is an ancestor of it. ...
 
 - **Migrations shipping (N):** each new migration with the tables or columns it changes, or `none`.
 - **Skipped:** work that is not in the release, and why.
@@ -150,8 +151,8 @@ Leave out any section with no entries.
 - Check: count files that differ from `staging`:
 
   ```bash
-  git diff --name-only --diff-filter=AM <base> origin/release/task-NNN | while read f; do
-    [ "$(git rev-parse -q --verify origin/release/task-NNN:"$f")" = "$(git rev-parse -q --verify origin/staging:"$f")" ] || echo "differ $f"
+  git diff --name-only --diff-filter=AM <base> origin/release/vX.Y.Z | while read f; do
+    [ "$(git rev-parse -q --verify origin/release/vX.Y.Z:"$f")" = "$(git rev-parse -q --verify origin/staging:"$f")" ] || echo "differ $f"
   done
   ```
 
@@ -167,7 +168,7 @@ Never add "Test plan" or "Summary" sections.
 
 ```bash
 export GH_TOKEN="$(gh auth token --user Beirun)"
-gh pr create --repo Beirun/poopal --base main --head release/task-NNN --title "<title>" --body-file /tmp/release-body.md
+gh pr create --repo Beirun/poopal --base main --head release/vX.Y.Z --title "<title>" --body-file /tmp/release-body.md
 gh pr edit <number> --repo Beirun/poopal --title "<title>" --body-file /tmp/release-body.md
 ```
 
@@ -188,7 +189,7 @@ late push cannot slip in:
 
 ```bash
 export GH_TOKEN="$(gh auth token --user Beirun)"
-gh pr merge <number> --repo Beirun/poopal --squash --match-head-commit "$(git rev-parse origin/release/task-NNN)" \
+gh pr merge <number> --repo Beirun/poopal --squash --match-head-commit "$(git rev-parse origin/release/vX.Y.Z)" \
   --subject "Release: Ship vX.Y.Z with <summary>" --body ""
 ```
 
@@ -209,11 +210,11 @@ Constitution, Branching rule 4. The release commit's tree equals `staging`'s, so
 nothing to carry. Use a merge commit on its own branch:
 
 ```bash
-git switch -c chore/task-NNN origin/staging
+git switch -c chore/merge-back-vX.Y.Z origin/staging
 git merge --no-ff origin/main -m "Chore: Merge main back into staging after vX.Y.Z"
 git diff --stat origin/staging HEAD   # expect no output
-git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin chore/task-NNN
-gh pr create --repo Beirun/poopal --base staging --head chore/task-NNN --title "Chore: Merge main back into staging after vX.Y.Z" --body "..."
+git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin chore/merge-back-vX.Y.Z
+gh pr create --repo Beirun/poopal --base staging --head chore/merge-back-vX.Y.Z --title "Chore: Merge main back into staging after vX.Y.Z" --body "..."
 ```
 
 - Do not open the PR with `main` as its head. Its head commit would be `main`'s tip, so the
@@ -221,16 +222,23 @@ gh pr create --repo Beirun/poopal --base staging --head chore/task-NNN --title "
 - When CI passes, fast-forward `staging` to the merge commit. GitHub then marks the PR merged:
 
   ```bash
-  git merge-base --is-ancestor origin/staging origin/chore/task-NNN && \
-    git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin origin/chore/task-NNN:refs/heads/staging
+  git merge-base --is-ancestor origin/staging origin/chore/merge-back-vX.Y.Z && \
+    git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin origin/chore/merge-back-vX.Y.Z:refs/heads/staging
   ```
 
-- Check `git merge-base --is-ancestor origin/main origin/staging`, then tick the release task
-  in `tasks.md` through an ordinary docs PR.
+- Then delete the merge-back branch, on GitHub and locally. It is a task branch, and the
+  constitution deletes those once they merge into `staging`:
+
+  ```bash
+  git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin --delete chore/merge-back-vX.Y.Z
+  git branch -D chore/merge-back-vX.Y.Z
+  ```
+
+- Check `git merge-base --is-ancestor origin/main origin/staging`.
 
 ## Hotfixes
 
-A hotfix is cut from `main`, not `staging`: `hotfix/task-NNN`, a patch version, and a PR
+A hotfix is cut from `main`, not `staging`: `hotfix/task-NNN` (hotfixes keep task ids), a patch version, and a PR
 straight to `main` with the same title format (`Release (v1.2.1): <the fix>`) and a short
 description (one Bugs entry, the checks, the merge-back note). Its fix is merged back into
-`staging` afterwards, with squash and merge.
+`staging` afterwards, with squash and merge, and then the hotfix branch is deleted.

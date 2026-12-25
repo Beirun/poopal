@@ -142,13 +142,20 @@ hotfix branch -> main (then merged back into staging)
 A hotfix branch is cut from `main` and merges straight into `main` through a pull request. It
 is reserved for urgent production fixes. Everything else follows the main flow above.
 
-Branch names use the format `<type>/<task-###>`, for example `feature/task-042`.
+Task and hotfix branch names use the format `<type>/<task-###>`, for example `feature/task-042`.
 
 - `<type>` is one of `feature`, `fix`, `hotfix`, `refactor`, `style`, `test`, `docs`, `build`,
   `ci`, `chore`, or `release`. These match the commit types.
 - `<task-###>` is the literal word `task`, a hyphen, and the task number padded to three digits.
-  A release branch uses the id of its release task, for example `release/task-100`.
-- One branch serves one task. Branches are deleted after merge.
+- A release branch is named after the version it ships: `release/vX.Y.Z`, for example
+  `release/v1.2.0`. It needs no task of its own. The branch that merges `main` back into `staging`
+  after a release is `chore/merge-back-vX.Y.Z`.
+- One branch serves one task.
+- A task branch (every type except `release` and `hotfix`) MUST be deleted once its pull request
+  has merged into `staging`, on GitHub and locally. A hotfix branch is deleted once its fix has
+  been merged back into `staging`.
+- Release branches MUST NOT be deleted. Each one stays as the record of what a version shipped,
+  next to its `vX.Y.Z` tag on `main`.
 
 ### Merging
 
@@ -243,4 +250,4 @@ Spec Kit commands read the same file.
 - Runtime guidance: agent and contributor guidance files MUST NOT contradict this file. When
   they do, this file wins.
 
-**Version**: 1.5.1 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-25
+**Version**: 1.6.0 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-25

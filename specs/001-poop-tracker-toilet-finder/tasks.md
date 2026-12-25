@@ -394,6 +394,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T175 Add `CONSTITUTION.md` (the project constitution, with `.specify/memory/constitution.md` pointing to it) and `ARCHITECTURE.md` (how the app, the API, the shared package, and the development stack fit together) beside `README.md`
 - [X] T176 Release v1.0.1, a patch: a `release/task-176` branch from `staging` carrying the one-command development stack (T174), its spec change (T173), `CONSTITUTION.md` and `ARCHITECTURE.md` (T175), and the release skill's merge and tag steps (T172), opened as a pull request to `main`; after the merge, tag `v1.0.1` and merge `main` back into `staging`
 - [X] T177 Merge `main` back into `staging` after v1.0.1 with a merge commit on its own branch (`chore/task-177`), then fast-forward `staging` to it
+- [X] T178 Name release branches `release/vX.Y.Z` (with `chore/merge-back-vX.Y.Z` for the merge back), delete task branches once they merge into `staging`, and keep release branches, in `CONSTITUTION.md` (v1.6.0), `README.md`, and `.claude/skills/release-pr/SKILL.md`
 
 ---
 
