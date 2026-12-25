@@ -76,10 +76,33 @@ describe('useBackCloses', () => {
     const { win, open, entries } = setUp()
     open.value = true
     await nextTick()
-    win.history.pushState({ route: 'settings' })
+    win.history.pushState({ route: 'settings' }, '')
     open.value = false
     await nextTick()
     expect(entries().at(-1)).toEqual({ route: 'settings' })
+  })
+
+  test('a cancelled close keeps the drawer open, with a step for the next back', async () => {
+    const fake = fakeWindow()
+    const open = ref(false)
+    let allow = false
+    const close = vi.fn(() => {
+      if (allow) open.value = false
+      return allow
+    })
+    effectScope().run(() => useBackCloses(() => open.value, close, fake.win))
+    open.value = true
+    await nextTick()
+    fake.win.history.back()
+    await nextTick()
+    expect(open.value).toBe(true)
+    expect(fake.entries()).toHaveLength(2)
+
+    allow = true
+    fake.win.history.back()
+    await nextTick()
+    expect(open.value).toBe(false)
+    expect(fake.entries()).toEqual([{ route: 'map' }])
   })
 
   test('a drawer that goes away while open stops listening', async () => {
