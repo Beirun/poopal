@@ -1,21 +1,24 @@
 ---
 name: release-pr
-description: Create or update the release pull request for Poopal, with the release title convention and the release PR description format (a table of user stories and tasks, Stories / Improvements / Tasks / Bugs sections, and a "How this branch was built" section covering migrations, what is left out, and the checks that ran). Computes the next version from git tags, cuts or fast-forwards the release branch from staging, and opens the PR to main. Use whenever the user asks to create a release PR, cut a release, refresh or update the release branch, or prepare a release. There is no Jira in this project, so tasks come from tasks.md and the pull requests merged to staging.
+description: Create or update the release pull request for Poopal, with the release title convention and the release PR description format (a table of user stories and tasks, Stories / Improvements / Tasks / Bugs sections, and a "How this branch was built" section covering migrations, what is left out, and the checks that ran). Computes the next version from git tags, cuts the release branch from main and cherry-picks the chosen staging commits onto it, and opens the PR to main. Use whenever the user asks to create a release PR, cut a release, refresh or update the release branch, or prepare a release. There is no Jira in this project, so tasks come from tasks.md and the pull requests merged to staging.
 ---
 
 # Release PR
 
 Write the release PR title and description for the release branch, then create or update the
 pull request into `main`. The flow comes from the constitution: feature branch, then
-`staging`, then a release branch, then `main`. Hotfixes are a separate path (see the end).
+`staging`, then a release branch, then `main`. `main` always holds the latest release, so a
+release branch is cut from `main` and takes the chosen `staging` commits as cherry-picks.
+`main` is never merged back into `staging`. Hotfixes are a separate path (see the end).
 
 ## Non-negotiables
 
 - No Claude or AI attribution anywhere: no `Co-Authored-By`, no "Generated with Claude".
 - Never force-push. Merge the release PR only when the user asks, and then with squash and merge.
-- The release branch gets no new features (constitution, Branching rule 2). Bring it level
-  with `staging` only when what is new on `staging` is fixes, tests, docs, or tooling. If a
-  new feature landed on `staging` after the release was cut, stop and ask the user.
+- The release branch takes only commits already on `staging` (constitution, Branching rule
+  2). The only changes made on it are cherry-pick conflict resolutions. Never write new code
+  there, and never pull in a commit the user did not choose just to make a pick apply without
+  asking first.
 - Describe only what the diff contains. Report only checks that actually ran, with their
   real exit codes.
 - Push and call `gh` with the Beirun login. In every Bash call that needs it, export the token
@@ -28,51 +31,63 @@ pull request into `main`. The flow comes from the constitution: feature branch, 
 ## Step 1: Find the state
 
 ```bash
-git fetch origin
+git fetch origin --tags
 git tag --sort=-v:refname | head -1
-gh pr list --state all --base main --json number,title,headRefName,state
+gh pr list --repo Beirun/poopal --state all --base main --json number,title,headRefName,state,body
+gh pr list --repo Beirun/poopal --state merged --base staging --limit 100 --json number,title,headRefName,mergedAt,mergeCommit
 ```
 
-- The newest tag is the previous release `vA.B.C`. With no tag yet, this is the first
-  release and the version is `v1.0.0`.
+- The newest tag is the previous release `vA.B.C`, and it marks `main`'s tip. With no tag yet,
+  this is the first release and the version is `v1.0.0`.
 - A new release raises the second number and resets the third (`1.2.0` to `1.3.0`). A
-  hotfix raises the third (`1.2.0` to `1.2.1`).
-- The release branch is named after its release task: `release/task-NNN`. Find the task in
-  `specs/*/tasks.md`. If there is none, add one first.
-- If an open PR from `release/task-NNN` to `main` exists, update it (Step 3). Otherwise create
+  hotfix raises the third (`1.2.0` to `1.2.1`). If the user names a version, use it.
+- The release branch is named after the version it ships: `release/vX.Y.Z` (constitution,
+  Branching). It needs no task in `tasks.md`.
+- If an open PR from `release/vX.Y.Z` to `main` exists, update it (Step 3). Otherwise create
   the branch and the PR (Step 2).
+- Release branches are never deleted, before or after the merge. Do not pass `--delete-branch`
+  when merging a release PR.
 
-State the previous and new version and the branch name before creating anything.
+### Which `staging` commits are not released yet
+
+Each task lands on `staging` as one squash commit, the `mergeCommit` of its PR. A squash on
+`main` hides the individual commits, so `git cherry` cannot tell what shipped. Use the record
+instead:
+
+- Up to v1.0.1, releases were cut from `staging` itself, so every commit on `staging` up to and
+  including `4ab6e72` (the v1.0.1 merge-back) is on `main` already.
+- From then on, each merged release PR lists the `staging` PRs it cherry-picked in its "How this
+  branch was built" section. A `staging` PR named there is released.
+- Everything else merged into `staging` after `4ab6e72` is a candidate.
+
+Show the user the candidates (PR number, title, type) and ask which go in, unless they already
+said ("everything", or a list). State the previous and new version, the branch name, and the PRs
+to cherry-pick before creating anything.
 
 ## Step 2: Create or refresh the branch
 
-New branch, cut from `staging`:
+New branch, cut from `main` (the latest release):
 
 ```bash
-git switch staging && git pull --ff-only
-git switch -c release/task-NNN
-git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin release/task-NNN
+git switch -c release/vX.Y.Z origin/main
+git cherry-pick <mergeCommit of the first chosen PR> <next> ...   # in the order they merged into staging
+git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin release/vX.Y.Z
 ```
 
-Refresh an existing branch (bring it level with `staging`):
+- Pick the PRs' squash commits in merge order. If a commit on `staging` is a true merge commit
+  (it has two parents), use `git cherry-pick -m 1 <sha>`.
+- When a pick conflicts because it builds on a `staging` commit that is not in this release,
+  keep `main`'s side and add only the picked PR's own change. If that is not possible, stop and
+  ask whether to add the missing PR too. Record each resolution for the "How this branch was
+  built" section.
+- Do not change anything else on the branch.
 
-```bash
-git merge-base --is-ancestor origin/release/task-NNN origin/staging && echo fast-forward
-git log --oneline origin/release/task-NNN..origin/staging
-git diff --stat origin/release/task-NNN origin/staging
-```
+Refresh an existing release branch (the user adds a PR to the release, or `main` moved):
 
-- If the branch is an ancestor of `staging`, fast-forward it. Show the user the commits
-  that will be added and check that none is a feature. Then push the staging tip to the
-  release branch without force:
-
-  ```bash
-  git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin origin/staging:refs/heads/release/task-NNN
-  ```
-
-- If it is not an ancestor (the release branch has commits of its own), stop and ask. Do not
-  rebase or reset it on your own.
-- Tick the release task in `tasks.md` only after the PR is merged, never in the release PR.
+- To add a PR, cherry-pick its squash commit onto the branch and push normally.
+- If `main` gained a hotfix after the branch was cut, rebase the branch onto `origin/main`
+  (constitution, Merging) and push with `--force-with-lease` only after telling the user why.
+  Otherwise never force-push.
 
 ## Step 3: Write the title
 
@@ -91,14 +106,14 @@ Release (vX.Y.Z): <short summary of the headline changes>
 Take the changes from the repo, not from commit subjects alone:
 
 ```bash
-git log --oneline <previous-tag-or-main>..origin/release/task-NNN
-git diff --stat <previous-tag-or-main>...origin/release/task-NNN
-gh pr list --state merged --base staging --json number,title,mergedAt,headRefName
+git log --oneline origin/main..origin/release/vX.Y.Z
+git diff --stat origin/main...origin/release/vX.Y.Z
 ```
 
 - Task numbers and user stories come from `specs/*/tasks.md` (phase headings give the story,
   task lines give the range) and `spec.md` (the story's one-line goal).
-- Branch names (`feature/task-123`) and PR titles give the task id and the commit type.
+- The cherry-picked PRs' branch names (`feature/task-123`) and titles give the task id and the
+  commit type.
 - Commit types decide the section: `Feature` to Stories (or Improvements when it changes
   something that already shipped), `Fix` to Bugs, everything else to Tasks.
 - Write each entry from the spec and the diff. Do not paste a commit subject.
@@ -129,12 +144,14 @@ Leave out any section with no entries.
 - **T### — [Area] Short title:** What no longer goes wrong.
 
 ## How this branch was built
-`release/task-NNN` is cut from `staging` at `<short sha>`, and `main` is an ancestor of it. ...
+`release/vX.Y.Z` is cut from `main` at vA.B.C (`<short sha>`), with these `staging` PRs
+cherry-picked in the order they merged: #101, #102, #105. `main` is not merged back into
+`staging` afterwards.
 
 - **Migrations shipping (N):** each new migration with the tables or columns it changes, or `none`.
-- **Skipped:** work that is not in the release, and why.
-- **Not in this release:** pull requests merged to `staging` after the branch was cut.
-- **Check:** how many changed files are identical to `staging`.
+- **Skipped:** `staging` PRs not in this release, and why.
+- **Conflict resolution:** what was kept or dropped in each conflicting pick, or `none`.
+- **Check:** how many changed files are identical to `staging`, and what the rest are.
 - **Verified locally:** the checks that ran, with counts.
 - ⚠️ Anything a reviewer should know before merging.
 ```
@@ -147,19 +164,22 @@ Leave out any section with no entries.
   notifies whoever holds the handle.
 - Migrations: list the files under `apps/api/drizzle/` and
   `apps/mobile/src/lib/local-db/migrations/` that are new since the last release.
-- Check: count files that differ from `staging`:
+- The cherry-pick list is the record the next release reads (Step 1), so it MUST name every
+  picked PR by number.
+- Check: count files that differ from `staging`. Skipped PRs and conflict resolutions are the
+  expected reasons:
 
   ```bash
-  git diff --name-only --diff-filter=AM <base> origin/release/task-NNN | while read f; do
-    [ "$(git rev-parse -q --verify origin/release/task-NNN:"$f")" = "$(git rev-parse -q --verify origin/staging:"$f")" ] || echo "differ $f"
+  git diff --name-only --diff-filter=AM origin/main origin/release/vX.Y.Z | while read f; do
+    [ "$(git rev-parse -q --verify origin/release/vX.Y.Z:"$f")" = "$(git rev-parse -q --verify origin/staging:"$f")" ] || echo "differ $f"
   done
   ```
 
 - Verified locally: CI's three jobs (lint, type check and unit tests; API integration tests;
   end-to-end tests) on the branch tip, taken from `gh pr checks` or `gh run list`. Add local
   counts only if they were run on this tip. Say plainly what could not run.
-- Always add ⚠️ lines for: no tags yet (first version assumed), the merge-back step, and any
-  open launch decision or unverified native build.
+- Always add ⚠️ lines for: no tags yet (first version assumed), hand-resolved conflicts, and
+  any open launch decision or unverified native build.
 
 Never add "Test plan" or "Summary" sections.
 
@@ -167,7 +187,7 @@ Never add "Test plan" or "Summary" sections.
 
 ```bash
 export GH_TOKEN="$(gh auth token --user Beirun)"
-gh pr create --repo Beirun/poopal --base main --head release/task-NNN --title "<title>" --body-file /tmp/release-body.md
+gh pr create --repo Beirun/poopal --base main --head release/vX.Y.Z --title "<title>" --body-file /tmp/release-body.md
 gh pr edit <number> --repo Beirun/poopal --title "<title>" --body-file /tmp/release-body.md
 ```
 
@@ -178,8 +198,8 @@ and report the real result.
 ## Step 7: Report
 
 Give the PR title and URL, the release branch and its tip, the version change, the CI result,
-and anything skipped or not verified. The user merges the PR, or asks you to. Steps 8 and 9
-follow the merge.
+and anything skipped or not verified. The user merges the PR, or asks you to. Step 8 follows
+the merge.
 
 ## Step 8: Merge, tag
 
@@ -188,7 +208,7 @@ late push cannot slip in:
 
 ```bash
 export GH_TOKEN="$(gh auth token --user Beirun)"
-gh pr merge <number> --repo Beirun/poopal --squash --match-head-commit "$(git rev-parse origin/release/task-NNN)" \
+gh pr merge <number> --repo Beirun/poopal --squash --match-head-commit "$(git rev-parse origin/release/vX.Y.Z)" \
   --subject "Release: Ship vX.Y.Z with <summary>" --body ""
 ```
 
@@ -203,34 +223,14 @@ git -c credential.helper= -c credential.helper='!gh auth git-credential' push or
 
 The merge starts a `push` run on `main`. Check that it passes.
 
-## Step 9: Merge `main` back into `staging`
-
-Constitution, Branching rule 4. The release commit's tree equals `staging`'s, so a squash has
-nothing to carry. Use a merge commit on its own branch:
-
-```bash
-git switch -c chore/task-NNN origin/staging
-git merge --no-ff origin/main -m "Chore: Merge main back into staging after vX.Y.Z"
-git diff --stat origin/staging HEAD   # expect no output
-git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin chore/task-NNN
-gh pr create --repo Beirun/poopal --base staging --head chore/task-NNN --title "Chore: Merge main back into staging after vX.Y.Z" --body "..."
-```
-
-- Do not open the PR with `main` as its head. Its head commit would be `main`'s tip, so the
-  `push` run on `main` and the PR's own run would both show on it as duplicate checks.
-- When CI passes, fast-forward `staging` to the merge commit. GitHub then marks the PR merged:
-
-  ```bash
-  git merge-base --is-ancestor origin/staging origin/chore/task-NNN && \
-    git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin origin/chore/task-NNN:refs/heads/staging
-  ```
-
-- Check `git merge-base --is-ancestor origin/main origin/staging`, then tick the release task
-  in `tasks.md` through an ordinary docs PR.
+There is no merge-back: `main` is not merged into `staging` (constitution, Branching rule 4).
+The release branch stays on GitHub.
 
 ## Hotfixes
 
-A hotfix is cut from `main`, not `staging`: `hotfix/task-NNN`, a patch version, and a PR
-straight to `main` with the same title format (`Release (v1.2.1): <the fix>`) and a short
-description (one Bugs entry, the checks, the merge-back note). Its fix is merged back into
-`staging` afterwards, with squash and merge.
+A hotfix is cut from `main`, not `staging`: `hotfix/task-NNN` (hotfixes keep task ids), a patch
+version, and a PR straight to `main` with the same title format (`Release (v1.2.1): <the fix>`)
+and a short description (one Bugs entry and the checks). Tag it like a release. Then bring the
+fix to `staging`: cherry-pick the hotfix commit onto a `fix/task-NNN` branch from `staging`,
+open a PR to `staging`, and squash-merge it with `--delete-branch`. Delete the hotfix branch
+after that.

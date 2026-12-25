@@ -121,34 +121,47 @@ The repository has two long-lived branches:
 Both change only through pull requests. Work moves in one direction:
 
 ```
-feature branch -> staging -> release branch -> main
+feature branch -> staging
+main -> release branch (cherry-picks from staging) -> main
 ```
 
 1. A new feature, fix, or other task MUST branch out from `staging` and merge back into
    `staging` through a pull request.
-2. When `staging` holds what is ready to ship, a release branch is cut from `staging`. The
-   release branch MUST NOT receive new features. It merges into `main` through a pull request.
+2. `main` always holds the latest release. A release branch is cut from `main`, and the
+   commits chosen for the release are cherry-picked onto it from `staging`, in the order they
+   merged into `staging`. A release branch MUST NOT receive work that is not already on
+   `staging`; the only changes made on it are the resolutions of cherry-pick conflicts. It merges
+   into `main` through a pull request.
 3. Only release branches and hotfix branches merge into `main`. A feature branch MUST NOT
    target `main`.
-4. Any change made on a release branch or hotfix branch MUST also be merged back into
-   `staging`, so the two branches do not drift apart.
+4. `main` is not merged back into `staging` after a release: every released change came from
+   `staging`, so `staging` already has it. A hotfix is the exception, since it starts on `main`;
+   its fix MUST reach `staging` through its own pull request (see below).
 
 Hotfixes follow a separate path that skips `staging`:
 
 ```
-hotfix branch -> main (then merged back into staging)
+hotfix branch -> main (then cherry-picked onto staging)
 ```
 
 A hotfix branch is cut from `main` and merges straight into `main` through a pull request. It
-is reserved for urgent production fixes. Everything else follows the main flow above.
+is reserved for urgent production fixes. Afterwards the fix is cherry-picked onto a task branch
+from `staging` and merged into `staging` through a pull request. Everything else follows the main
+flow above.
 
-Branch names use the format `<type>/<task-###>`, for example `feature/task-042`.
+Task and hotfix branch names use the format `<type>/<task-###>`, for example `feature/task-042`.
 
 - `<type>` is one of `feature`, `fix`, `hotfix`, `refactor`, `style`, `test`, `docs`, `build`,
   `ci`, `chore`, or `release`. These match the commit types.
 - `<task-###>` is the literal word `task`, a hyphen, and the task number padded to three digits.
-  A release branch uses the id of its release task, for example `release/task-100`.
-- One branch serves one task. Branches are deleted after merge.
+- A release branch is named after the version it ships: `release/vX.Y.Z`, for example
+  `release/v1.2.0`. It needs no task of its own.
+- One branch serves one task.
+- A task branch (every type except `release` and `hotfix`) MUST be deleted once its pull request
+  has merged into `staging`, on GitHub and locally. A hotfix branch is deleted once its fix has
+  reached `staging`.
+- Release branches MUST NOT be deleted. Each one stays as the record of what a version shipped,
+  next to its `vX.Y.Z` tag on `main`.
 
 ### Merging
 
@@ -159,7 +172,7 @@ How a pull request lands depends on where it goes:
 - A release branch merges into `main` with **squash and merge**, so each release becomes one commit
   on `main`.
 - A hotfix branch merges into `main` with **squash and merge**, so each hotfix becomes one commit on
-  `main`. Its fix is then merged back into `staging` (see Branching), also with squash and merge.
+  `main`. Its fix then reaches `staging` through a cherry-pick pull request, also squash-merged.
 - Before any pull request is merged, its branch MUST be rebased onto its target branch, so the
   branch is up to date, the checks run against what will actually land, and the squash applies
   cleanly. A merge MUST NOT happen while the branch is behind its target.
@@ -243,4 +256,4 @@ Spec Kit commands read the same file.
 - Runtime guidance: agent and contributor guidance files MUST NOT contradict this file. When
   they do, this file wins.
 
-**Version**: 1.5.1 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-25
+**Version**: 1.6.0 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-25

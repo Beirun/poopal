@@ -166,8 +166,12 @@ with Xcode and has not been tried.
 ## Working on this repository
 
 - Branches start from `staging` and are named `<type>/<task-###>`, for example `chore/task-012`.
-  Each task is one pull request into `staging`, merged with squash and merge after CI passes.
-  `main` is production, and only release and hotfix branches reach it, also through a pull request.
+  Each task is one pull request into `staging`, merged with squash and merge after CI passes, and the
+  branch is deleted once it merges.
+- `main` is production and always holds the latest release. Only release and hotfix branches reach
+  it, also through a pull request. A release branch is cut from `main`, takes the chosen commits from
+  `staging` as cherry-picks, and is named after its version, for example `release/v1.2.0`. It is kept
+  after the release as the record of what shipped. `main` is not merged back into `staging`.
 - Commit messages follow `<Type>: <Imperative description>`.
 - Write the test first, watch it fail, then write the code.
 
