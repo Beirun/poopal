@@ -11,3 +11,7 @@ apps/api/src/db/auth-schema.ts
 specs/
 .specify/
 .claude/
+
+# Copied unchanged from openstreetmap-style (apps/mobile/src/lib/map-styles/README.md)
+apps/mobile/src/lib/map-styles/
+apps/mobile/public/map/

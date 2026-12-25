@@ -1,6 +1,6 @@
 // The map data credit, now that the map no longer shows it (research.md section 9).
-// OpenStreetMap's licence requires the credit, and CARTO asks for it. The wording and links are the ones the
-// map style itself declares.
+// OpenStreetMap's licence requires the credit, and the map style's CC BY 4.0 design asks for the attribution the
+// tile source returns: OpenFreeMap, OpenMapTiles, OpenStreetMap (T184).
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, test } from 'vitest'
@@ -13,16 +13,19 @@ const links = (wrapper: ReturnType<typeof mount>) =>
   Object.fromEntries(wrapper.findAll('a').map((a) => [a.text(), a.attributes('href')]))
 
 describe('AboutSection', () => {
-  test('credits OpenStreetMap contributors and CARTO for the map', () => {
+  test('credits OpenFreeMap, OpenMapTiles, and OpenStreetMap contributors for the map', () => {
     const text = mount(AboutSection).text()
+    expect(text).toMatch(/OpenFreeMap/)
+    expect(text).toMatch(/©\s*OpenMapTiles/)
     expect(text).toMatch(/©\s*OpenStreetMap contributors/)
-    expect(text).toMatch(/©\s*CARTO/)
+    expect(text).not.toMatch(/CARTO/)
   })
 
-  test('links the credit to the pages the map style names', () => {
+  test('links the credit to the pages the tile source names', () => {
     const found = links(mount(AboutSection))
+    expect(found['OpenFreeMap']).toBe('https://openfreemap.org')
+    expect(found['OpenMapTiles']).toBe('https://www.openmaptiles.org/')
     expect(found['OpenStreetMap']).toBe('https://www.openstreetmap.org/copyright')
-    expect(found['CARTO']).toBe('https://carto.com/about-carto/')
   })
 
   test('opens the links safely, away from the app', () => {

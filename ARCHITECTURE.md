@@ -43,7 +43,7 @@ The code is a pnpm workspace with three packages:
 ## The app (`apps/mobile`)
 
 Vue 3 with Vue Router and Pinia, styled with Tailwind CSS 4 and shadcn-vue (Reka UI). The map is mapcn-vue on
-MapLibre GL, the charts are Unovis, and animations use Motion for Vue. Server data goes through TanStack
+MapLibre GL, drawn with the bundled openstreetmap-style over OpenFreeMap's tiles, the charts are Unovis, and animations use Motion for Vue. Server data goes through TanStack
 Query.
 
 - `src/features/` holds one folder per area: `dashboard` (the tracker and the admin analytics), `logging`,

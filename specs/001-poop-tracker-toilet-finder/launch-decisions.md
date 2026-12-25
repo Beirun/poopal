@@ -6,7 +6,7 @@ recommendation. Prices and free tiers change, so confirm each provider's current
 
 | # | Decision | Development today | Recommendation | Owner | Decided |
 |---|---|---|---|---|---|
-| 1 | Map tiles | CARTO basemaps | OpenFreeMap | | |
+| 1 | Map tiles | OpenFreeMap tiles with openstreetmap-style (decided) | OpenFreeMap | Beirun | 2026-12-25 |
 | 2 | Geocoder | Public Nominatim | LocationIQ (Nominatim-compatible) | | |
 | 3 | Hosting: API, database, photo storage | Docker Compose on a laptop | One small VPS running the same Compose file, with photos on Cloudflare R2 | | |
 | 4 | Email provider | Mailpit | Postmark or Amazon SES | | |
@@ -15,25 +15,30 @@ recommendation. Prices and free tiers change, so confirm each provider's current
 
 ## 1. Map tiles
 
-The app loads a light and a dark MapLibre style from CARTO. CARTO's free basemaps are meant for
-non-commercial use, so they are fine for development but not for a public app.
+**Decided on 2026-12-25 (owner: Beirun): OpenFreeMap tiles and fonts, drawn with
+[openstreetmap-style](https://github.com/Beirun/openstreetmap-style)**, a Google Maps-like light and dark style
+built from OpenFreeMap's Bright style. Done in T184:
+
+- The two styles and their icon sheets are bundled in the app (`apps/mobile/src/lib/map-styles/`,
+  `apps/mobile/public/map/sprites/`), copied at a pinned commit, so each app version ships the style it was
+  tested with and nothing loads from GitHub. Only the tiles and fonts come from `https://tiles.openfreemap.org`.
+- The Content Security Policy allows `https://tiles.openfreemap.org` in place of CARTO.
+- The About section in Settings gives the credit the style's CC BY 4.0 design asks for: OpenFreeMap,
+  OpenMapTiles, OpenStreetMap contributors.
+
+OpenFreeMap is free and needs no key, but volunteers run it and there is no service agreement. If it ever
+proves unreliable, MapTiler or Stadia Maps can serve the same OpenMapTiles data with a key, and the style's
+sources would point there.
+
+The options weighed:
 
 | Option | Cost | Notes |
 |---|---|---|
-| **OpenFreeMap** | Free, no key | OpenStreetMap vector tiles with ready-made styles. No usage limits are published. It is run by volunteers, so there is no service agreement |
-| MapTiler | Free tier, then paid | Hosted styles and an API key. Also offers geocoding, which could cover decision 2 |
+| **OpenFreeMap** (chosen, with openstreetmap-style) | Free, no key | OpenStreetMap vector tiles. No usage limits are published. Run by volunteers, so no service agreement |
+| CARTO basemaps (the development default before T184) | Free for non-commercial use | Fine for development, not for a public app |
+| MapTiler | Free tier, then paid | Hosted styles and an API key. Also offers geocoding |
 | Stadia Maps | Free tier, then paid | Hosted styles, an API key, and a geocoder |
-| Self-hosted Protomaps (PMTiles) | Storage and bandwidth only | One file on object storage, served by range requests. Most control, and the styles are ours to maintain |
-
-**Recommendation: OpenFreeMap**, with MapTiler as the fallback if it ever proves unreliable. It costs
-nothing, needs no key in the app, and a switch later is a URL change.
-
-Either way, two things change in code:
-
-- The style URLs are hardcoded in `apps/mobile/src/components/ui/map/Map.vue`. Move them to build settings
-  (for example `VITE_MAP_STYLE_LIGHT` and `VITE_MAP_STYLE_DARK`).
-- The About section in Settings credits the map data from the style's own attribution. Check it shows
-  OpenStreetMap and the tile host correctly with the new style.
+| Self-hosted Protomaps (PMTiles) | Storage and bandwidth only | Most control, and the styles are ours to maintain |
 
 ## 2. Geocoder
 
@@ -115,7 +120,7 @@ anything more sensitive than a revocable session.
 
 These are not decisions but follow from them:
 
-- **Content Security Policy** for the native window (research.md section 9). It needs the tile host and the
-  photo storage address from decisions 1 and 3.
+- **Content Security Policy** for the native window (research.md section 9). It has the tile host from
+  decision 1 and needs the production API and photo storage addresses from decision 3.
 - **Release builds:** an Android signing key, and a version code that follows the release tags.
 - **A real phone:** Android was checked on an emulator only (README, "Native builds").

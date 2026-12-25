@@ -33,14 +33,14 @@ describe('the native Content Security Policy', () => {
         'http://ipc.localhost',
         'http://*:8787',
         'http://*:9000',
-        'https://*.cartocdn.com',
+        'https://tiles.openfreemap.org',
       ].sort(),
     )
   })
 
   test('shows images from the app, previews, photo storage, and the map tiles', () => {
     expect(sources('img-src').sort()).toEqual(
-      ["'self'", 'data:', 'blob:', 'http://*:9000', 'https://*.cartocdn.com'].sort(),
+      ["'self'", 'data:', 'blob:', 'http://*:9000', 'https://tiles.openfreemap.org'].sort(),
     )
   })
 

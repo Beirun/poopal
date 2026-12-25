@@ -26,3 +26,48 @@ test('the map can still be zoomed with the code that pinch and scroll use', asyn
   const after = await page.evaluate(() => window.__poopal!.map()!.zoom())
   expect(after).not.toBe(before)
 })
+
+// The map's look is openstreetmap-style, bundled in the app (T184): its icons load from the app, its tiles and
+// fonts from OpenFreeMap, and nothing from GitHub or CARTO, in the light and the dark theme.
+for (const theme of ['light', 'dark'] as const) {
+  test(`the ${theme} map loads its bundled style and OpenFreeMap tiles, and nothing from GitHub or CARTO`, async ({
+    page,
+  }) => {
+    const requested: string[] = []
+    page.on('request', (r) => requested.push(r.url()))
+    const failed: string[] = []
+    page.on('requestfailed', (r) => failed.push(r.url()))
+    // A font the tile host does not serve answers 404, and the labels fall back to the device's own font.
+    const refused: string[] = []
+    page.on('response', (r) => {
+      if (r.url().startsWith('https://tiles.openfreemap.org/') && r.status() >= 400)
+        refused.push(`${r.status()} ${decodeURIComponent(r.url())}`)
+    })
+    if (theme === 'dark') {
+      // The app keeps the setting in its device database, so it is switched on the way a user does it.
+      await page.goto('/#/settings')
+      await page.getByRole('switch', { name: 'Dark mode' }).click()
+      await expect(page.locator('html')).toHaveClass(/dark/)
+      await page.getByRole('link', { name: 'Map', exact: true }).click()
+    } else {
+      await page.goto('/#/map?pos=14.5995,120.9842')
+    }
+    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+    await expect
+      .poll(() => requested.filter((u) => u.startsWith('https://tiles.openfreemap.org/')).length, {
+        timeout: 20_000,
+      })
+      .toBeGreaterThan(0)
+    await expect
+      .poll(() => requested.some((u) => u.includes(`/map/sprites/roadmap-${theme}`)), {
+        timeout: 20_000,
+      })
+      .toBe(true)
+    expect(requested.filter((u) => /raw\.githubusercontent\.com|cartocdn\.com/.test(u))).toEqual([])
+    expect(failed.filter((u) => u.includes('/map/sprites/'))).toEqual([])
+    // Zoomed out, the seeded toilets cluster, and the cluster badges ask for their own font.
+    await page.evaluate(() => window.__poopal!.map()!.setZoom(11))
+    await page.waitForTimeout(4000)
+    expect(refused).toEqual([])
+  })
+}
