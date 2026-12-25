@@ -148,7 +148,9 @@ ones are published in `docker-compose.yml`, so they are rejected on purpose.
 | `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_BUCKET` | Where photos are stored, and the address a phone reaches them at                                                                                       |
 | `API_BASE_URL`                                   | The public address of the API. Reset emails link to it                                                                                                 |
 | `ALLOWED_ORIGINS`                                | Comma separated list of origins that may call the API. Nothing else gets CORS                                                                          |
-| `SMTP_HOST`, `SMTP_PORT`                         | The mail server that sends reset emails                                                                                                                |
+| `SMTP_HOST`, `SMTP_PORT`                         | The mail server that sends reset emails, such as Resend (`smtp.resend.com`, 465)                                                                       |
+| `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE`      | The sign-in for that server. `SMTP_SECURE=true` opens with TLS; left out, only port 465 does                                                           |
+| `MAIL_FROM`                                      | The sender of reset emails, on a domain verified with the provider, for example `Poopal <no-reply@your-domain>`                                        |
 | `GEOCODER_URL`, `GEOCODER_KEY`                   | Place search. A Nominatim-compatible service such as LocationIQ (`https://us1.locationiq.com/v1`) and its key. The public Nominatim service is refused |
 | `RATE_LIMIT`                                     | `on` or `off`. Left out, it is on in production and off otherwise                                                                                      |
 
