@@ -12,7 +12,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "bucket:create": "tsx scripts/create-bucket.ts",
-    "seed": "tsx seed/seed.ts"
+    "seed": "tsx seed/seed.ts",
+    "seed:first-start": "tsx seed/first-start.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1196.0",

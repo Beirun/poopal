@@ -1,5 +1,49 @@
-# Development services for Poopal. The app itself runs on your machine, not in a container.
-# Start with `pnpm env:up`. See README.md.
+# The Poopal development stack. One command starts everything, the app included:
+#
+#   docker compose up -d     (leave out -d to follow every log in this terminal)
+#
+# Then open http://localhost:1420 and sign in with a sample account (README.md lists them).
+#
+# The first start, and the first start after a reset, creates the photo bucket, applies the migrations, and
+# loads the sample data. Later starts keep your data. Stop with `docker compose down`, and reset to the sample
+# data with `docker compose down -v` followed by `docker compose up -d` (or `bash scripts/env.sh reset`).
+#
+# No .env file is needed. To move a host port that another program already uses, set one of these in .env:
+# POSTGRES_PORT, S3_PORT, S3_CONSOLE_PORT, MAILPIT_SMTP_PORT, MAILPIT_PORT, API_PORT, WEB_PORT. Ports inside
+# the containers never change.
+#
+# Docker covers local development only. The desktop and Android shells run on your machine and reach these
+# same services.
+name: poopal
+
+# Shared by the API and the one-shot setup service, which runs the API's own scripts.
+x-api-environment: &api-environment
+  PORT: '8787'
+  DATABASE_URL: postgres://poopal:poopal@postgres:5432/poopal
+  API_BASE_URL: ${API_BASE_URL:-http://localhost:${API_PORT:-8787}}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:${WEB_PORT:-1420},tauri://localhost,http://tauri.localhost,https://tauri.localhost}
+  SMTP_HOST: mailpit
+  SMTP_PORT: '1025'
+  S3_ENDPOINT: http://s3:9000
+  # The bucket script reaches storage under this name.
+  S3_HOST_ENDPOINT: http://s3:9000
+  S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:${S3_PORT:-9000}}
+  S3_REGION: us-east-1
+  S3_ACCESS_KEY: poopaladmin
+  S3_SECRET_KEY: poopaladmin123
+  S3_BUCKET: poopal-photos
+  AUTH_SECRET: ${AUTH_SECRET:-dev-only-secret-change-me-dev-only-secret-change-me}
+
+# The source is mounted, so edits show up without a rebuild. node_modules folders are named volumes filled from
+# the image: the ones on your machine (if any) are built for your system, not for the container.
+x-api-volumes: &api-volumes
+  - ./apps/api:/repo/apps/api
+  - ./packages/shared:/repo/packages/shared
+  - ./tsconfig.base.json:/repo/tsconfig.base.json:ro
+  - api_node_modules:/repo/node_modules
+  - api_app_node_modules:/repo/apps/api/node_modules
+  - api_shared_node_modules:/repo/packages/shared/node_modules
+
 services:
   postgres:
     image: postgis/postgis:17-3.5
@@ -7,7 +51,7 @@ services:
       POSTGRES_USER: poopal
       POSTGRES_PASSWORD: poopal
       POSTGRES_DB: poopal
-    ports: ['5433:5432']
+    ports: ['${POSTGRES_PORT:-5433}:5432']
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -17,8 +61,7 @@ services:
       timeout: 3s
       retries: 30
 
-  # MinIO's free images left Docker Hub. Chainguard maintains a fork.
-  # It has no shell, so there is no container healthcheck: scripts/env.sh polls /minio/health/live.
+  # MinIO's free images left Docker Hub. Chainguard maintains a fork, which ships the `mc` client used below.
   s3:
     image: cgr.dev/chainguard/minio:latest
     # The image runs as UID 65532 and a fresh named volume is root-owned, so run as root in dev.
@@ -27,52 +70,87 @@ services:
     environment:
       MINIO_ROOT_USER: poopaladmin
       MINIO_ROOT_PASSWORD: poopaladmin123
-    ports: ['9000:9000', '9001:9001']
+    ports: ['${S3_PORT:-9000}:9000', '${S3_CONSOLE_PORT:-9001}:9001']
     volumes:
       - s3data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
   mailpit:
     image: axllent/mailpit:latest
-    ports: ['1025:1025', '8025:8025']
+    ports: ['${MAILPIT_SMTP_PORT:-1025}:1025', '${MAILPIT_PORT:-8025}:8025']
     healthcheck:
       test: ['CMD', '/mailpit', 'readyz']
       interval: 2s
       timeout: 3s
       retries: 30
 
-  api:
+  # Runs once per start and exits. A failed step stops it with an error, and then the API and the app do not
+  # start, so nothing runs against a half-prepared database (FR-083).
+  setup:
     build:
       context: .
       dockerfile: docker/api.Dockerfile
     depends_on:
       postgres: { condition: service_healthy }
+      s3: { condition: service_healthy }
+    environment: *api-environment
+    volumes: *api-volumes
+    restart: 'no'
+    command:
+      - sh
+      - -c
+      - >-
+        pnpm --filter @poopal/api run bucket:create &&
+        pnpm --filter @poopal/api run db:migrate &&
+        pnpm --filter @poopal/api run seed:first-start
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    depends_on:
+      setup: { condition: service_completed_successfully }
       mailpit: { condition: service_healthy }
-      s3: { condition: service_started }
+    environment: *api-environment
+    ports: ['${API_PORT:-8787}:8787']
+    volumes: *api-volumes
+    command: pnpm --filter @poopal/api run dev
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8787/openapi.json']
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  # The app's browser build. Vite reloads the page when a file under apps/mobile or packages/shared changes.
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    depends_on:
+      api: { condition: service_healthy }
     environment:
-      PORT: '8787'
-      DATABASE_URL: postgres://poopal:poopal@postgres:5432/poopal
-      API_BASE_URL: ${API_BASE_URL:-http://localhost:8787}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:1420,tauri://localhost,http://tauri.localhost,https://tauri.localhost}
-      SMTP_HOST: mailpit
-      SMTP_PORT: '1025'
-      S3_ENDPOINT: http://s3:9000
-      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
-      S3_REGION: us-east-1
-      S3_ACCESS_KEY: poopaladmin
-      S3_SECRET_KEY: poopaladmin123
-      S3_BUCKET: poopal-photos
-      AUTH_SECRET: ${AUTH_SECRET:-dev-only-secret-change-me-dev-only-secret-change-me}
-    ports: ['8787:8787']
+      # The browser on your machine calls the API, so this is the host address, not the container name.
+      VITE_API_BASE_URL: http://localhost:${API_PORT:-8787}
+    ports: ['${WEB_PORT:-1420}:1420']
     volumes:
-      - ./apps/api:/repo/apps/api
+      - ./apps/mobile:/repo/apps/mobile
       - ./packages/shared:/repo/packages/shared
       - ./tsconfig.base.json:/repo/tsconfig.base.json:ro
-      - api_node_modules:/repo/node_modules
-      - api_app_node_modules:/repo/apps/api/node_modules
-    command: pnpm --filter @poopal/api run dev
+      - web_node_modules:/repo/node_modules
+      - web_app_node_modules:/repo/apps/mobile/node_modules
+      - web_shared_node_modules:/repo/packages/shared/node_modules
+    command: pnpm --filter @poopal/mobile exec vite --host 0.0.0.0
 
 volumes:
   pgdata:
   s3data:
   api_node_modules:
   api_app_node_modules:
+  api_shared_node_modules:
+  web_node_modules:
+  web_app_node_modules:
+  web_shared_node_modules:

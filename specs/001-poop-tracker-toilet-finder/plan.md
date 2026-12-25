@@ -60,7 +60,7 @@ The app is a Tauri 2 shell around a Vue 3 web UI. Signed-out entries live in an 
 | III. Test Integrity | All three test levels exist: unit, integration against real PostgreSQL in Docker, and Playwright end-to-end tests for the main journeys. Time, network, and location go through injectable adapters so tests stay deterministic. Every acceptance scenario in the spec maps to a test in `tasks.md`. CI runs the full suite on every pull request. | Pass |
 | IV. Maintainability and Simplicity | One API, one app, one shared package. Each dependency is justified in research.md with what it replaces, its maintenance status, and its license. The shared package has two callers (app and API). The SQL executor interface has two real implementations (Tauri SQL and SQLite compiled to WebAssembly). Cross-module decisions are recorded in research.md. | Pass |
 | V. Small, Traceable Changes | `tasks.md` will split work into tasks that each fit one small pull request. Branches follow `feature/task-###` and commits follow `commit-format`. | Pass |
-| Development environment | One command each to start, stop, and reset Docker Compose with sample data, documented in the README. The app shell runs on the host. | Pass |
+| Development environment | One `docker compose up` starts every service and the app's browser build, prepares the database and the sample data on the first start, and needs nothing but Docker. Stop and reset are one command each, documented in the README. The native app shells run on the host. | Pass |
 | Toolchain TODO | This plan names the formatter, linter, type checker, and test runner above. The constitution lists them as of v1.4.1. | Pass |
 
 No violations, so Complexity Tracking stays empty.
@@ -88,9 +88,11 @@ specs/001-poop-tracker-toilet-finder/
 
 ```text
 .
-├── docker-compose.yml          # postgres+postgis, minio, mailpit, api
-├── .env.example                # API_BASE_URL, S3_PUBLIC_ENDPOINT, ALLOWED_ORIGINS
+├── docker-compose.yml          # postgres+postgis, minio, mailpit, setup (one-shot), api, web
+├── .env.example                # optional: moved ports, device addresses
 ├── docker/
+│   ├── api.Dockerfile          # dev image for the API and the setup service
+│   ├── web.Dockerfile          # dev image for the app's browser build (Vite)
 │   └── postgres/init/          # extension setup run at first start
 ├── package.json                # root scripts: env:up, env:down, env:reset, lint, typecheck, test
 ├── pnpm-workspace.yaml
