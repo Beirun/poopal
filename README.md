@@ -184,8 +184,8 @@ Not checked yet:
 - A real Android phone.
 - `pnpm dev:android` (live reload on a device) and the desktop window (`pnpm dev:tauri`).
 - Release builds: a signing key, a version code that follows the release tags (`tauri.conf.json` still says
-  0.1.0), and the Content Security Policy, which is off (`csp: null`; the planned policy is in `research.md`
-  section 9).
+  0.1.0), and the production hosts in the Content Security Policy, which today allows only the development
+  API and storage ports and the CARTO tiles (`research.md` section 9).
 
 iOS needs a Mac with Xcode, and none of it has been tried:
 
