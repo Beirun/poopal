@@ -105,7 +105,7 @@ pnpm test:integration   # API tests against the Docker services (run pnpm env:up
 pnpm test:e2e           # Playwright against the browser build and the Docker services
 ```
 
-CI runs the same checks on every pull request.
+CI runs the same checks on every pull request, and again on `main` after a release or hotfix merges.
 
 ## Running it for real
 
