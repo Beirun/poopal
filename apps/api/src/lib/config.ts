@@ -4,6 +4,7 @@ const DEV_SECRET = 'dev-only-secret-change-me-dev-only-secret-change-me'
 const DEV_DATABASE = 'postgres://poopal:poopal@localhost:5433/poopal'
 const DEV_S3_KEYS = { access: 'poopaladmin', secret: 'poopaladmin123' }
 const PUBLIC_NOMINATIM = 'https://nominatim.openstreetmap.org'
+const DEV_MAIL_FROM = 'Poopal <no-reply@poopal.test>'
 
 const list = (value: string) =>
   value
@@ -24,6 +25,13 @@ const EnvSchema = z
       ),
     SMTP_HOST: z.string().default('localhost'),
     SMTP_PORT: z.coerce.number().int().default(1025),
+    /** Sign-in for the mail server. Mailpit in development needs none. */
+    SMTP_USER: z.string().optional(),
+    SMTP_PASSWORD: z.string().optional(),
+    /** `true` opens the connection with TLS. Left out, it does so only on port 465. */
+    SMTP_SECURE: z.enum(['true', 'false']).optional(),
+    /** The sender of reset emails. Its domain must be verified with the mail provider. */
+    MAIL_FROM: z.string().default(DEV_MAIL_FROM),
     S3_ENDPOINT: z.string().default('http://localhost:9000'),
     S3_PUBLIC_ENDPOINT: z.string().optional(),
     S3_REGION: z.string().default('us-east-1'),
@@ -74,6 +82,15 @@ const EnvSchema = z
       path: ['GEOCODER_URL'],
     },
   )
+  // Reset emails sent to a mail server on the same machine, or from a made-up domain, never arrive.
+  .refine((env) => env.NODE_ENV !== 'production' || env.SMTP_HOST !== 'localhost', {
+    message: 'SMTP_HOST must name the mail provider in production',
+    path: ['SMTP_HOST'],
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || !/@poopal\.test>?$/.test(env.MAIL_FROM), {
+    message: 'MAIL_FROM must use a domain verified with the mail provider in production',
+    path: ['MAIL_FROM'],
+  })
 
 export function loadConfig(env: Record<string, string | undefined>) {
   const e = EnvSchema.parse(env)
@@ -83,7 +100,14 @@ export function loadConfig(env: Record<string, string | undefined>) {
     databaseUrl: e.DATABASE_URL,
     baseUrl: e.API_BASE_URL,
     allowedOrigins: list(e.ALLOWED_ORIGINS),
-    smtp: { host: e.SMTP_HOST, port: e.SMTP_PORT },
+    smtp: {
+      host: e.SMTP_HOST,
+      port: e.SMTP_PORT,
+      user: e.SMTP_USER,
+      password: e.SMTP_PASSWORD,
+      secure: e.SMTP_SECURE === undefined ? undefined : e.SMTP_SECURE === 'true',
+    },
+    mailFrom: e.MAIL_FROM,
     s3: {
       endpoint: e.S3_ENDPOINT,
       /** The address clients use. It goes into presigned URLs, so a phone must be able to reach it. */

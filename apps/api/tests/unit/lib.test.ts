@@ -17,6 +17,28 @@ describe('loadConfig', () => {
     })
   })
 
+  test('reads the SMTP sign-in and the sender address (T188)', () => {
+    const dev = loadConfig({})
+    expect(dev.smtp).toEqual({ host: 'localhost', port: 1025 })
+    expect(dev.mailFrom).toBe('Poopal <no-reply@poopal.test>')
+    const config = loadConfig({
+      SMTP_HOST: 'smtp.resend.com',
+      SMTP_PORT: '465',
+      SMTP_USER: 'resend',
+      SMTP_PASSWORD: 're_key',
+      SMTP_SECURE: 'true',
+      MAIL_FROM: 'Poopal <no-reply@mail.example.com>',
+    })
+    expect(config.smtp).toEqual({
+      host: 'smtp.resend.com',
+      port: 465,
+      user: 'resend',
+      password: 're_key',
+      secure: true,
+    })
+    expect(config.mailFrom).toBe('Poopal <no-reply@mail.example.com>')
+  })
+
   test('reads the geocoder address and key (T186)', () => {
     const config = loadConfig({
       GEOCODER_URL: 'https://us1.locationiq.com/v1',
@@ -44,6 +66,8 @@ describe('loadConfig', () => {
     S3_ACCESS_KEY: 'prod-access-key',
     S3_SECRET_KEY: 'prod-secret-key-with-length',
     GEOCODER_URL: 'https://us1.locationiq.com/v1',
+    SMTP_HOST: 'smtp.resend.com',
+    MAIL_FROM: 'Poopal <no-reply@mail.example.com>',
   }
 
   test('refuses the development secret in production', () => {
@@ -74,6 +98,18 @@ describe('loadConfig', () => {
     expect(() =>
       loadConfig({ ...production, GEOCODER_URL: 'https://nominatim.openstreetmap.org/' }),
     ).toThrow(/GEOCODER_URL/)
+  })
+
+  // Reset emails from a made-up domain, or to a mail server on the same machine, never arrive (T188).
+  test('refuses the development mail server and sender in production', () => {
+    for (const key of ['SMTP_HOST', 'MAIL_FROM'] as const) {
+      const without = { ...production } as Record<string, string | undefined>
+      delete without[key]
+      expect(() => loadConfig(without), key).toThrow(new RegExp(key))
+    }
+    expect(() => loadConfig({ ...production, MAIL_FROM: 'Someone <someone@poopal.test>' })).toThrow(
+      /MAIL_FROM/,
+    )
   })
 
   test('development keeps working with the defaults', () => {
