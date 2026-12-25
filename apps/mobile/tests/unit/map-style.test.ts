@@ -4,6 +4,8 @@
 import { describe, expect, test } from 'vitest'
 import lightIcons from '../../public/map/sprites/roadmap-light.json'
 import darkIcons from '../../public/map/sprites/roadmap-dark.json'
+import dark from '../../src/lib/map-styles/roadmap-dark.json'
+import light from '../../src/lib/map-styles/roadmap-light.json'
 import { MAP_STYLES } from '../../src/lib/map-style'
 
 const urlsIn = (style: object) => JSON.stringify(style).match(/https?:\/\/[^"\s]+/g) ?? []
@@ -33,5 +35,24 @@ describe('the map styles', () => {
   test('nothing points at GitHub or CARTO', () => {
     const all = JSON.stringify(MAP_STYLES)
     expect(all).not.toMatch(/raw\.githubusercontent\.com|cartocdn|carto\.com/)
+  })
+})
+
+// Below zoom 15 the building footprints are the same color as the land, so they cannot be seen, yet drawing
+// them halved the frame rate on the 5,000-toilet map (SC-008: 21 fps against 40). They start at zoom 15 instead.
+describe('the building footprints', () => {
+  test('start at zoom 15, where they first differ from the land, in both themes', () => {
+    for (const style of [MAP_STYLES.light, MAP_STYLES.dark]) {
+      const buildings = style.layers.filter((l) => l.id.startsWith('building'))
+      expect(buildings.map((l) => l.id)).toEqual(['building', 'building-top'])
+      for (const layer of buildings) expect(layer.minzoom, layer.id).toBe(15)
+    }
+  })
+
+  test('nothing else about the style changes', () => {
+    const others = (layers: { id: string }[]) =>
+      layers.filter((l) => !l.id.startsWith('building')).map((l) => JSON.stringify(l))
+    expect(others(MAP_STYLES.light.layers)).toEqual(others(light.layers))
+    expect(others(MAP_STYLES.dark.layers)).toEqual(others(dark.layers))
   })
 })

@@ -89,7 +89,7 @@ useMapLayer(map, isLoaded, (m) => {
     filter: ['has', 'point_count'],
     layout: {
       'text-field': '{point_count_abbreviated}',
-      'text-font': ['Open Sans Bold'],
+      'text-font': ['Noto Sans Bold'],
       'text-size': 11,
       'text-offset': [1.35, -1.35],
       'text-allow-overlap': true,

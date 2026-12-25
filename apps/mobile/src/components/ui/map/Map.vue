@@ -18,6 +18,7 @@ import type {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
+import { MAP_STYLES } from "@/lib/map-style";
 import { cn } from "@/lib/utils";
 import { MapContextKey } from "./context";
 import { useResolvedTheme } from "./composables/use-resolved-theme";
@@ -46,7 +47,7 @@ type Props = {
    * (and watches `.dark` / `.light` class on `<html>`).
    */
   theme?: Theme;
-  /** Custom map styles for light and dark themes. Overrides the default Carto styles. */
+  /** Custom map styles for light and dark themes. Overrides the bundled default styles. */
   styles?: MapStyles;
   /** Map projection type. Use `{ type: "globe" }` for 3D globe view. */
   projection?: ProjectionSpecification;
@@ -71,10 +72,8 @@ const emit = defineEmits<{
   "update:viewport": [viewport: MapViewport];
 }>();
 
-const defaultStyles = {
-  dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
-  light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
-};
+// openstreetmap-style, bundled with the app, in place of the CARTO basemaps (src/lib/map-style.ts).
+const defaultStyles = MAP_STYLES;
 
 const containerRef = useTemplateRef<HTMLDivElement>("container");
 const mapInstance = shallowRef<MapLibreGL.Map | null>(null);
