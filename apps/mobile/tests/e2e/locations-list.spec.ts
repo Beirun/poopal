@@ -320,3 +320,42 @@ test.describe('closing', () => {
     await expect(page.getByTestId('search-bar')).toBeVisible()
   })
 })
+
+// Android's back button walks the WebView history, like the browser's (T181).
+test.describe('the back button', () => {
+  test('closes the open drawer first and stays on the map; after that, back leaves the map', async ({
+    page,
+  }) => {
+    await page.goto('/#/dashboard')
+    // The app's first navigation replaces the entry it starts on, so wait for it before moving on.
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+    await page.getByRole('link', { name: 'Map', exact: true }).click()
+    await expect(page).toHaveURL(/#\/map/)
+    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+
+    await openList(page)
+    const drawer = page.locator('[data-slot="drawer-content"]')
+    await expect(drawer).toBeVisible()
+    await page.goBack()
+    await expect(drawer).toHaveCount(0)
+    await expect(page).toHaveURL(/#\/map/)
+
+    await page.goBack()
+    await expect(page).toHaveURL(/#\/dashboard/)
+  })
+
+  test('a drawer closed with its own button leaves no extra step behind', async ({ page }) => {
+    await page.goto('/#/dashboard')
+    // The app's first navigation replaces the entry it starts on, so wait for it before moving on.
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+    await page.getByRole('link', { name: 'Map', exact: true }).click()
+    await expect(page).toHaveURL(/#\/map/)
+    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+
+    await openList(page)
+    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0)
+    await page.goBack()
+    await expect(page).toHaveURL(/#\/dashboard/)
+  })
+})
