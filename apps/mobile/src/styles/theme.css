@@ -1,0 +1,54 @@
+/*
+ * App-level tokens on top of the shadcn-vue neutral (monochrome) theme in main.css, which defines the
+ * light and dark colors. Dark mode is the `.dark` class on the root element.
+ */
+:root {
+  /* FR-004: animations last between 150 and 300 ms. Keep in sync with src/lib/motion.ts. */
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --motion-slow: 300ms;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+@utility pt-safe {
+  padding-top: var(--safe-top);
+}
+
+@utility pb-safe {
+  padding-bottom: var(--safe-bottom);
+}
+
+/* Anything you tap is at least 44 px (research.md section 9, accessibility). */
+@utility touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Page content leaves room for the floating tab bar. */
+@utility pb-tabbar {
+  padding-bottom: calc(5.5rem + var(--safe-bottom));
+}
+
+/* The fade between screens. Each half is 150 ms, the shortest standard animation (FR-004). */
+.screen-enter-active,
+.screen-leave-active {
+  transition: opacity 150ms ease-out;
+}
+.screen-enter-from,
+.screen-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

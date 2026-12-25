@@ -1,7 +1,7 @@
 <!--
 SYNC IMPACT REPORT (temporary review scratch; remove before committing this file)
 
-Version change: (template, unversioned) -> 1.0.0 -> 1.1.0 -> 1.2.0 -> 1.3.0 -> 1.4.0 -> 1.4.1
+Version change: (template, unversioned) -> 1.0.0 -> 1.1.0 -> 1.2.0 -> 1.3.0 -> 1.4.0 -> 1.4.1 -> 1.5.0
 Bump rationale: 1.0.0 was the first adoption; every placeholder was unfilled.
   1.1.0 materially expands the Commits section with the full commit-format rules.
   1.2.0 materially expands Branching: main is production, staging is staging, and work flows
@@ -10,6 +10,8 @@ Bump rationale: 1.0.0 was the first adoption; every placeholder was unfilled.
   1.4.0 adds a Development environment subsection: Docker for supporting services.
   1.4.1 fills the toolchain from the first plan (resolves TODO(TOOLCHAIN)). Wording only,
   no principle changes.
+  1.5.0 adds a Merging subsection: squash and merge for task branches into staging and for
+  release and hotfix branches into main, and always rebase onto the target before merging.
 
 Modified principles: none (all new)
   I.   Code Quality
@@ -183,6 +185,28 @@ Branch names use the format `<type>/<task-###>`, for example `feature/task-042`.
   A release branch uses the id of its release task, for example `release/task-100`.
 - One branch serves one task. Branches are deleted after merge.
 
+### Merging
+
+How a pull request lands depends on where it goes:
+
+- A task branch (any type except `release` and `hotfix`) merges into `staging` with **squash and
+  merge**, so each task becomes one commit on `staging`.
+- A release branch merges into `main` with **squash and merge**, so each release becomes one commit
+  on `main`.
+- A hotfix branch merges into `main` with **squash and merge**, so each hotfix becomes one commit on
+  `main`. Its fix is then merged back into `staging` (see Branching), also with squash and merge.
+- Before any pull request is merged, its branch MUST be rebased onto its target branch, so the
+  branch is up to date, the checks run against what will actually land, and the squash applies
+  cleanly. A merge MUST NOT happen while the branch is behind its target.
+- The squash commit message follows the `commit-format` skill. Its type is the branch's intent, and
+  it MUST NOT carry a ticket or task number in the subject.
+- The branch history is where test-first work is visible (Principle II): the failing test commit
+  comes before the code. The reviewer checks that order on the branch before it is squashed, since
+  the squash removes it from `staging`.
+
+Rationale: one commit per task, release, and hotfix keeps `staging` and `main` easy to read,
+bisect, and revert. Rebasing first keeps those commits applying to the code that is really there.
+
 ### Commits
 
 Every commit message MUST follow the `commit-format` skill (`/commit-format`). This section
@@ -232,8 +256,9 @@ are governed by the rest of this constitution.
 Every change reaches `staging` through a pull request from its feature branch, and reaches
 `main` only through a pull request from a release branch or a hotfix branch. The reviewer
 checks each pull request against this constitution. A hotfix pull request goes through the
-same quality gates as any other. While the project has a single contributor, the author performs that check
-and records the result in the pull request description.
+same quality gates as any other. Every pull request is rebased onto its target and merged by the
+method in the Merging section. While the project has a single contributor, the author performs the
+review and records the result in the pull request description.
 
 ## Governance
 
@@ -251,4 +276,4 @@ This constitution supersedes other practices and informal habits in this reposit
 - Runtime guidance: agent and contributor guidance files MUST NOT contradict this file. When
   they do, this file wins.
 
-**Version**: 1.4.1 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-23
+**Version**: 1.5.0 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-24

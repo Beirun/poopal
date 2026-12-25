@@ -1,0 +1,251 @@
+// Every screen fits the width of the smallest supported phone with no sideways scroll, and stays usable on a
+// tablet (SC-009; FR-001). Needs the services and sample data from `pnpm env:reset`.
+import { expect, test, type Page } from '@playwright/test'
+
+const PASSWORD = 'poopal-dev-1234'
+
+async function signIn(page: Page, email: string) {
+  await page.goto('/#/sign-in')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/#\/dashboard/)
+}
+
+/** How far the page reaches past the viewport sideways, in pixels. Zero means no sideways scroll. */
+const overflow = (page: Page) =>
+  page.evaluate(() => {
+    const view = document.documentElement
+    const widest = Math.max(
+      view.scrollWidth,
+      document.body.scrollWidth,
+      ...Array.from(document.querySelectorAll<HTMLElement>('main *'))
+        .filter((el) => getComputedStyle(el).position !== 'fixed')
+        .map((el) => el.getBoundingClientRect().right),
+    )
+    return Math.max(0, Math.ceil(widest - window.innerWidth))
+  })
+
+/** Elements whose box leaves the viewport on the right or left, which cannot be reached without scrolling. */
+const offscreen = (page: Page, selector: string) =>
+  page.evaluate((sel) => {
+    return Array.from(document.querySelectorAll<HTMLElement>(sel))
+      .filter((el) => el.getClientRects().length > 0)
+      .filter((el) => {
+        const r = el.getBoundingClientRect()
+        return r.left < -1 || r.right > window.innerWidth + 1
+      })
+      .map(
+        (el) => el.getAttribute('data-testid') ?? el.textContent?.trim().slice(0, 30) ?? el.tagName,
+      )
+  }, selector)
+
+async function openMap(page: Page) {
+  await page.getByRole('link', { name: 'Map' }).click()
+  await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const r = window.__poopal!.map()!.rendered()
+        return r.clusters.length + r.toilets.length
+      }),
+    )
+    .toBeGreaterThan(0)
+}
+
+type Screen = {
+  name: string
+  open: (page: Page) => Promise<void>
+  ready: (page: Page) => Promise<void>
+}
+
+const screens: Screen[] = [
+  {
+    name: 'Dashboard, signed out',
+    open: (p) => p.goto('/#/dashboard').then(() => undefined),
+    ready: (p) => expect(p.getByTestId('count')).toBeVisible(),
+  },
+  {
+    name: 'Dashboard, signed in',
+    open: (p) => signIn(p, 'user@poopal.test'),
+    ready: (p) => expect(p.getByTestId('count')).toBeVisible(),
+  },
+  {
+    name: 'Dashboard, admin',
+    open: (p) => signIn(p, 'admin@poopal.test'),
+    ready: async (p) => {
+      await expect(p.getByTestId('admin-dashboard')).toBeVisible()
+      await expect(p.getByTestId('active-chart')).toBeVisible()
+      await expect(p.getByTestId('registered-chart')).toBeVisible()
+    },
+  },
+  {
+    name: 'Map',
+    open: async (p) => {
+      await p.goto('/#/dashboard')
+      await openMap(p)
+    },
+    ready: (p) => expect(p.getByTestId('search-bar')).toBeVisible(),
+  },
+  {
+    name: 'Settings, signed out',
+    open: (p) => p.goto('/#/settings').then(() => undefined),
+    ready: (p) => expect(p.getByTestId('auth-row')).toBeVisible(),
+  },
+  {
+    name: 'Settings, signed in',
+    open: async (p) => {
+      await signIn(p, 'user@poopal.test')
+      await p.goto('/#/settings')
+    },
+    ready: (p) => expect(p.getByRole('button', { name: 'Logout' })).toBeVisible(),
+  },
+  {
+    name: 'Account settings',
+    open: async (p) => {
+      await signIn(p, 'user@poopal.test')
+      await p.goto('/#/settings/account')
+    },
+    ready: (p) => expect(p.getByRole('button', { name: 'Delete account' })).toBeVisible(),
+  },
+  {
+    name: 'Sign in',
+    open: (p) => p.goto('/#/sign-in').then(() => undefined),
+    ready: (p) => expect(p.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible(),
+  },
+  {
+    name: 'Sign up',
+    open: (p) => p.goto('/#/sign-up').then(() => undefined),
+    ready: (p) => expect(p.getByRole('button', { name: 'Create account' })).toBeVisible(),
+  },
+  {
+    name: 'Forgot password',
+    open: (p) => p.goto('/#/forgot-password').then(() => undefined),
+    ready: (p) => expect(p.getByRole('button', { name: 'Send reset link' })).toBeVisible(),
+  },
+]
+
+type Overlay = { name: string; open: (page: Page) => Promise<void> }
+
+const overlays: Overlay[] = [
+  {
+    name: 'the Log new entry drawer',
+    open: async (p) => {
+      await p.goto('/#/dashboard')
+      await p.getByRole('button', { name: 'Log new entry' }).click()
+      await expect(p.getByRole('radiogroup', { name: 'Place' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the locations list',
+    open: async (p) => {
+      await p.goto('/#/dashboard')
+      await openMap(p)
+      await p.getByTestId('list-button').click()
+      await expect(p.getByTestId('list-row').first()).toBeVisible()
+    },
+  },
+  {
+    name: 'a location’s details in the list',
+    open: async (p) => {
+      await p.goto('/#/dashboard')
+      await openMap(p)
+      await p.getByTestId('list-button').click()
+      await p.getByTestId('row-open').first().click()
+      await expect(p.getByTestId('list-details')).toBeVisible()
+    },
+  },
+  {
+    name: 'the add a toilet form',
+    open: async (p) => {
+      await signIn(p, 'user@poopal.test')
+      await openMap(p)
+      await p.getByTestId('add-button').click()
+      const box = (await p.locator('canvas').first().boundingBox())!
+      await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2 - 60)
+      await p.getByTestId('add-button').click()
+      await expect(p.getByRole('button', { name: 'Add Location' })).toBeVisible()
+    },
+  },
+  {
+    name: 'the admin review dialog',
+    open: async (p) => {
+      await signIn(p, 'admin@poopal.test')
+      await openMap(p)
+      await p.getByTestId('list-button').click()
+      await p.getByTestId('approve-button').first().click()
+      await expect(p.getByRole('alertdialog')).toBeVisible()
+    },
+  },
+]
+
+test.describe('a phone, 360 px wide (SC-009)', () => {
+  test.use({ viewport: { width: 360, height: 740 } })
+
+  for (const screen of screens) {
+    test(`${screen.name} has no sideways scroll`, async ({ page }) => {
+      await screen.open(page)
+      await screen.ready(page)
+      expect(await overflow(page)).toBe(0)
+      expect(await offscreen(page, 'button, a, input, [role="tab"]')).toEqual([])
+    })
+  }
+
+  for (const overlay of overlays) {
+    test(`${overlay.name} fits the width`, async ({ page }) => {
+      await overlay.open(page)
+      expect(await overflow(page)).toBe(0)
+      expect(
+        await offscreen(page, '[data-slot="drawer-content"] *, [role="alertdialog"] *'),
+      ).toEqual([])
+    })
+  }
+
+  test('the floating tab bar stays inside the screen on every tab', async ({ page }) => {
+    for (const path of ['/#/dashboard', '/#/settings']) {
+      await page.goto(path)
+      const bar = (await page.locator('nav[aria-label="Main"]').boundingBox())!
+      expect(bar.x).toBeGreaterThanOrEqual(0)
+      expect(bar.x + bar.width).toBeLessThanOrEqual(360)
+    }
+  })
+})
+
+test.describe('a tablet, 768 px wide (FR-001)', () => {
+  test.use({ viewport: { width: 768, height: 1024 } })
+
+  for (const screen of screens) {
+    test(`${screen.name} stays usable`, async ({ page }) => {
+      await screen.open(page)
+      await screen.ready(page)
+      expect(await overflow(page)).toBe(0)
+      expect(await offscreen(page, 'button, a, input, [role="tab"]')).toEqual([])
+      // The tab bar is still reachable, where the screen has one.
+      const bar = page.locator('nav[aria-label="Main"]')
+      if (await bar.isVisible()) {
+        const box = (await bar.boundingBox())!
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(768)
+        expect(box.y + box.height).toBeLessThanOrEqual(1024)
+        // It floats in the middle and does not stretch across a wide screen.
+        expect(Math.abs(box.x + box.width / 2 - 384)).toBeLessThan(8)
+      }
+    })
+  }
+
+  test('forms are not stretched across the whole screen', async ({ page }) => {
+    await page.goto('/#/sign-in')
+    const input = (await page.getByLabel('Email').boundingBox())!
+    expect(input.width).toBeLessThanOrEqual(420)
+  })
+
+  for (const overlay of overlays) {
+    test(`${overlay.name} stays usable`, async ({ page }) => {
+      await overlay.open(page)
+      expect(await overflow(page)).toBe(0)
+      expect(
+        await offscreen(page, '[data-slot="drawer-content"] *, [role="alertdialog"] *'),
+      ).toEqual([])
+    })
+  }
+})

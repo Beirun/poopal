@@ -27,7 +27,7 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 
 ### 1.4 Map
 
-- **Decision**: mapcn-vue, installed with `npx shadcn-vue@latest add https://mapcn-vue.com/r/map.json`. It copies components into `components/ui/map/` and adds `maplibre-gl`. Use `Map`, `MapMarker`, `MapControls`, and `MapClusterLayer`.
+- **Decision**: mapcn-vue, installed with `npx shadcn-vue@latest add https://mapcn-vue.com/r/map.json`. It copies components into `components/ui/map/` and adds `maplibre-gl`. Use `Map`, `MapMarker`, and `MapClusterLayer`. The screen draws its own toilet and cluster layers, and shows no zoom, locate, or credit controls.
 - **Rationale**: Fixed by the request. It is MIT licensed, built on MapLibre GL, styled with Tailwind, and has a `MapClusterLayer` that uses MapLibre's built-in clustering and emits `point-click`.
 - **Risk**: the project is small and young (about 20 commits and 11 stars at the time of research), and the docs for cluster click events and custom cluster badges are thin. The components are copied into our repo, so we can patch them. If the cluster layer cannot show a count badge or a toilet icon, drop down to MapLibre's API for that layer (a `symbol` layer for the toilet icon and the `point_count` property for the badge). This stays inside `components/ui/map/`.
 - **Alternatives**: plain `maplibre-gl` with our own wrappers (kept as the fallback), Leaflet (rejected, no vector clustering and weaker mobile performance).
@@ -185,7 +185,7 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 | Tailwind CSS, shadcn-vue, Reka UI, Unovis, vue-sonner | Styling, components, charts, toasts | Active, MIT |
 | `motion-v` | Animation | Active, MIT |
 | mapcn-vue (copied into repo) and `maplibre-gl` | Map components | mapcn-vue is young and small, MIT. MapLibre is active, BSD-3-Clause. Patchable because the source is in our repo |
-| VeeValidate, Zod | Forms, validation | Active, MIT |
+| Zod | Forms and API validation, shared by the app and the API | Active, MIT |
 | date-fns | Date math in tracking views | Active, MIT |
 | `@sqlite.org/sqlite-wasm` | SQLite for tests and browser | Maintained by the SQLite project, public domain |
 | Hono, `@hono/zod-openapi`, `@hono/node-server` | API framework and OpenAPI | Active, MIT |
@@ -198,8 +198,18 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 | ESLint, Prettier, `typescript-eslint`, `eslint-plugin-vue` | Lint and format | Active, MIT |
 | `vue-tsc` | Type check for Vue files | Active, MIT |
 | Ajv and `yaml` | Validate API responses against `contracts/openapi.yaml` in contract tests | Active, MIT and ISC |
+| `@lucide/vue` | Icons | Active, ISC |
+| `class-variance-authority`, `clsx`, `cn`, `tailwind-merge`, `tw-animate-css` | Class names and animations that the shadcn-vue components import | Active, MIT and Apache-2.0 |
+| `@vueuse/core`, `@internationalized/date` | Helpers the shadcn-vue components and the calendar use | Active, MIT |
+| `tsx` | Runs the API and the seed in development | Active, MIT |
+| `@better-auth/cli` | Generates Better Auth's database tables (development only) | Active, MIT |
 
 Exact versions and license checks are recorded in the lockfile and in each dependency's pull request.
+
+Two dependencies were removed at the end (T157) because nothing used them: VeeValidate, which only the generated
+form components imported (the forms here validate with Zod directly), and those unused generated components
+(`dialog`, `form`, `range-calendar`, `scroll-area`, `skeleton`). The `shadcn-vue` command line tool moved to
+development dependencies, since it only scaffolds components and does not ship in the app.
 
 ## 8. Decisions that cross modules
 
@@ -209,8 +219,28 @@ Exact versions and license checks are recorded in the lockfile and in each depen
 - Roles are checked in one API middleware and one app-side guard that only hides screens. The server decides (FR-029).
 - Error codes for expected failures are fixed names, such as `suggestion_limit_reached` and `already_decided`, listed in [contracts/openapi.yaml](./contracts/openapi.yaml), so the app can show the right message and test it.
 
+### Decisions that changed during implementation
+
+- **Live updates use server-sent events**, not WebSockets, as decided in section 3. Events carry ids, statuses and
+  counts only, and there is no replay: after a reconnect the app fetches again.
+- **The admin Dashboard caches for 2 seconds (the four counts) and 30 seconds (the charts)**, not 30 seconds for
+  everything. With 30 seconds, a refresh caused by a new suggestion could still show the old count.
+- **Activity pings are per user and per day.** The device's `activity_outbox` has no owner column, so a different
+  person signing in on the same phone drops the previous person's unsent pings and never sends them as themselves.
+- **Account deletion requires the password in the request,** through a Better Auth hook. By default a session that is
+  still "fresh" from signing in could delete without it.
+- **Entries made while signed out join the account at sign-in** by changing their owner, and are removed from the
+  device at sign-out. The pull cursor is forgotten at sign-out, so the next sign-in fetches everything.
+- **Dark mode is saved in `app_setting` and mirrored in localStorage,** which a small script in `index.html` reads
+  before the first paint.
+- **The map credit moved to Settings.** The map shows no zoom buttons, locate button, or credit label.
+- **Every control is at least 44 px** (buttons, fields, calendar cells), and a drawer returns focus to what opened it.
+- **Browser tests retry once in CI,** since a shared runner is slower than a laptop. A test that needs the retry is
+  reported as flaky.
+
 ## 9. Open items that do not block design
 
+- **Map data credit**: shown in an About section on the Settings screen, since the map itself shows no credit label. It uses the wording and links the map style declares. Before launch, check each provider's current attribution terms, and revisit this if the tile provider changes (see the production map tiles item).
 - **Production map tiles**: the CARTO default is fine for development, but its terms limit commercial use. Pick OpenFreeMap, a paid tile host, or self-hosted PMTiles before launch.
 - **Production geocoding**: replace public Nominatim with a self-hosted instance or a paid provider before launch.
 - **Hosting, database, and storage in production**: undecided, as the spec says. The design uses plain PostgreSQL, S3, and SMTP so any host works.
@@ -219,6 +249,20 @@ Exact versions and license checks are recorded in the lockfile and in each depen
 - **Token storage**: move the session token to the OS keychain after the first release, if a trustworthy plugin exists by then.
 - **Tauri SQL plugin on mobile**: confirm on a real Android device in the first spike, since the docs do not state a support level.
 - **Accessibility**: the spec has no explicit requirements. The plan relies on Reka UI and shadcn-vue defaults, 44 px minimum touch targets, and reduced-motion support.
+
+### Security review (T155, 2026-12-24)
+
+What was checked, and what was found.
+
+- **Admin routes.** There are four: the decision route and the three analytics routes. Each returns 401 signed out and 403 for a regular user, and each is listed in `role-guard.test.ts`. A test in `security.test.ts` reads the route files and fails if a route that uses `requireAdmin` is missing from that list, so a new admin route cannot be added without a role test.
+- **Rate limits.** They are now set explicitly in `apps/api/src/auth/auth.ts` for sign-in, sign-up, the reset request, the reset itself, password change, and account deletion (5 to 10 a minute for one address). They are on in production and off in development, so tests and local work are not slowed; `RATE_LIMIT=on|off` overrides it. The counts are kept in memory on each API instance, so with several instances the real limit is that many times higher. Moving them to the database or Redis is a launch item if more than one instance runs. Behind a proxy, the address comes from `X-Forwarded-For`, so the proxy must set it and the API must not be reachable around it.
+- **CORS.** Only the origins in `ALLOWED_ORIGINS` get an `Access-Control-Allow-Origin`, never a wildcard, and credentials are not allowed (the app sends a bearer token). Tests cover an allowed origin, every configured origin, another site, a preflight from another site, and sign-in from another site.
+- **Response headers.** The API now sends `X-Content-Type-Options: nosniff`, `X-Frame-Options`, and a referrer policy on every answer, and no `X-Powered-By`.
+- **Production settings.** The API refuses to start in production on the development secret, the development database address, or the development storage keys, which `docker-compose.yml` publishes.
+- **Secrets in the repository.** Only `.env.example` is tracked, and it holds development values. A search of the working tree and of the history for private keys and cloud key patterns found none.
+- **Dependencies.** `pnpm audit --prod` reported 16 findings (4 high), all through the `shadcn-vue` command line tool, which was listed as a runtime dependency of the app. It is now a development dependency, and the audit reports one moderate finding, `esbuild` inside `better-auth`'s `drizzle-kit`, a build tool that does not ship in the app.
+- **Tauri capabilities.** The main window has `core:default`, `sql:default`, `sql:allow-execute`, and `store:default`, plus three geolocation permissions on mobile. Each is used: the SQL plugin runs the device database, the store keeps the session token, and geolocation finds nearby toilets. `sql:allow-execute` lets the web view run any statement on the device database, which holds only that user's own entries. There is no file system, shell, HTTP, or dialog permission.
+- **Open: Content Security Policy.** `tauri.conf.json` sets `csp: null`, which is not least privilege. A policy should allow only the app itself, the API address, the map tile host, the photo storage host, `blob:` for the map's worker, and `wasm-unsafe-eval` for the browser build of SQLite. It was not turned on because a wrong policy breaks the native app silently, and the native builds are not yet verified (T156). Turn it on together with that check.
 
 ## Sources
 

@@ -1,0 +1,322 @@
+// The locations list end to end, against the real map, API, and live events (US6 scenarios 1 to 9).
+// Needs the services and sample data from `pnpm env:reset`. A status change is made through the real
+// decision route, as an admin would.
+import { expect, test, type Page } from '@playwright/test'
+
+const API = 'http://localhost:8787'
+const PASSWORD = 'poopal-dev-1234'
+const USER = 'user@poopal.test'
+const ADMIN = 'admin@poopal.test'
+/** Seeded suggestions: the first belongs to `user@`, the second to `user2@`. */
+const MINE_PENDING = { id: '00000000-0000-4000-8000-000000000201', text: 'Binondo Church Side' }
+const THEIRS_PENDING = 'Divisoria Market Restroom A'
+const LONG_APPROVED = 'Lucky Chinatown Mall, 3rd Floor, Binondo, Manila'
+
+test.beforeEach(async ({ request }) => {
+  expect((await request.post(`${API}/dev/reset-suggestions`)).ok()).toBe(true)
+})
+
+async function signIn(page: Page, email: string) {
+  await page.goto('/#/sign-in')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/#\/dashboard/)
+}
+
+async function openMap(page: Page) {
+  await page.getByRole('link', { name: 'Map' }).click()
+  await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+  await page.waitForTimeout(500)
+}
+
+async function openList(page: Page) {
+  await page.getByTestId('list-button').click()
+  await expect(page.getByTestId('list-row').first()).toBeVisible({ timeout: 10_000 })
+}
+
+const rows = (page: Page) => page.getByTestId('list-row')
+const rowFor = (page: Page, text: string) => rows(page).filter({ hasText: text })
+const token = (page: Page) => page.evaluate(() => localStorage.getItem('poopal.token'))
+
+async function adminToken() {
+  const res = await fetch(`${API}/api/auth/sign-in/email`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost:1420' },
+    body: JSON.stringify({ email: ADMIN, password: PASSWORD }),
+  })
+  return res.headers.get('set-auth-token')!
+}
+
+/** An admin decides it, through the real decision route. */
+async function decide(page: Page, id: string, status: 'approved' | 'disapproved') {
+  const res = await page.request.post(`${API}/v1/locations/${id}/decision`, {
+    headers: { authorization: `Bearer ${await adminToken()}` },
+    data: { decision: status === 'approved' ? 'approve' : 'disapprove' },
+  })
+  expect(res.ok()).toBe(true)
+}
+
+test.describe('the button and the drawer (scenario 1)', () => {
+  test('a round button sits left of the search bar and opens a full-screen list', async ({
+    page,
+  }) => {
+    await page.goto('/#/map')
+    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+    const button = page.getByTestId('list-button')
+    const bar = page.getByTestId('search-bar')
+    const b = (await button.boundingBox())!
+    const s = (await bar.boundingBox())!
+    expect(Math.abs(b.width - b.height)).toBeLessThan(2)
+    expect(b.width).toBeGreaterThanOrEqual(40)
+    expect(b.x + b.width).toBeLessThanOrEqual(s.x)
+    expect(Math.abs(b.y + b.height / 2 - (s.y + s.height / 2))).toBeLessThan(6)
+    expect(s.x + s.width).toBeLessThanOrEqual(360 - 8)
+
+    await openList(page)
+    const drawer = page.locator('[data-slot="drawer-content"]')
+    const d = (await drawer.boundingBox())!
+    expect(d.height).toBeGreaterThan(740 - 20)
+    expect(d.width).toBeGreaterThan(360 - 2)
+  })
+})
+
+test.describe('who sees what (scenarios 2, 3, and 9)', () => {
+  test('a signed-in user sees every approved location and their own suggestions, nobody else’s', async ({
+    page,
+  }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    await expect(rowFor(page, 'Plaza Lawton')).toHaveCount(1)
+    await expect(rowFor(page, MINE_PENDING.text)).toContainText('Pending')
+    await expect(rowFor(page, 'Fort Santiago')).toContainText('Pending')
+    await expect(rowFor(page, THEIRS_PENDING)).toHaveCount(0)
+    await expect(rows(page)).toHaveCount(8 + 2)
+  })
+
+  test('each row reads icon, then text, then a status label', async ({ page }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    const row = rowFor(page, 'Plaza Lawton')
+    const icon = (await row.locator('svg').first().boundingBox())!
+    const text = (await row.getByTestId('row-text').boundingBox())!
+    const label = (await row.getByTestId('row-status').boundingBox())!
+    expect(icon.x).toBeLessThan(text.x)
+    expect(text.x + text.width).toBeLessThanOrEqual(label.x + 1)
+    await expect(row.getByTestId('row-status')).toHaveText('Approved')
+  })
+
+  test('someone who is not signed in reads approved locations and opens their details (scenario 9)', async ({
+    page,
+  }) => {
+    await page.goto('/#/map')
+    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+    await openList(page)
+    await expect(rows(page)).toHaveCount(8)
+    await expect(rowFor(page, MINE_PENDING.text)).toHaveCount(0)
+    await expect(page.getByText('Pending')).toHaveCount(0)
+    await rowFor(page, 'Plaza Lawton').click()
+    await expect(page.getByTestId('list-details')).toContainText('Plaza Lawton')
+    await expect(page.getByTestId('list-details')).toContainText('Has a bidet')
+  })
+})
+
+test.describe('long text (scenario 4)', () => {
+  test('is cut off with an ellipsis on one line and never pushes the status out', async ({
+    page,
+  }) => {
+    await page.goto('/#/map')
+    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+    await openList(page)
+    const row = rowFor(page, 'Lucky Chinatown')
+    const text = row.getByTestId('row-text')
+    const cut = await text.evaluate((el) => ({
+      overflows: el.scrollWidth > el.clientWidth,
+      ellipsis: getComputedStyle(el).textOverflow,
+      wraps: getComputedStyle(el).whiteSpace,
+      height: el.getBoundingClientRect().height,
+    }))
+    expect(cut.overflows).toBe(true)
+    expect(cut.ellipsis).toBe('ellipsis')
+    expect(cut.wraps).toBe('nowrap')
+    expect(cut.height).toBeLessThan(30)
+    const label = (await row.getByTestId('row-status').boundingBox())!
+    expect(label.x + label.width).toBeLessThanOrEqual(360)
+    expect(label.width).toBeGreaterThan(40)
+    expect(await text.textContent()).toBe(LONG_APPROVED)
+  })
+})
+
+test.describe('details and back (scenarios 5 and 6)', () => {
+  test('a row opens the details with a small map, and back returns to the same place', async ({
+    page,
+  }) => {
+    await signIn(page, ADMIN)
+    // Enough extra rows that the list scrolls. An admin's toilets are approved at once.
+    const bearer = { authorization: `Bearer ${await token(page)}` }
+    for (let n = 0; n < 12; n += 1) {
+      const res = await page.request.post(`${API}/v1/locations`, {
+        headers: bearer,
+        data: { lat: 14.58 + n * 0.0007, lng: 120.97 + n * 0.0007 },
+      })
+      expect(res.ok()).toBe(true)
+    }
+    await openMap(page)
+    await openList(page)
+    const scroller = page.getByTestId('list-scroll')
+    await scroller.evaluate((el) => (el.scrollTop = 260))
+    const before = await scroller.evaluate((el) => el.scrollTop)
+    expect(before).toBeGreaterThan(100)
+
+    // A row that is already fully on screen, so clicking it does not scroll the list by itself.
+    const index = await scroller.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const all = Array.from(el.querySelectorAll('[data-testid="list-row"]'))
+      return all.findIndex((row) => {
+        const r = row.getBoundingClientRect()
+        return r.top >= box.top + 4 && r.bottom <= box.bottom - 4
+      })
+    })
+    expect(index).toBeGreaterThan(0)
+    const visible = rows(page).nth(index)
+    const name = (await visible.getByTestId('row-text').textContent())!
+    // A click event straight on the row, so the test itself does not scroll the list first.
+    await visible.getByTestId('row-open').dispatchEvent('click')
+    const details = page.getByTestId('list-details')
+    await expect(details).toBeVisible()
+    await expect(details.locator('canvas')).toBeVisible({ timeout: 15_000 })
+    await expect(details.getByTestId('details-status')).toBeVisible()
+    await expect(details).toContainText(name.slice(0, 20))
+    await expect(page.getByTestId('list-scroll')).toBeHidden()
+
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(details).toHaveCount(0)
+    await expect(page.getByTestId('list-scroll')).toBeVisible()
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(before)
+  })
+
+  test('the details show the bidet, floor, nearby note, other details, and status of a seeded toilet', async ({
+    page,
+  }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    await rowFor(page, 'Riverside Cafe').click()
+    const details = page.getByTestId('list-details')
+    await expect(details).toContainText('No bidet')
+    await expect(details).toContainText('Floor 2')
+    await expect(details).toContainText('Up the stairs on the left')
+    await expect(details).toContainText('Ask the staff for the key')
+    await expect(details.getByTestId('details-status')).toHaveText('Approved')
+  })
+
+  test('a user can open the details of their own pending suggestion', async ({ page }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    await rowFor(page, MINE_PENDING.text).click()
+    await expect(page.getByTestId('details-status')).toHaveText('Pending')
+  })
+})
+
+test.describe('staying current (scenario 7)', () => {
+  test('approving a suggestion changes its row within two seconds, with no refresh', async ({
+    page,
+  }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    await expect(rowFor(page, MINE_PENDING.text).getByTestId('row-status')).toHaveText('Pending')
+    await decide(page, MINE_PENDING.id, 'approved')
+    await expect(rowFor(page, MINE_PENDING.text).getByTestId('row-status')).toHaveText('Approved', {
+      timeout: 2000,
+    })
+  })
+
+  test('disapproving does the same', async ({ page }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    await decide(page, MINE_PENDING.id, 'disapproved')
+    await expect(rowFor(page, MINE_PENDING.text).getByTestId('row-status')).toHaveText(
+      'Disapproved',
+      { timeout: 2000 },
+    )
+  })
+
+  test('the status in an open details view follows too', async ({ page }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    await rowFor(page, MINE_PENDING.text).click()
+    await expect(page.getByTestId('details-status')).toHaveText('Pending')
+    await decide(page, MINE_PENDING.id, 'approved')
+    await expect(page.getByTestId('details-status')).toHaveText('Approved', { timeout: 2000 })
+  })
+
+  test('a new suggestion from the same user appears at once as Pending', async ({ page }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    const count = await rows(page).count()
+    const res = await page.request.post(`${API}/v1/locations`, {
+      headers: { authorization: `Bearer ${await token(page)}` },
+      data: { lat: 14.61, lng: 120.99 },
+    })
+    expect(res.ok()).toBe(true)
+    await expect(rows(page)).toHaveCount(count + 1, { timeout: 2000 })
+    await expect(rows(page).first().getByTestId('row-status')).toHaveText('Pending')
+  })
+
+  test('someone else’s approval shows a signed-out reader a new row, without a refresh', async ({
+    page,
+  }) => {
+    await page.goto('/#/map')
+    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+    await openList(page)
+    await expect(rows(page)).toHaveCount(8)
+    await decide(page, MINE_PENDING.id, 'approved')
+    await expect(rows(page)).toHaveCount(9, { timeout: 2000 })
+  })
+})
+
+test.describe('nothing to show (scenario 8)', () => {
+  test('an empty list says so', async ({ page }) => {
+    await page.route('**/v1/locations/list*', (route) =>
+      route.fulfill({ json: { items: [], nextCursor: null } }),
+    )
+    await page.goto('/#/map')
+    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+    await page.getByTestId('list-button').click()
+    await expect(page.getByTestId('list-empty')).toBeVisible()
+    await expect(rows(page)).toHaveCount(0)
+  })
+
+  test('being offline says so and Try again works once the connection is back', async ({
+    page,
+  }) => {
+    let down = true
+    await page.route('**/v1/locations/list*', (route) => (down ? route.abort() : route.continue()))
+    await page.goto('/#/map')
+    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+    await page.getByTestId('list-button').click()
+    await expect(page.getByRole('alert')).toContainText(/offline/i)
+    down = false
+    await page.getByTestId('list-retry').click()
+    await expect(rows(page).first()).toBeVisible()
+  })
+})
+
+test.describe('closing', () => {
+  test('the close button returns to the map with its controls', async ({ page }) => {
+    await page.goto('/#/map')
+    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+    await openList(page)
+    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0)
+    await expect(page.getByTestId('list-button')).toBeVisible()
+    await expect(page.getByTestId('search-bar')).toBeVisible()
+  })
+})

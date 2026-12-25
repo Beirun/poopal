@@ -1,0 +1,220 @@
+<script setup lang="ts">
+import type { ListItem, LocationDetails } from '@poopal/shared'
+import { ArrowLeft, Check, Toilet, X } from '@lucide/vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { Badge } from '@/components/ui/badge'
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import ListDetailsView from './ListDetailsView.vue'
+import { statusBadge } from './list-labels'
+import type { ListDetailsProblem, ListStatus } from './use-list'
+
+const props = defineProps<{
+  open: boolean
+  items: ListItem[]
+  status: ListStatus
+  hasMore: boolean
+  /** The last request for more rows failed. */
+  moreFailed: boolean
+  /** The row whose details are shown in place of the list, or null for the list. */
+  selectedId: string | null
+  details: LocationDetails | null
+  detailsProblem: ListDetailsProblem
+  /** The viewer is an admin: pending rows get a check and an X (FR-053). */
+  isAdmin?: boolean
+  /** The row whose decision is being sent, so its buttons are off. */
+  deciding?: string | null
+}>()
+const emit = defineEmits<{
+  'update:open': [open: boolean]
+  select: [id: string]
+  back: []
+  retry: []
+  loadMore: []
+  review: [id: string, action: 'approve' | 'disapprove']
+}>()
+
+const scroller = ref<HTMLElement | null>(null)
+let savedTop = 0
+
+// The list stays in the page while the details are shown, and its place is remembered and put back, so
+// going back never sends the user to the top (scenario 6).
+watch(
+  () => props.selectedId,
+  (id, was) => {
+    if (id && !was && scroller.value) savedTop = scroller.value.scrollTop
+  },
+  { flush: 'pre' },
+)
+watch(
+  () => props.selectedId,
+  async (id, was) => {
+    if (!id && was) {
+      await nextTick()
+      if (scroller.value) scroller.value.scrollTop = savedTop
+    }
+  },
+)
+
+const selectedTitle = computed(
+  () =>
+    props.details?.addressText ??
+    props.items.find((i) => i.id === props.selectedId)?.addressText ??
+    'Toilet',
+)
+</script>
+
+<template>
+  <Drawer :open="open" @update:open="emit('update:open', $event)">
+    <DrawerContent
+      class="data-[swipe-direction=down]:mt-0 data-[swipe-direction=down]:h-dvh data-[swipe-direction=down]:max-h-none data-[swipe-direction=down]:rounded-none"
+    >
+      <div class="flex h-full min-h-0 flex-col pt-safe pb-safe">
+        <header class="flex items-center gap-2 px-4 py-3">
+          <button
+            v-if="selectedId"
+            type="button"
+            class="touch-target flex items-center justify-center rounded-full"
+            aria-label="Back"
+            @click="emit('back')"
+          >
+            <ArrowLeft class="size-5" aria-hidden="true" />
+          </button>
+          <div class="min-w-0 flex-1">
+            <DrawerTitle class="text-lg font-semibold">{{
+              selectedId ? 'Details' : 'Locations'
+            }}</DrawerTitle>
+            <DrawerDescription class="sr-only">{{
+              selectedId
+                ? 'Everything known about this toilet'
+                : 'Approved toilets and your own suggestions'
+            }}</DrawerDescription>
+          </div>
+          <button
+            type="button"
+            class="touch-target flex items-center justify-center rounded-full"
+            aria-label="Close"
+            @click="emit('update:open', false)"
+          >
+            <X class="size-5" aria-hidden="true" />
+          </button>
+        </header>
+
+        <div
+          v-show="!selectedId"
+          data-testid="list-view"
+          :aria-hidden="selectedId ? 'true' : undefined"
+          class="flex min-h-0 flex-1 flex-col"
+        >
+          <div ref="scroller" data-testid="list-scroll" class="min-h-0 flex-1 overflow-y-auto">
+            <p
+              v-if="status === 'offline'"
+              role="alert"
+              class="flex items-center justify-between gap-3 px-4 py-3 text-sm text-muted-foreground"
+            >
+              <span>Can't load the list. You may be offline.</span>
+              <button
+                type="button"
+                data-testid="list-retry"
+                class="touch-target rounded-full border px-3"
+                @click="emit('retry')"
+              >
+                Try again
+              </button>
+            </p>
+            <p
+              v-else-if="status === 'loading' && items.length === 0"
+              data-testid="list-loading"
+              role="status"
+              class="px-4 py-3 text-sm text-muted-foreground"
+            >
+              Loading...
+            </p>
+            <p
+              v-else-if="status === 'ready' && items.length === 0"
+              data-testid="list-empty"
+              role="status"
+              class="px-4 py-3 text-sm text-muted-foreground"
+            >
+              No locations to show yet. Approved toilets and your own suggestions appear here.
+            </p>
+
+            <ul v-if="items.length" class="divide-y">
+              <li v-for="item in items" :key="item.id">
+                <div
+                  data-testid="list-row"
+                  :data-id="item.id"
+                  :data-status="item.status"
+                  class="flex w-full items-center overflow-hidden"
+                >
+                  <button
+                    type="button"
+                    data-testid="row-open"
+                    :aria-label="`${item.addressText}, ${statusBadge(item.status).label}`"
+                    class="touch-target flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left"
+                    @click="emit('select', item.id)"
+                  >
+                    <Toilet class="size-5 shrink-0" aria-hidden="true" />
+                    <span data-testid="row-text" class="min-w-0 flex-1 truncate text-sm">{{
+                      item.addressText
+                    }}</span>
+                  </button>
+                  <div
+                    v-if="isAdmin && item.status === 'pending'"
+                    class="flex shrink-0 gap-2 py-2 pr-4 pl-3"
+                  >
+                    <button
+                      type="button"
+                      data-testid="approve-button"
+                      :aria-label="`Approve ${item.addressText}`"
+                      :disabled="deciding === item.id"
+                      class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full border disabled:opacity-50"
+                      @click="emit('review', item.id, 'approve')"
+                    >
+                      <Check class="size-5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="disapprove-button"
+                      :aria-label="`Disapprove ${item.addressText}`"
+                      :disabled="deciding === item.id"
+                      class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full border disabled:opacity-50"
+                      @click="emit('review', item.id, 'disapprove')"
+                    >
+                      <X class="size-5" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div v-else class="flex shrink-0 py-3 pr-4 pl-3">
+                    <Badge
+                      data-testid="row-status"
+                      :variant="statusBadge(item.status).variant"
+                      class="shrink-0"
+                      >{{ statusBadge(item.status).label }}</Badge
+                    >
+                  </div>
+                </div>
+              </li>
+            </ul>
+
+            <div v-if="hasMore" class="flex justify-center p-4">
+              <button
+                type="button"
+                data-testid="list-more"
+                class="touch-target rounded-full border px-4 text-sm"
+                @click="emit('loadMore')"
+              >
+                {{ moreFailed ? "Couldn't load more. Try again" : 'Show more' }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <ListDetailsView
+          v-if="selectedId"
+          :details="details"
+          :problem="detailsProblem"
+          :title="selectedTitle"
+        />
+      </div>
+    </DrawerContent>
+  </Drawer>
+</template>
