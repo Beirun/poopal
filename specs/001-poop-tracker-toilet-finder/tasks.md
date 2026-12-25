@@ -401,6 +401,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T182 Turn on the Content Security Policy for the native window in `apps/mobile/src-tauri/tauri.conf.json`: the app's own scripts and files, the API, photo storage, and the map tiles only, closing the open item from the security review (research.md section 9); test first in `apps/mobile/tests/unit/csp.test.ts`, then check the app on the Android emulator with no policy violations
 - [X] T183 Protect `main` and `staging` on GitHub (pull request only, the three CI checks passing, branch up to date, admins included, linear history, no force-push or deletion), and say so in `README.md` and `.claude/skills/release-pr/SKILL.md`
 - [X] T184 Use openstreetmap-style (github.com/Beirun/openstreetmap-style) for the map: bundle its light and dark styles and icons in `apps/mobile/public/map/` and `apps/mobile/src/lib/map-style.ts` with the icons loaded from the app, take tiles and fonts from OpenFreeMap, swap CARTO for OpenFreeMap in the CSP and the About credit, and record decision 1 in `launch-decisions.md`; test first in `apps/mobile/tests/unit/map-style.test.ts`, `csp.test.ts`, `about-section.test.ts`, and `apps/mobile/tests/e2e/map-clean.spec.ts`
+- [X] T185 Stop tracking the files every Tauri Android build writes (generated Kotlin, Gradle caches, `tauri.properties`, the copied `tauri.conf.json`, the native library link), which `git add -A` picked up on branches without the Android project's own `.gitignore`; list them in the root `.gitignore` too
 
 ---
 

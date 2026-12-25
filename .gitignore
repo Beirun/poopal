@@ -27,6 +27,16 @@ apps/mobile/src-tauri/gen/android/build/
 apps/mobile/src-tauri/gen/android/app/build/
 apps/mobile/src-tauri/gen/apple/build/
 apps/mobile/src-tauri/gen/schemas/
+# Written by every Tauri Android build. The generated project's own .gitignore files list them too, but
+# those files only exist on branches that have the project, so the root lists them as well.
+apps/mobile/src-tauri/gen/android/**/.gradle/
+apps/mobile/src-tauri/gen/android/tauri.settings.gradle
+apps/mobile/src-tauri/gen/android/app/tauri.build.gradle.kts
+apps/mobile/src-tauri/gen/android/app/tauri.properties
+apps/mobile/src-tauri/gen/android/app/proguard-tauri.pro
+apps/mobile/src-tauri/gen/android/app/src/main/assets/tauri.conf.json
+apps/mobile/src-tauri/gen/android/app/src/main/jniLibs/
+apps/mobile/src-tauri/gen/android/app/src/main/**/generated/
 
 # editors and OS
 .DS_Store
