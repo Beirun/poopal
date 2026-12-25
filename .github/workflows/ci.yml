@@ -1,15 +1,24 @@
-# Runs on every pull request (constitution, Quality Gates). Assumes GitHub Actions; the CI provider is
-# still an open decision (research.md section 9), so adjust if another one is chosen.
+# Runs on every pull request (constitution, Quality Gates), and again on `main` after a release or
+# hotfix lands. Pushes to `staging` do not run it: every change reaches `staging` through a pull
+# request that has already passed, and the branch is rebased onto `staging` before it merges.
+# Assumes GitHub Actions; the CI provider is still an open decision (research.md section 9), so
+# adjust if another one is chosen.
 name: CI
 
 on:
   pull_request:
   push:
-    branches: [main, staging]
+    branches: [main]
+  workflow_dispatch:
 
+permissions:
+  contents: read
+
+# One run per pull request (or per branch for pushes). A new commit on a pull request cancels the
+# run for the commit before it; runs on `main` always finish.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NODE_VERSION: '24'
@@ -18,6 +27,7 @@ jobs:
   checks:
     name: Lint, type check, unit tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -44,6 +54,7 @@ jobs:
   integration:
     name: API integration tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -64,6 +75,7 @@ jobs:
   e2e:
     name: End-to-end tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

@@ -386,6 +386,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T167 Stop two tests failing by timing on a slow CI runner: give the account deletion test in `apps/mobile/tests/component/account-settings.test.ts` up to 10 seconds to reach the Dashboard, since the first visit loads the whole screen
 - [X] T168 Add a `/release-pr` skill in `.claude/skills/release-pr/SKILL.md` that writes the release PR title and description, computes the version from tags, and cuts or fast-forwards the release branch from `staging`, so each release is prepared the same way
 - [X] T169 Stop a chart timer from failing the unit test run after the test environment is gone: unmount every component after each test in `apps/mobile/tests/setup.ts`
+- [X] T170 Make `.github/workflows/ci.yml` follow the usual GitHub Actions setup: run on every pull request and on pushes to `main` only (no second run after each squash merge into `staging`), allow manual runs, give the workflow read-only repository access, cancel superseded runs on pull requests but never on `main`, and set a time limit on each job
 
 ---
 
