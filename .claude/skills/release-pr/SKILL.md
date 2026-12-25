@@ -12,7 +12,7 @@ pull request into `main`. The flow comes from the constitution: feature branch, 
 ## Non-negotiables
 
 - No Claude or AI attribution anywhere: no `Co-Authored-By`, no "Generated with Claude".
-- Never force-push. Never merge the release PR: the user merges it with squash and merge.
+- Never force-push. Merge the release PR only when the user asks, and then with squash and merge.
 - The release branch gets no new features (constitution, Branching rule 2). Bring it level
   with `staging` only when what is new on `staging` is fixes, tests, docs, or tooling. If a
   new feature landed on `staging` after the release was cut, stop and ask the user.
@@ -178,9 +178,55 @@ and report the real result.
 ## Step 7: Report
 
 Give the PR title and URL, the release branch and its tip, the version change, the CI result,
-and anything skipped or not verified. Remind the user of two things that are theirs or must
-follow: they merge the PR with squash and merge, and afterwards `main` is merged back into
-`staging` (constitution, Branching rule 4). Do not merge the PR yourself.
+and anything skipped or not verified. The user merges the PR, or asks you to. Steps 8 and 9
+follow the merge.
+
+## Step 8: Merge, tag
+
+When the user asks you to merge, squash-merge with a `Release:` subject and pin the head, so a
+late push cannot slip in:
+
+```bash
+export GH_TOKEN="$(gh auth token --user Beirun)"
+gh pr merge <number> --repo Beirun/poopal --squash --match-head-commit "$(git rev-parse origin/release/task-NNN)" \
+  --subject "Release: Ship vX.Y.Z with <summary>" --body ""
+```
+
+Then tag the squash commit on `main` with an annotated tag and push it. The next release reads
+its version from this tag (Step 1):
+
+```bash
+git fetch origin
+git tag -a vX.Y.Z <squash-sha> -m "vX.Y.Z: <summary>"
+git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin vX.Y.Z
+```
+
+The merge starts a `push` run on `main`. Check that it passes.
+
+## Step 9: Merge `main` back into `staging`
+
+Constitution, Branching rule 4. The release commit's tree equals `staging`'s, so a squash has
+nothing to carry. Use a merge commit on its own branch:
+
+```bash
+git switch -c chore/task-NNN origin/staging
+git merge --no-ff origin/main -m "Chore: Merge main back into staging after vX.Y.Z"
+git diff --stat origin/staging HEAD   # expect no output
+git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin chore/task-NNN
+gh pr create --repo Beirun/poopal --base staging --head chore/task-NNN --title "Chore: Merge main back into staging after vX.Y.Z" --body "..."
+```
+
+- Do not open the PR with `main` as its head. Its head commit would be `main`'s tip, so the
+  `push` run on `main` and the PR's own run would both show on it as duplicate checks.
+- When CI passes, fast-forward `staging` to the merge commit. GitHub then marks the PR merged:
+
+  ```bash
+  git merge-base --is-ancestor origin/staging origin/chore/task-NNN && \
+    git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin origin/chore/task-NNN:refs/heads/staging
+  ```
+
+- Check `git merge-base --is-ancestor origin/main origin/staging`, then tick the release task
+  in `tasks.md` through an ordinary docs PR.
 
 ## Hotfixes
 
