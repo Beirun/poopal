@@ -47,4 +47,8 @@
   - "Entered here" counts different users with at least one linked entry. The icon is a display only (not a button): active when the viewer has a linked entry, grayed out otherwise. Entries are created only through Log new entry and removed by deleting them from the history.
   - Add in the Unpinned Location dialog sends a signed-out user to sign-in.
   - An Unpinned Location entry is never linked to a location added afterward.
+- The development environment was changed on 2026-12-25 at the user's request (Update 4): one `docker compose up` starts every service and the app in a browser, with Docker as the only install needed to try the app. FR-077 names Docker Compose and its command because the request asked for it by name. Defaults added around it, to review:
+  - The native app shells and the automated tests still run on the developer's machine.
+  - Sample data loads only on the first start and after a reset, never over existing data.
+  - Every published port can be moved with one setting.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.

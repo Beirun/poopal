@@ -389,6 +389,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T170 Make `.github/workflows/ci.yml` follow the usual GitHub Actions setup: run on every pull request and on pushes to `main` only (no second run after each squash merge into `staging`), allow manual runs, give the workflow read-only repository access, cancel superseded runs on pull requests but never on `main`, and set a time limit on each job
 - [X] T171 Merge `main` back into `staging` after v1.0.0 with a merge commit on its own branch (`chore/task-171`), then fast-forward `staging` to it, so `main` is an ancestor of `staging` (constitution, Branching rule 4)
 - [X] T172 Add the merge, tag, and merge-back steps to `.claude/skills/release-pr/SKILL.md`, including why the merge-back PR must not use `main` as its head
+- [X] T173 Update the development environment requirements in `specs/001-poop-tracker-toilet-finder/spec.md` (Update 4): one `docker compose up` starts every service and the app in a browser, with first-start preparation, live reload, movable ports, and ordered start-up (FR-077 to FR-083, SC-011)
 
 ---
 
