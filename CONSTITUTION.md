@@ -121,7 +121,8 @@ The repository has two long-lived branches:
 Both change only through pull requests. Work moves in one direction:
 
 ```
-feature branch -> staging -> release branch -> main
+feature branch -> staging
+main -> release branch (cherry-picks from staging) -> main
 ```
 
 1. A new feature, fix, or other task MUST branch out from `staging` and merge back into
