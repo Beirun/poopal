@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
-import { parsePositionOverride, readBrowserPosition } from '../../src/lib/geolocation'
+import {
+  parsePositionOverride,
+  readBrowserPosition,
+  readDevicePosition,
+  type GeolocationPlugin,
+} from '../../src/lib/geolocation'
 import { createNetworkMonitor } from '../../src/lib/network'
 
 describe('position override', () => {
@@ -30,6 +35,52 @@ describe('the browser position', () => {
     }
     expect(await readBrowserPosition(denied as unknown as Geolocation)).toBeNull()
     expect(await readBrowserPosition(undefined)).toBeNull()
+  })
+})
+
+describe('the device position on a phone', () => {
+  const fakePlugin = (overrides: Partial<GeolocationPlugin> = {}) => {
+    const calls: unknown[] = []
+    const plugin: GeolocationPlugin = {
+      checkPermissions: async () => ({ location: 'granted', coarseLocation: 'granted' }),
+      requestPermissions: async () => ({ location: 'granted', coarseLocation: 'granted' }),
+      getCurrentPosition: async (options) => {
+        calls.push(options)
+        return { coords: { latitude: 14.5995, longitude: 120.9842 } }
+      },
+      ...overrides,
+    }
+    return { plugin, calls }
+  }
+
+  // A low-accuracy request on Android asks only for network location (Wi-Fi and cell towers). A phone with GPS
+  // but no network fix, and the emulator, then never get a position, so the app showed no nearby toilets.
+  test('asks for a high-accuracy position, so GPS counts when there is no network fix', async () => {
+    const { plugin, calls } = fakePlugin()
+    expect(await readDevicePosition(async () => plugin)).toEqual({ lat: 14.5995, lng: 120.9842 })
+    expect(calls).toEqual([expect.objectContaining({ enableHighAccuracy: true })])
+  })
+
+  test('asks for permission once when it has not been decided, and gives up when it is refused', async () => {
+    const request = vi.fn(async () => ({
+      location: 'denied' as const,
+      coarseLocation: 'denied' as const,
+    }))
+    const { plugin, calls } = fakePlugin({
+      checkPermissions: async () => ({ location: 'prompt', coarseLocation: 'prompt' }),
+      requestPermissions: request,
+    })
+    expect(await readDevicePosition(async () => plugin)).toBeNull()
+    expect(request).toHaveBeenCalledOnce()
+    expect(calls).toEqual([])
+  })
+
+  test('returns null when the plugin fails or is missing', async () => {
+    const { plugin } = fakePlugin({
+      getCurrentPosition: async () => Promise.reject(new Error('Location unavailable.')),
+    })
+    expect(await readDevicePosition(async () => plugin)).toBeNull()
+    expect(await readDevicePosition(async () => Promise.reject(new Error('no plugin')))).toBeNull()
   })
 })
 
