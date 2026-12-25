@@ -15,6 +15,9 @@ release branch is cut from `main` and takes the chosen `staging` commits as cher
 
 - No Claude or AI attribution anywhere: no `Co-Authored-By`, no "Generated with Claude".
 - Never force-push. Merge the release PR only when the user asks, and then with squash and merge.
+- `main` and `staging` are protected: a PR merges only when its three checks pass and its branch is up to
+  date with the target. If `main` moved after the release branch was cut, rebase the branch onto
+  `origin/main` and wait for CI again before merging.
 - The release branch takes only commits already on `staging` (constitution, Branching rule
   2). The only changes made on it are cherry-pick conflict resolutions. Never write new code
   there, and never pull in a commit the user did not choose just to make a pick apply without

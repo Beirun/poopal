@@ -399,6 +399,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T180 Keep the Map tab's list button and search bar below a phone's status bar: position them from `--safe-top` in `apps/mobile/src/features/map/ListButton.vue` and `SearchBar.vue` instead of padding the search bar; found during the Android check (T017), where the list button sat under the status bar and could not be tapped; test first in `apps/mobile/tests/e2e/layout.spec.ts`
 - [X] T181 Make the back button (Android's, and the browser's) close an open drawer before it leaves the screen: `apps/mobile/src/lib/back-closes.ts` adds a history step when a drawer opens and removes it when the drawer closes another way, used by `apps/mobile/src/components/ui/drawer/Drawer.vue`; found during the Android check (T017); test first in `apps/mobile/tests/unit/back-closes.test.ts` and `apps/mobile/tests/e2e/locations-list.spec.ts`
 - [X] T182 Turn on the Content Security Policy for the native window in `apps/mobile/src-tauri/tauri.conf.json`: the app's own scripts and files, the API, photo storage, and the map tiles only, closing the open item from the security review (research.md section 9); test first in `apps/mobile/tests/unit/csp.test.ts`, then check the app on the Android emulator with no policy violations
+- [X] T183 Protect `main` and `staging` on GitHub (pull request only, the three CI checks passing, branch up to date, admins included, linear history, no force-push or deletion), and say so in `README.md` and `.claude/skills/release-pr/SKILL.md`
 
 ---
 

@@ -204,6 +204,9 @@ iOS needs a Mac with Xcode, and none of it has been tried:
   it, also through a pull request. A release branch is cut from `main`, takes the chosen commits from
   `staging` as cherry-picks, and is named after its version, for example `release/v1.2.0`. It is kept
   after the release as the record of what shipped. `main` is not merged back into `staging`.
+- GitHub enforces this on `main` and `staging`: changes arrive only through a pull request whose three CI
+  checks pass and whose branch is up to date with its target, with no exceptions for admins. So a pull
+  request that falls behind is rebased, and CI runs again, before it merges.
 - Commit messages follow `<Type>: <Imperative description>`.
 - Write the test first, watch it fail, then write the code.
 
