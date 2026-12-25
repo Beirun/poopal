@@ -1,46 +1,48 @@
 #!/usr/bin/env bash
-# One command each to start, stop, and reset the development environment (FR-077, FR-079).
-#   pnpm env:up      start Postgres, storage, Mailpit, and the API
-#   pnpm env:down    stop everything (data stays in Docker volumes)
-#   pnpm env:reset   drop all data, start fresh, run migrations and the seed
+# Start, stop, and reset the development stack (FR-077, FR-079). Needs only Docker, so it works without Node or
+# pnpm on your machine: run it as `bash scripts/env.sh <command>` or, with pnpm, `pnpm env:<command>`.
+#
+#   up [service...]      start everything (or the named services and what they need), and wait until it is ready
+#   down                 stop everything. Data stays in Docker volumes
+#   reset [service...]   delete all data, then start again: migrations and the sample data load on the way up
+#
+# `docker compose up -d` does the same as `up`. This script adds the wait and prints the addresses.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-wait_for_storage() {
-  echo "Waiting for storage..."
-  for _ in $(seq 1 60); do
-    if curl -fsS -o /dev/null http://localhost:9000/minio/health/live 2>/dev/null; then return 0; fi
-    sleep 1
-  done
-  echo "Storage did not become ready." >&2
-  exit 1
+addresses() {
+  echo "App:             http://localhost:${WEB_PORT:-1420}"
+  echo "API:             http://localhost:${API_PORT:-8787}"
+  echo "Mailpit:         http://localhost:${MAILPIT_PORT:-8025}"
+  echo "Storage console: http://localhost:${S3_CONSOLE_PORT:-9001}"
 }
 
-prepare() {
-  docker compose up -d --wait postgres mailpit s3
-  wait_for_storage
-  pnpm --filter @poopal/api run --if-present bucket:create
-  if [ -d apps/api/drizzle ]; then pnpm --filter @poopal/api run db:migrate; fi
-}
+# Ports moved in .env should show up in the printed addresses too.
+if [ -f .env ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . ./.env
+  set +a
+fi
 
-case "${1:-}" in
+command="${1:-}"
+shift || true
+case "$command" in
   up)
-    prepare
-    docker compose up -d api
-    echo "Environment is up. API: http://localhost:8787  Mailpit: http://localhost:8025  Storage console: http://localhost:9001"
+    docker compose up -d --build --wait "$@"
+    addresses
     ;;
   down)
     docker compose down
     ;;
   reset)
     docker compose down -v
-    prepare
-    pnpm --filter @poopal/api run --if-present seed
-    docker compose up -d api
-    echo "Environment was reset and seeded."
+    docker compose up -d --build --wait "$@"
+    echo "The stack was reset and the sample data loaded."
+    addresses
     ;;
   *)
-    echo "usage: scripts/env.sh up|down|reset" >&2
+    echo "usage: scripts/env.sh up|down|reset [service...]" >&2
     exit 2
     ;;
 esac

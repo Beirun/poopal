@@ -63,10 +63,11 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Start services (same Compose file as development)
+      # Same Compose file as development. The API and what it needs, without the app's dev server.
+      - name: Start services
         run: |
           cp .env.example .env
-          pnpm env:reset
+          pnpm env:reset api
       - run: pnpm test:integration
       - name: Show service logs on failure
         if: failure()

@@ -8,7 +8,9 @@ node_modules
 !.env.example
 *.log
 coverage
-apps/mobile
+# Only the app's manifest goes into an image; its source is mounted at run time.
+apps/mobile/*
+!apps/mobile/package.json
 specs
 .specify
 .claude
