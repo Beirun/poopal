@@ -249,6 +249,9 @@ development dependencies, since it only scaffolds components and does not ship i
 
 ## 9. Open items that do not block design
 
+The launch items below have options, a recommendation, and a place for the owner and date in
+[launch-decisions.md](./launch-decisions.md).
+
 - **Map data credit**: shown in an About section on the Settings screen, since the map itself shows no credit label. It uses the wording and links the map style declares. Before launch, check each provider's current attribution terms, and revisit this if the tile provider changes (see the production map tiles item).
 - **Production map tiles**: the CARTO default is fine for development, but its terms limit commercial use. Pick OpenFreeMap, a paid tile host, or self-hosted PMTiles before launch.
 - **Production geocoding**: replace public Nominatim with a self-hosted instance or a paid provider before launch.
