@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries)
+**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries); 2026-12-25 (one command starts the whole development stack, the app included)
 
 **Status**: Draft
 
@@ -15,6 +15,8 @@
 **Update 2**: "update the spec to have an admin account. the admin account will be the one to approve the suggestions of the added locations. instead of the upvote downvote, there will be a check and x button. check mean approve, and x means disapprove. when clicking either one, a confirmation dialog will open to proceed or cancel. the dialog also includes a countdown progress bar that cancels when it runs out, 10 seconds. the dashboard will also be different, instead of the usual poop logs, it will be analytics of users registered linechart, count of daily users, count of new users today, a bar chart of users logged in or has used the app per day, per month, per year. a total locations, a number of current suggested locations."
 
 **Update 3**: "in the dashboard, there's a Log new Entry button that adds a new log. this will use a drawer that appears from the bottom, in that drawer, the user will be prompted to where. it's either Home, Unpinned Location, or a the nearest pinned location. the Home and Unpinned Location are not linked to the locations. they are treated as somewhat placeholders if the user cant find the correct location. the Home and Unpinned Location are always the first 2 in the list. this drawer is similar to suggestions location drawer, but it shows the list of nearest locations instead. there will be a Save entry button in the bottom, full width. and if the user selects the Unpinned Location, after saving the entry, a dialog will appear to either add and pin a location. if Add, then it will redirect to the add button in the maps tab. if No Thanks, then it will just close."
+
+**Update 4**: "lets modify the spec for the docker. let's make it similar to [another project of ours] where one docker compose up runs all services"
 
 ## Clarifications
 
@@ -271,6 +273,9 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - Sign-in fails because of wrong credentials: a clear error is shown and local entries are untouched.
 - A user deletes their entries at a toilet one by one: the icon turns gray, and N goes down by one, only when the last one is gone. The count never goes below zero or counts one user twice.
 - The admin taps check or X repeatedly: only one dialog opens at a time.
+- A port the development stack needs is already in use on the developer's machine: the stack does not start that service and says which port is taken. The developer moves it with one setting and starts again (FR-082).
+- Docker is installed but not running when the developer starts the stack: the command fails with Docker's own message, and nothing is half-created.
+- The developer starts the stack again while it is already running: services that are up stay up with their data, and only what changed is rebuilt.
 
 ## Requirements *(mandatory)*
 
@@ -387,10 +392,13 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 
 **Development environment**
 
-- **FR-077**: A developer MUST be able to start every supporting service the app needs during development (the shared database and any backend services) with one command, using Docker, without installing those services by hand.
-- **FR-078**: The development environment MUST start with the database set up and filled with sample data: a test regular account, a test admin account, a handful of approved toilet locations, and several pending suggestions, so every screen can be tried right away.
-- **FR-079**: A developer MUST be able to stop the environment with one command and reset it to the sample-data state with one command.
-- **FR-080**: The steps to start, stop, and reset the environment MUST be written down in the project's README.
+- **FR-077**: A developer MUST be able to start the whole development stack with one standard Docker Compose command run from the repository root (`docker compose up`). The stack is every service the app needs (the shared database, file storage, the email catcher, and the backend) plus the app itself running in a browser. Docker MUST be the only thing the developer installs to run and try the app this way.
+- **FR-078**: The first start, and the first start after a reset, MUST prepare everything without further commands: create the database structure, create the storage the photos go in, and load the sample data (a test regular account, a test admin account, a handful of approved toilet locations, and several pending suggestions), so every screen can be tried right away. Later starts MUST keep the developer's data and MUST NOT load the sample data again over it.
+- **FR-079**: A developer MUST be able to stop the stack with one command, keeping its data, and reset it to the sample-data state with one command.
+- **FR-080**: The steps to start, stop, and reset the stack, the address of each service, and the sample accounts MUST be written down in the project's README.
+- **FR-081**: While the stack runs, a change the developer saves to the app or the backend MUST show up without restarting the stack: the app reloads in the browser, and the backend restarts on its own.
+- **FR-082**: Every port the stack publishes on the developer's machine MUST have a default that can be changed with one setting, without editing the stack definition, so a port another program already uses does not stop the stack from starting.
+- **FR-083**: The stack MUST start services in order and wait for each one to be ready before starting the ones that need it, and it MUST report a failed preparation step (for example, the database structure could not be created) instead of starting the app against a half-prepared environment.
 
 ### Key Entities
 
@@ -414,7 +422,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **SC-008**: The map keeps at least 30 frames per second while panning and zooming with 5,000 saved locations in the loaded area, and shows markers within 1 second of becoming visible.
 - **SC-009**: Every screen is fully usable on a 360 pixel wide phone display without sideways scrolling.
 - **SC-010**: The calendar and chart match the history exactly for the same period, with zero mismatched counts.
-- **SC-011**: A developer who has Docker installed can go from a fresh checkout to a running development environment with sample data in under 10 minutes, not counting the time to download images, by running one command.
+- **SC-011**: A developer who has only Docker installed can go from a fresh checkout to the app open in a browser, signed in with a sample account and showing the sample data, in under 10 minutes, not counting the time to download images, by running one command.
 - **SC-012**: An admin can review and decide a pending suggestion in under 30 seconds from opening the locations list, including the confirmation step.
 - **SC-013**: 100% of approvals and disapprovals require a confirmation, and 0 decisions are applied when the dialog is cancelled or its 10 second countdown runs out.
 - **SC-014**: Every figure and chart on the admin Dashboard matches the underlying records exactly, with zero mismatched counts.
@@ -459,7 +467,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - A password reset link works once and is valid for 1 hour. Email verification at sign-up is out of scope for this version.
 - Photos are limited in number and size per location. The default is up to 5 photos per location.
 - Dark mode is a manual switch. Following the device's appearance setting automatically is out of scope.
-- Docker (with Docker Compose) is the standard way to run the supporting services during development. The native app shell and its mobile toolchains run on the developer's own machine, since they need the host's windowing system and device tools. The local on-device database also runs inside the app and needs no container.
+- Docker (with Docker Compose) is the standard way to run the development stack, following the pattern of an existing team project: one `docker compose up` starts every service and the app in a browser. The native app shell (desktop window, Android, iOS) and its mobile toolchains still run on the developer's own machine, since they need the host's windowing system and device tools, and they connect to the same stack. Running the automated tests also needs the project's toolchain on the machine, since tests are a developer task beyond trying the app. The local on-device database runs inside the app and needs no container.
 - Docker covers local development only. How the app and its services are hosted in production is decided later.
 - The Map, the locations list, the admin Dashboard, and all other shared data need a network connection. Only the tracking Dashboard works offline, for signed-out users and for signed-in users, whose entries are sent to the account once the network returns.
 - Translations into other languages, push notifications, editing a location after it is added, reversing a decision, and reporting or removing other users' locations are out of scope for this version.
