@@ -46,6 +46,12 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 - **Decision**: SQLite through the official Tauri SQL plugin (`tauri-plugin-sql` with the `sqlite` feature, JS package `@tauri-apps/plugin-sql`). Migrations run from JavaScript through the same `SqlExecutor` the tests use (section 2.2), so the SQL under test is the SQL that ships. Capabilities `sql:default` and `sql:allow-execute` are granted.
 - **Rationale**: Fixed by the request. The plugin is official and lists Android and iOS. The docs page does not state a support level for mobile, so a spike on a real Android device is the first task for this area.
 - **Alternatives**: IndexedDB or `localStorage` (rejected, the request names SQLite and the data is relational).
+- **Android check (T017, 2026-12-25)**: a debug build ran on an Android 36 emulator (x86_64, Google APIs image, Pixel 7 profile), built with NDK r29 and pointed at the Docker stack through `http://10.0.2.2:8787`. No spike code was needed: the real app was the test.
+  - **SQL plugin:** the Dashboard read and wrote entries, and an entry survived a restart. `poopal.db` sits in the app's data folder.
+  - **Store plugin:** the session survived a restart (`session.json`).
+  - **Geolocation plugin:** the permission prompt offered precise and approximate. A low-accuracy request never answered on the emulator, because Android serves it from network location only, so the app now asks for high accuracy (T179).
+  - **Network and CORS:** sign-in, the carry-over of signed-out entries, sync, the map, place search, and a suggestion with a photo all worked against the API from the `http://tauri.localhost` origin. Debug builds allow plain HTTP through the template's `usesCleartextTraffic` setting, and release builds do not, so no separate network security file was added.
+  - **Android project:** `apps/mobile/src-tauri/gen/android` is committed, with the coarse and fine location permissions and the GPS `uses-feature` (not required) in the manifest. iOS (`pnpm tauri ios init`, `NSLocationWhenInUseUsageDescription`) still needs a Mac.
 
 ### 2.2 Keeping tests honest
 
@@ -243,6 +249,9 @@ development dependencies, since it only scaffolds components and does not ship i
 
 ## 9. Open items that do not block design
 
+The launch items below have options, a recommendation, and a place for the owner and date in
+[launch-decisions.md](./launch-decisions.md).
+
 - **Map data credit**: shown in an About section on the Settings screen, since the map itself shows no credit label. It uses the wording and links the map style declares. Before launch, check each provider's current attribution terms, and revisit this if the tile provider changes (see the production map tiles item).
 - **Production map tiles**: the CARTO default is fine for development, but its terms limit commercial use. Pick OpenFreeMap, a paid tile host, or self-hosted PMTiles before launch.
 - **Production geocoding**: replace public Nominatim with a self-hosted instance or a paid provider before launch.
@@ -265,7 +274,7 @@ What was checked, and what was found.
 - **Secrets in the repository.** Only `.env.example` is tracked, and it holds development values. A search of the working tree and of the history for private keys and cloud key patterns found none.
 - **Dependencies.** `pnpm audit --prod` reported 16 findings (4 high), all through the `shadcn-vue` command line tool, which was listed as a runtime dependency of the app. It is now a development dependency, and the audit reports one moderate finding, `esbuild` inside `better-auth`'s `drizzle-kit`, a build tool that does not ship in the app.
 - **Tauri capabilities.** The main window has `core:default`, `sql:default`, `sql:allow-execute`, and `store:default`, plus three geolocation permissions on mobile. Each is used: the SQL plugin runs the device database, the store keeps the session token, and geolocation finds nearby toilets. `sql:allow-execute` lets the web view run any statement on the device database, which holds only that user's own entries. There is no file system, shell, HTTP, or dialog permission.
-- **Open: Content Security Policy.** `tauri.conf.json` sets `csp: null`, which is not least privilege. A policy should allow only the app itself, the API address, the map tile host, the photo storage host, `blob:` for the map's worker, and `wasm-unsafe-eval` for the browser build of SQLite. It was not turned on because a wrong policy breaks the native app silently, and the native builds are not yet verified (T156). Turn it on together with that check.
+- **Content Security Policy (T182, 2026-12-25).** The native window now has a policy in `tauri.conf.json`: scripts only from the app itself (Tauri hashes the inline theme script in `index.html` when it builds), styles from the app plus inline styles (Vue, Motion, and MapLibre set them), connections only to Tauri's IPC, the API (port 8787), photo storage (port 9000), and the map tiles (`*.cartocdn.com`), images from those plus `data:` and `blob:` (photo previews), the map worker only from the app's own files, and no plugins, foreign base URLs, or foreign form targets. The ports match any host so the emulator and a phone on the network both work in development. `wasm-unsafe-eval` is not needed: the native app uses the SQL plugin, and the WebAssembly SQLite runs only in the browser build, which this policy does not cover. A debug build on the Android emulator ran a reload, the map, both drawers, sign-in, sync, and a suggestion with a photo with no violations. `devCsp` is off, so `tauri dev` keeps Vite's live reload. Production adds its own API, storage, and tile hosts once those are chosen (launch-decisions.md).
 
 ## Sources
 

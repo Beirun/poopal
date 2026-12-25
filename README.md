@@ -158,16 +158,55 @@ The open launch decisions (map tiles, geocoder, hosting, email provider) are lis
 
 ## Native builds
 
-The browser build is what the automated tests run against. The Rust side of the Tauri shell passes
-`pnpm lint:rust` in CI, but the desktop and Android builds have not been run on a device or emulator yet: the SQL plugin, geolocation,
-the token store, the photo picker, and the touch behavior still need checking on Android. iOS needs a Mac
-with Xcode and has not been tried.
+Android was checked on 2026-12-25 with a debug build on an Android 36 emulator (x86_64, Pixel 7 profile).
+The device database, the session store, location, the photo picker, the map, sign-in, and sync all work,
+and back closes an open drawer before it leaves the screen. `research.md` section 2.1 has the details.
+
+To build a debug APK and install it on a running emulator:
+
+```bash
+export ANDROID_HOME=$HOME/Android/Sdk ANDROID_SDK_ROOT=$HOME/Android/Sdk   # both must name the same SDK
+export NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865
+cd apps/mobile
+VITE_API_BASE_URL=http://10.0.2.2:8787 pnpm tauri android build --debug --apk --target x86_64
+adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+```
+
+- Gradle stops with "different paths to the SDK" when `ANDROID_HOME` and `ANDROID_SDK_ROOT` differ.
+- For photos, start the stack with `S3_PUBLIC_ENDPOINT=http://10.0.2.2:9000` (see the section above), or
+  upload links point at the emulator itself.
+- The emulator's fake position reaches only its GPS. Send it with `adb emu geo fix <longitude> <latitude>`
+  while the app is asking for a position.
+- A debug APK is about 170 MB, because nothing is optimized.
+
+Not checked yet:
+
+- A real Android phone.
+- `pnpm dev:android` (live reload on a device) and the desktop window (`pnpm dev:tauri`).
+- Release builds: a signing key, a version code that follows the release tags (`tauri.conf.json` still says
+  0.1.0), and the production hosts in the Content Security Policy, which today allows only the development
+  API and storage ports and the CARTO tiles (`research.md` section 9).
+
+iOS needs a Mac with Xcode, and none of it has been tried:
+
+- Run `pnpm tauri ios init` and add `NSLocationWhenInUseUsageDescription` to `Info.plist`.
+- Check the same list on an iPhone simulator: the device database, the session store, location, the photo
+  picker, the controls clearing the notch and the home indicator, and the edge-swipe back gesture with a
+  drawer open.
+- Set up App Store signing.
 
 ## Working on this repository
 
 - Branches start from `staging` and are named `<type>/<task-###>`, for example `chore/task-012`.
-  Each task is one pull request into `staging`, merged with squash and merge after CI passes.
-  `main` is production, and only release and hotfix branches reach it, also through a pull request.
+  Each task is one pull request into `staging`, merged with squash and merge after CI passes, and the
+  branch is deleted once it merges.
+- `main` is production and always holds the latest release. Only release and hotfix branches reach
+  it, also through a pull request. A release branch is cut from `main`, takes the chosen commits from
+  `staging` as cherry-picks, and is named after its version, for example `release/v1.2.0`. It is kept
+  after the release as the record of what shipped. `main` is not merged back into `staging`.
+- GitHub enforces this on `main` and `staging`: changes arrive only through a pull request whose three CI
+  checks pass and whose branch is up to date with its target, with no exceptions for admins. So a pull
+  request that falls behind is rebased, and CI runs again, before it merges.
 - Commit messages follow `<Type>: <Imperative description>`.
 - Write the test first, watch it fail, then write the code.
 
