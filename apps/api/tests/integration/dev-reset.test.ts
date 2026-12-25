@@ -141,6 +141,8 @@ describe('in production', () => {
     )
     vi.stubEnv('S3_ACCESS_KEY', 'production-test-key')
     vi.stubEnv('S3_SECRET_KEY', 'production-test-secret-value')
+    // Production also refuses the public Nominatim service (T186). Nothing here calls the geocoder.
+    vi.stubEnv('GEOCODER_URL', 'https://geocoder.production-test.invalid')
     try {
       const { buildApp: buildForProduction } = await import('../../src/app')
       const res = await buildForProduction().request('http://localhost/dev/reset-suggestions', {

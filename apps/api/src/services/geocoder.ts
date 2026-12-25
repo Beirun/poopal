@@ -94,16 +94,22 @@ interface NominatimItem {
   lon: string
 }
 
-/** The public Nominatim service. It needs a User-Agent that names the app, never a library default. */
+/**
+ * A service that speaks the Nominatim API: the public Nominatim (development only), LocationIQ, or a
+ * self-hosted Nominatim. It needs a User-Agent that names the app, never a library default. LocationIQ also
+ * needs its key, sent as `key=`.
+ */
 export function createNominatimProvider(options: {
   baseUrl?: string
+  key?: string
   userAgent: string
   fetchImpl?: typeof fetch
 }): GeocodeProvider {
-  const base = options.baseUrl ?? 'https://nominatim.openstreetmap.org'
+  const base = (options.baseUrl ?? 'https://nominatim.openstreetmap.org').replace(/\/+$/, '')
   const doFetch = options.fetchImpl ?? fetch
+  const withKey = options.key ? `&key=${encodeURIComponent(options.key)}` : ''
   const get = async <T>(path: string): Promise<T> => {
-    const response = await doFetch(`${base}${path}`, {
+    const response = await doFetch(`${base}${path}${withKey}`, {
       headers: { 'user-agent': options.userAgent, accept: 'application/json' },
     })
     if (!response.ok) throw new Error(`Geocoder answered ${response.status}`)
@@ -134,5 +140,9 @@ let shared: Geocoder | null = null
 /** The geocoder the running server uses. */
 export const defaultGeocoder = (): Geocoder =>
   (shared ??= createGeocoder({
-    provider: createNominatimProvider({ userAgent: config.geocoderUserAgent }),
+    provider: createNominatimProvider({
+      baseUrl: config.geocoder.url,
+      key: config.geocoder.key,
+      userAgent: config.geocoder.userAgent,
+    }),
   }))
