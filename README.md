@@ -3,7 +3,7 @@
 A mobile-first poop tracker and toilet finder. A Tauri 2 shell wraps a Vue 3 app. A small Hono API
 with PostgreSQL holds the shared data. The design lives in
 [`specs/001-poop-tracker-toilet-finder/`](specs/001-poop-tracker-toilet-finder/): the spec, plan,
-research, data model, contracts, and tasks.
+research, data model, contracts, and tasks. [`ARCHITECTURE.md`](ARCHITECTURE.md) gives the overview.
 
 ## What it does
 
@@ -168,6 +168,8 @@ with Xcode and has not been tried.
 - Branches start from `staging` and are named `<type>/<task-###>`, for example `chore/task-012`.
   Each task is one pull request into `staging`, merged with squash and merge after CI passes.
   `main` is production, and only release and hotfix branches reach it, also through a pull request.
-- Commit messages follow `<Type>: <Imperative description>`. See the constitution in
-  `.specify/memory/constitution.md`.
+- Commit messages follow `<Type>: <Imperative description>`.
 - Write the test first, watch it fail, then write the code.
+
+The full rules are in [`CONSTITUTION.md`](CONSTITUTION.md). How the app, the API, and the development stack
+fit together is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
