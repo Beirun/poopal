@@ -140,16 +140,17 @@ CI runs the same checks on every pull request, and again on `main` after a relea
 The API refuses to start with `NODE_ENV=production` unless these are set to real values. The development
 ones are published in `docker-compose.yml`, so they are rejected on purpose.
 
-| Variable                                         | What it is                                                                    |
-| ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `AUTH_SECRET`                                    | At least 32 random characters. Signs sessions                                 |
-| `DATABASE_URL`                                   | The PostgreSQL address (with PostGIS)                                         |
-| `S3_ACCESS_KEY`, `S3_SECRET_KEY`                 | Credentials for the photo storage                                             |
-| `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_BUCKET` | Where photos are stored, and the address a phone reaches them at              |
-| `API_BASE_URL`                                   | The public address of the API. Reset emails link to it                        |
-| `ALLOWED_ORIGINS`                                | Comma separated list of origins that may call the API. Nothing else gets CORS |
-| `SMTP_HOST`, `SMTP_PORT`                         | The mail server that sends reset emails                                       |
-| `RATE_LIMIT`                                     | `on` or `off`. Left out, it is on in production and off otherwise             |
+| Variable                                         | What it is                                                                                                                                             |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AUTH_SECRET`                                    | At least 32 random characters. Signs sessions                                                                                                          |
+| `DATABASE_URL`                                   | The PostgreSQL address (with PostGIS)                                                                                                                  |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY`                 | Credentials for the photo storage                                                                                                                      |
+| `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_BUCKET` | Where photos are stored, and the address a phone reaches them at                                                                                       |
+| `API_BASE_URL`                                   | The public address of the API. Reset emails link to it                                                                                                 |
+| `ALLOWED_ORIGINS`                                | Comma separated list of origins that may call the API. Nothing else gets CORS                                                                          |
+| `SMTP_HOST`, `SMTP_PORT`                         | The mail server that sends reset emails                                                                                                                |
+| `GEOCODER_URL`, `GEOCODER_KEY`                   | Place search. A Nominatim-compatible service such as LocationIQ (`https://us1.locationiq.com/v1`) and its key. The public Nominatim service is refused |
+| `RATE_LIMIT`                                     | `on` or `off`. Left out, it is on in production and off otherwise                                                                                      |
 
 The development reset route (`/dev/reset-suggestions`) is never mounted in production. Rate limits are kept in
 the memory of each API instance, so with more than one instance the real limit is that many times higher.

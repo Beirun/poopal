@@ -3,6 +3,7 @@ import { z } from 'zod'
 const DEV_SECRET = 'dev-only-secret-change-me-dev-only-secret-change-me'
 const DEV_DATABASE = 'postgres://poopal:poopal@localhost:5433/poopal'
 const DEV_S3_KEYS = { access: 'poopaladmin', secret: 'poopaladmin123' }
+const PUBLIC_NOMINATIM = 'https://nominatim.openstreetmap.org'
 
 const list = (value: string) =>
   value
@@ -31,6 +32,10 @@ const EnvSchema = z
     S3_BUCKET: z.string().default('poopal-photos'),
     AUTH_SECRET: z.string().default(DEV_SECRET),
     GEOCODER_USER_AGENT: z.string().default('Poopal/0.1 (+https://github.com/Beirun/poopal)'),
+    /** A Nominatim-compatible service: LocationIQ (`https://us1.locationiq.com/v1`) or a self-hosted Nominatim. */
+    GEOCODER_URL: z.string().default(PUBLIC_NOMINATIM),
+    /** Sent as `key=`, as LocationIQ expects. A self-hosted Nominatim needs none. */
+    GEOCODER_KEY: z.string().optional(),
     LOG_LEVEL: z.string().optional(),
     /** `on` or `off`. Left out, it follows production. */
     RATE_LIMIT: z.enum(['on', 'off']).optional(),
@@ -58,6 +63,17 @@ const EnvSchema = z
     message: 'S3_SECRET_KEY must be set in production',
     path: ['S3_SECRET_KEY'],
   })
+  // The public Nominatim service is for light use, and its rules do not allow an app's traffic
+  // (launch-decisions.md, decision 2).
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' || env.GEOCODER_URL.replace(/\/+$/, '') !== PUBLIC_NOMINATIM,
+    {
+      message:
+        'GEOCODER_URL must name a geocoder other than the public Nominatim service in production',
+      path: ['GEOCODER_URL'],
+    },
+  )
 
 export function loadConfig(env: Record<string, string | undefined>) {
   const e = EnvSchema.parse(env)
@@ -78,8 +94,12 @@ export function loadConfig(env: Record<string, string | undefined>) {
       bucket: e.S3_BUCKET,
     },
     authSecret: e.AUTH_SECRET,
-    /** Names the app to the geocoding service, which refuses library default agents. */
-    geocoderUserAgent: e.GEOCODER_USER_AGENT,
+    geocoder: {
+      url: e.GEOCODER_URL,
+      key: e.GEOCODER_KEY,
+      /** Names the app to the geocoding service, which refuses library default agents. */
+      userAgent: e.GEOCODER_USER_AGENT,
+    },
     logLevel: e.LOG_LEVEL,
     rateLimit: {
       enabled: e.RATE_LIMIT ? e.RATE_LIMIT === 'on' : e.NODE_ENV === 'production',
