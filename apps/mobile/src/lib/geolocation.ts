@@ -28,16 +28,40 @@ export function readBrowserPosition(
   })
 }
 
-async function readDevicePosition(): Promise<Position | null> {
+/** The parts of `@tauri-apps/plugin-geolocation` the app uses, so tests can pass a fake. */
+export interface GeolocationPlugin {
+  checkPermissions(): Promise<{ location: PermissionState | 'prompt-with-rationale' }>
+  requestPermissions(
+    kinds: ['location'],
+  ): Promise<{ location: PermissionState | 'prompt-with-rationale' }>
+  getCurrentPosition(options: {
+    enableHighAccuracy: boolean
+    timeout: number
+    maximumAge: number
+  }): Promise<{ coords: { latitude: number; longitude: number } }>
+}
+
+type PermissionState = 'granted' | 'denied' | 'prompt'
+
+const loadPlugin = () =>
+  import('@tauri-apps/plugin-geolocation') as unknown as Promise<GeolocationPlugin>
+
+/** The phone's position through the Tauri geolocation plugin, or null when it is refused or unavailable. */
+export async function readDevicePosition(
+  load: () => Promise<GeolocationPlugin> = loadPlugin,
+): Promise<Position | null> {
   try {
-    const plugin = await import('@tauri-apps/plugin-geolocation')
+    const plugin = await load()
     let permissions = await plugin.checkPermissions()
     if (permissions.location === 'prompt' || permissions.location === 'prompt-with-rationale') {
       permissions = await plugin.requestPermissions(['location'])
     }
     if (permissions.location !== 'granted') return null
+    // High accuracy, because a low-accuracy request on Android asks only for network location (Wi-Fi and cell
+    // towers). Without a network fix it never answers, even when GPS has one. High accuracy still uses the
+    // network when it is there, so it is not slower on a phone that has it. It is one reading, not tracking.
     const position = await plugin.getCurrentPosition({
-      enableHighAccuracy: false,
+      enableHighAccuracy: true,
       timeout: 10_000,
       maximumAge: 60_000,
     })

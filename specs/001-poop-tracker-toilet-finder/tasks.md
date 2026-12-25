@@ -395,6 +395,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T176 Release v1.0.1, a patch: a `release/task-176` branch from `staging` carrying the one-command development stack (T174), its spec change (T173), `CONSTITUTION.md` and `ARCHITECTURE.md` (T175), and the release skill's merge and tag steps (T172), opened as a pull request to `main`; after the merge, tag `v1.0.1` and merge `main` back into `staging`
 - [X] T177 Merge `main` back into `staging` after v1.0.1 with a merge commit on its own branch (`chore/task-177`), then fast-forward `staging` to it
 - [X] T178 Change the release flow in `CONSTITUTION.md` (v1.6.0), `README.md`, and `.claude/skills/release-pr/SKILL.md`: a release branch `release/vX.Y.Z` is cut from `main` (the latest release) and takes the chosen `staging` commits as cherry-picks, `main` is no longer merged back into `staging`, task branches are deleted once they merge into `staging`, and release branches are kept
+- [X] T179 Ask the geolocation plugin for a high-accuracy position in `apps/mobile/src/lib/geolocation.ts`, so a phone with GPS but no network location (and the Android emulator) still finds nearby toilets; found during the Android check (T017); test first in `apps/mobile/tests/unit/network-geolocation.test.ts`
 
 ---
 
