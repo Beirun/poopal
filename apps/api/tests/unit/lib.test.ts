@@ -10,6 +10,20 @@ describe('loadConfig', () => {
     expect(config.databaseUrl).toBe('postgres://poopal:poopal@localhost:5433/poopal')
     expect(config.allowedOrigins).toContain('tauri://localhost')
     expect(config.s3.publicEndpoint).toBe(config.s3.endpoint)
+    expect(config.geocoder).toEqual({
+      url: 'https://nominatim.openstreetmap.org',
+      key: undefined,
+      userAgent: expect.stringMatching(/^Poopal\//),
+    })
+  })
+
+  test('reads the geocoder address and key (T186)', () => {
+    const config = loadConfig({
+      GEOCODER_URL: 'https://us1.locationiq.com/v1',
+      GEOCODER_KEY: 'pk.test-key',
+    })
+    expect(config.geocoder.url).toBe('https://us1.locationiq.com/v1')
+    expect(config.geocoder.key).toBe('pk.test-key')
   })
 
   test('reads overrides and splits the origin list', () => {
@@ -29,6 +43,7 @@ describe('loadConfig', () => {
     DATABASE_URL: 'postgres://app:strong@db.internal:5432/poopal',
     S3_ACCESS_KEY: 'prod-access-key',
     S3_SECRET_KEY: 'prod-secret-key-with-length',
+    GEOCODER_URL: 'https://us1.locationiq.com/v1',
   }
 
   test('refuses the development secret in production', () => {
@@ -49,6 +64,16 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...production, S3_SECRET_KEY: 'poopaladmin123' })).toThrow(
       /S3_SECRET_KEY/,
     )
+  })
+
+  // The public Nominatim service's rules do not allow an app's traffic (launch-decisions.md, 2).
+  test('refuses the public Nominatim service in production', () => {
+    const without = { ...production } as Record<string, string | undefined>
+    delete without.GEOCODER_URL
+    expect(() => loadConfig(without)).toThrow(/GEOCODER_URL/)
+    expect(() =>
+      loadConfig({ ...production, GEOCODER_URL: 'https://nominatim.openstreetmap.org/' }),
+    ).toThrow(/GEOCODER_URL/)
   })
 
   test('development keeps working with the defaults', () => {
