@@ -10,7 +10,7 @@ const emit = defineEmits<{ submit: [] }>()
 </script>
 
 <template>
-  <!-- A floating pill with the search icon at its right, inside. It searches on submit, never as you type.
+  <!-- A floating pill with the search icon at its right, inside, below a phone's status bar (`--safe-top`). It searches on submit, never as you type.
        While a toilet is being added it slides up and out, and cannot be tapped or tabbed to (FR-040). -->
   <motion.form
     data-testid="search-bar"
@@ -20,7 +20,7 @@ const emit = defineEmits<{ submit: [] }>()
     :animate="{ y: hidden ? -120 : 0, opacity: hidden ? 0 : 1 }"
     :initial="false"
     :transition="TRANSITION(DURATION.base)"
-    class="pt-safe absolute top-4 right-4 left-20 z-30 flex items-center gap-2 rounded-full border bg-background/95 px-4 shadow-lg backdrop-blur"
+    class="absolute top-[calc(1rem+var(--safe-top))] right-4 left-20 z-30 flex items-center gap-2 rounded-full border bg-background/95 px-4 shadow-lg backdrop-blur"
     :class="hidden ? 'pointer-events-none' : ''"
     role="search"
     @submit.prevent="emit('submit')"
