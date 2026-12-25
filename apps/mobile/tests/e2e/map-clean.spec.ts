@@ -26,3 +26,35 @@ test('the map can still be zoomed with the code that pinch and scroll use', asyn
   const after = await page.evaluate(() => window.__poopal!.map()!.zoom())
   expect(after).not.toBe(before)
 })
+
+// The map's look is openstreetmap-style, bundled in the app (T184): its icons load from the app, its tiles and
+// fonts from OpenFreeMap, and nothing from GitHub or CARTO, in the light and the dark theme.
+for (const theme of ['light', 'dark'] as const) {
+  test(`the ${theme} map loads its bundled style and OpenFreeMap tiles, and nothing from GitHub or CARTO`, async ({
+    page,
+  }) => {
+    const requested: string[] = []
+    page.on('request', (r) => requested.push(r.url()))
+    const failed: string[] = []
+    page.on('requestfailed', (r) => failed.push(r.url()))
+    await page.addInitScript((dark) => {
+      try {
+        localStorage.setItem('poopal.dark', dark ? '1' : '0')
+      } catch {}
+    }, theme === 'dark')
+    await page.goto('/#/map?pos=14.5995,120.9842')
+    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+    await expect
+      .poll(() => requested.filter((u) => u.startsWith('https://tiles.openfreemap.org/')).length, {
+        timeout: 20_000,
+      })
+      .toBeGreaterThan(0)
+    await expect
+      .poll(() => requested.some((u) => u.includes(`/map/sprites/roadmap-${theme}`)), {
+        timeout: 20_000,
+      })
+      .toBe(true)
+    expect(requested.filter((u) => /raw\.githubusercontent\.com|cartocdn\.com/.test(u))).toEqual([])
+    expect(failed.filter((u) => u.includes('/map/sprites/'))).toEqual([])
+  })
+}
