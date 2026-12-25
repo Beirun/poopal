@@ -46,6 +46,12 @@ No `NEEDS CLARIFICATION` items remain. The last section lists items that are ope
 - **Decision**: SQLite through the official Tauri SQL plugin (`tauri-plugin-sql` with the `sqlite` feature, JS package `@tauri-apps/plugin-sql`). Migrations run from JavaScript through the same `SqlExecutor` the tests use (section 2.2), so the SQL under test is the SQL that ships. Capabilities `sql:default` and `sql:allow-execute` are granted.
 - **Rationale**: Fixed by the request. The plugin is official and lists Android and iOS. The docs page does not state a support level for mobile, so a spike on a real Android device is the first task for this area.
 - **Alternatives**: IndexedDB or `localStorage` (rejected, the request names SQLite and the data is relational).
+- **Android check (T017, 2026-12-25)**: a debug build ran on an Android 36 emulator (x86_64, Google APIs image, Pixel 7 profile), built with NDK r29 and pointed at the Docker stack through `http://10.0.2.2:8787`. No spike code was needed: the real app was the test.
+  - **SQL plugin:** the Dashboard read and wrote entries, and an entry survived a restart. `poopal.db` sits in the app's data folder.
+  - **Store plugin:** the session survived a restart (`session.json`).
+  - **Geolocation plugin:** the permission prompt offered precise and approximate. A low-accuracy request never answered on the emulator, because Android serves it from network location only, so the app now asks for high accuracy (T179).
+  - **Network and CORS:** sign-in, the carry-over of signed-out entries, sync, the map, place search, and a suggestion with a photo all worked against the API from the `http://tauri.localhost` origin. Debug builds allow plain HTTP through the template's `usesCleartextTraffic` setting, and release builds do not, so no separate network security file was added.
+  - **Android project:** `apps/mobile/src-tauri/gen/android` is committed, with the coarse and fine location permissions and the GPS `uses-feature` (not required) in the manifest. iOS (`pnpm tauri ios init`, `NSLocationWhenInUseUsageDescription`) still needs a Mac.
 
 ### 2.2 Keeping tests honest
 
