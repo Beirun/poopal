@@ -75,19 +75,15 @@ afterEach(() => {
 })
 
 describe('the list button (scenario 1)', () => {
-  test('is a circle with an icon, a name, and a place before the search bar', async () => {
+  test('is a circle with a name and a toilet with a small person, like the add button (FR-048)', async () => {
     setup([{ items: [], nextCursor: null }])
     const wrapper = await mountView()
     const button = wrapper.get('[data-testid="list-button"]')
     expect(button.classes()).toEqual(expect.arrayContaining(['rounded-full']))
     expect(button.attributes('aria-label')).toBe('Locations')
-    expect(button.find('svg').exists()).toBe(true)
-    const order = Array.from(
-      (wrapper.element as HTMLElement).querySelectorAll(
-        '[data-testid="list-button"], [data-testid="search-bar"]',
-      ),
-    ).map((el) => el.getAttribute('data-testid'))
-    expect(order).toEqual(['list-button', 'search-bar'])
+    expect(button.find('[data-testid="icon-toilet"]').exists()).toBe(true)
+    expect(button.find('[data-testid="icon-person"]').exists()).toBe(true)
+    expect(button.find('[data-testid="icon-plus"]').exists()).toBe(false)
   })
 
   test('opens the full-screen list with the rows', async () => {

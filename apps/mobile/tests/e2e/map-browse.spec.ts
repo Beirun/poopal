@@ -47,11 +47,9 @@ test.describe('the map screen', () => {
     const bar = page.getByTestId('search-bar')
     await expect(bar).toBeVisible()
     const box = (await bar.boundingBox())!
-    // The list button sits at its left, so the bar and the button together span the screen.
-    const button = (await page.getByTestId('list-button').boundingBox())!
-    expect(button.x).toBeLessThan(24)
+    // The search bar spans the screen; the locations button moved to the bottom right (FR-048, T192).
+    expect(box.x).toBeLessThan(24)
     expect(box.x + box.width).toBeGreaterThan(330)
-    expect(box.width).toBeGreaterThan(240)
     expect(box.y).toBeLessThan(40)
     expect(await bar.evaluate((el) => getComputedStyle(el).borderRadius)).not.toBe('0px')
     const map = (await page.locator('canvas').first().boundingBox())!
@@ -60,11 +58,45 @@ test.describe('the map screen', () => {
     expect(toilets.length + clusters.length).toBeGreaterThan(0)
   })
 
-  test('shows a message where no toilets are saved', async ({ page }) => {
+  test('shows no message where no toilets are saved (FR-031, T192)', async ({ page }) => {
     await openMap(page)
     await moveTo(page, -40, -170, 12)
-    await expect(page.getByText('No toilets are saved nearby.')).toBeVisible()
-    expect((await rendered(page)).toilets).toHaveLength(0)
+    await expect.poll(async () => (await rendered(page)).toilets.length).toBe(0)
+    await page.waitForTimeout(1000)
+    await expect(page.getByText(/no toilets/i)).toHaveCount(0)
+  })
+
+  test('the locations button sits right above the add button, the same size (FR-048, T192)', async ({
+    page,
+  }) => {
+    await openMap(page)
+    const list = (await page.getByTestId('list-button').boundingBox())!
+    const add = (await page.getByTestId('add-button').boundingBox())!
+    expect(Math.abs(list.width - add.width)).toBeLessThan(1)
+    expect(Math.abs(list.height - add.height)).toBeLessThan(1)
+    expect(Math.abs(list.x + list.width - (add.x + add.width))).toBeLessThan(1)
+    expect(list.y + list.height).toBeLessThanOrEqual(add.y)
+    expect(add.y - (list.y + list.height)).toBeLessThan(24)
+  })
+
+  test('the add and locations buttons use the page color with a dark icon (FR-039, T192)', async ({
+    page,
+  }) => {
+    await openMap(page)
+    const page_ = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+    for (const id of ['add-button', 'list-button']) {
+      const colors = await page.getByTestId(id).evaluate((el) => {
+        const style = getComputedStyle(el)
+        return { background: style.backgroundColor, icon: style.color }
+      })
+      expect(colors.background, id).toBe(page_)
+      // A dark icon: every channel of the icon color is low.
+      const channels = colors.icon
+        .match(/\d+(\.\d+)?/g)!
+        .slice(0, 3)
+        .map(Number)
+      expect(Math.max(...channels), id).toBeLessThan(80)
+    }
   })
 })
 
