@@ -78,8 +78,9 @@ If a port is already taken on your machine, the service that needs it fails to s
 port. Set its setting in `.env`, for example `WEB_PORT=1421`, and start again. The automated tests expect the
 default ports.
 
-The `setup` service runs once on each start and then exits. If it fails (for example, a migration does not
-apply), the API and the app do not start; `docker compose logs setup` shows why.
+The `setup` service (`poopal-setup`) runs once on each start and then exits. If it fails (for example, a
+migration does not apply), `make up` stops with an error and the API and the app do not start;
+`docker compose logs setup` shows why.
 
 Docker covers local development only. The desktop and Android shells run on your machine.
 
@@ -113,7 +114,7 @@ pnpm dev:tauri            # desktop window
 pnpm dev:android          # Android emulator or device
 ```
 
-`docker compose start web` brings the browser build back.
+`docker compose start web` (or `make up`) brings the browser build back.
 
 ## Reaching the services from a device
 
@@ -135,8 +136,8 @@ pnpm lint               # ESLint, Prettier, cargo fmt, cargo clippy
 pnpm typecheck          # vue-tsc and tsc
 pnpm test               # unit and component tests
 pnpm test:rust          # Rust tests
-pnpm test:integration   # API tests against the Docker services (start the stack first)
-pnpm test:e2e           # Playwright against the browser build on port 1420 and the services
+pnpm test:integration   # API tests against the Docker services (run make up first)
+pnpm test:e2e           # Playwright against the browser build on port 1420 (make up first)
 ```
 
 CI runs the same checks on every pull request, and again on `main` after a release or hotfix merges.
