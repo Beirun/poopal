@@ -131,7 +131,7 @@ describe('the list button (scenario 1)', () => {
     expect(wrapper.find('[data-testid="list-button"]').exists()).toBe(true)
   })
 
-  test('slides away with the search bar while a toilet is being added', async () => {
+  test('goes away with the search bar while a toilet is being added', async () => {
     setup([{ items: [], nextCursor: null }])
     const wrapper = await mountView()
     const button = wrapper.get('[data-testid="list-button"]')

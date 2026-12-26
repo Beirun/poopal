@@ -79,7 +79,7 @@ watch(limited, (now) => {
           :data-icon="flow.icon"
           :aria-label="label"
           :aria-disabled="limited"
-          class="touch-target fixed right-4 bottom-[calc(5.5rem+var(--safe-bottom))] z-40 flex size-14 items-center justify-center rounded-full border bg-primary text-primary-foreground shadow-lg"
+          class="touch-target fixed right-4 bottom-[calc(5.5rem+var(--safe-bottom))] z-40 flex size-14 items-center justify-center rounded-full border bg-background text-foreground shadow-lg"
           :class="limited ? 'opacity-50' : ''"
           :while-press="limited ? undefined : { scale: 0.94 }"
           :transition="TRANSITION(DURATION.fast)"
@@ -88,7 +88,7 @@ watch(limited, (now) => {
           <span v-if="flow.icon === 'add'" class="relative" data-testid="icon-add">
             <Toilet class="size-6" data-testid="icon-toilet" aria-hidden="true" />
             <Plus
-              class="absolute -top-1.5 -right-2 size-3.5 rounded-full bg-primary stroke-[3]"
+              class="absolute -top-1.5 -right-2 size-3.5 rounded-full bg-background stroke-[3]"
               data-testid="icon-plus"
               aria-hidden="true"
             />

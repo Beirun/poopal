@@ -408,6 +408,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T189 Update the spec for the map and Settings changes (Update 5): the map centers on a tapped toilet with no dimming and stays usable, drawers swap in sequence, no empty-area message, inverted add button, the map follows the app's dark mode switch, searches fit the place, round cluster badges, the locations button moves above the add button with a toilet-and-person icon, and Sign in and Sign up are stacked (FR-031 to FR-033b, FR-036, FR-039, FR-048, FR-070)
 - [X] T190 Make the map follow the app's dark mode switch instead of the device's appearance (FR-031a): name the `light` theme on the page in `apps/mobile/src/lib/theme.ts` and `apps/mobile/index.html`; test first in `apps/mobile/tests/e2e/map-clean.spec.ts`
 - [X] T191 Stack the Sign in and Sign up buttons, each the full width, in `apps/mobile/src/features/settings/SettingsView.vue` (FR-070); test first in `apps/mobile/tests/e2e/layout.spec.ts`
+- [X] T192 Change the map controls: no message when no toilets are in view (FR-031), the add button in the page color with a dark icon (FR-039), a round cluster badge (`apps/mobile/src/features/map/cluster-badge.ts`, FR-032), and the locations button at the bottom right above the add button with a toilet-and-person icon, spaced like the right margin (FR-048), with a full-width search bar; test first in `apps/mobile/tests/unit/cluster-badge.test.ts`, `apps/mobile/tests/component/list-button.test.ts`, and `apps/mobile/tests/e2e/map-browse.spec.ts`
 
 ---
 

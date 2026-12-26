@@ -76,7 +76,9 @@ test.describe('the map screen', () => {
     expect(Math.abs(list.height - add.height)).toBeLessThan(1)
     expect(Math.abs(list.x + list.width - (add.x + add.width))).toBeLessThan(1)
     expect(list.y + list.height).toBeLessThanOrEqual(add.y)
-    expect(add.y - (list.y + list.height)).toBeLessThan(24)
+    // The gap between the two matches their distance from the screen's right edge.
+    const rightMargin = 360 - (add.x + add.width)
+    expect(Math.abs(add.y - (list.y + list.height) - rightMargin)).toBeLessThan(1)
   })
 
   test('the add and locations buttons use the page color with a dark icon (FR-039, T192)', async ({

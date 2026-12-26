@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { clusterBadgeLayers } from './cluster-badge'
 import type { MapPoint } from '@poopal/shared'
 import type { GeoJSONSource, MapGeoJSONFeature, MapMouseEvent } from 'maplibre-gl'
 import { onBeforeUnmount, useId, watch } from 'vue'
@@ -27,6 +28,7 @@ const id = useId()
 const source = `toilets-${id}`
 const clusterLayer = `toilet-clusters-${id}`
 const clusterCount = `toilet-cluster-count-${id}`
+const clusterBadge = `toilet-cluster-badge-${id}`
 const pointLayer = `toilet-points-${id}`
 const selectedLayer = `toilet-selected-${id}`
 const pinSource = `new-pin-${id}`
@@ -82,25 +84,14 @@ useMapLayer(map, isLoaded, (m) => {
     filter: ['has', 'point_count'],
     layout: { 'icon-image': TOILET_IMAGE, 'icon-size': 1.25, 'icon-allow-overlap': true },
   })
-  m.addLayer({
-    id: clusterCount,
-    type: 'symbol',
+  // The count sits in a round badge at the cluster icon's top right (FR-032).
+  for (const layer of clusterBadgeLayers({
     source,
-    filter: ['has', 'point_count'],
-    layout: {
-      'text-field': '{point_count_abbreviated}',
-      'text-font': ['Noto Sans Bold'],
-      'text-size': 11,
-      'text-offset': [1.35, -1.35],
-      'text-allow-overlap': true,
-      'text-ignore-placement': true,
-    },
-    paint: {
-      'text-color': palette.foreground,
-      'text-halo-color': palette.background,
-      'text-halo-width': 4,
-    },
-  })
+    circleId: clusterBadge,
+    textId: clusterCount,
+    palette,
+  }))
+    m.addLayer(layer)
   m.addLayer({
     id: pointLayer,
     type: 'symbol',
@@ -176,7 +167,14 @@ useMapLayer(map, isLoaded, (m) => {
     }
     m.off('moveend', reportBounds)
     try {
-      for (const layer of [pinLayer, selectedLayer, pointLayer, clusterCount, clusterLayer])
+      for (const layer of [
+        pinLayer,
+        selectedLayer,
+        pointLayer,
+        clusterCount,
+        clusterBadge,
+        clusterLayer,
+      ])
         if (m.getLayer(layer)) m.removeLayer(layer)
       for (const name of [pinSource, source]) if (m.getSource(name)) m.removeSource(name)
       if (m.hasImage(TOILET_IMAGE)) m.removeImage(TOILET_IMAGE)
