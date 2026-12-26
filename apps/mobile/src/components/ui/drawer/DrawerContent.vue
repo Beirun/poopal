@@ -15,17 +15,26 @@ defineOptions({
   inheritAttrs: false,
 })
 
-const props = defineProps<DrawerContentProps & { class?: HTMLAttributes['class'] }>()
+const props = withDefaults(
+  defineProps<
+    DrawerContentProps & {
+      class?: HTMLAttributes['class']
+      /** The dimmed, blurred layer behind the drawer. Off for a drawer that leaves the page usable. */
+      overlay?: boolean
+    }
+  >(),
+  { overlay: true },
+)
 const emits = defineEmits<DrawerContentEmits>()
 
-const delegatedProps = reactiveOmit(props, 'class')
+const delegatedProps = reactiveOmit(props, 'class', 'overlay')
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
 </script>
 
 <template>
   <DrawerPortal>
-    <DrawerOverlay />
+    <DrawerOverlay v-if="overlay" />
     <DrawerContent
       data-slot="drawer-content"
       v-bind="{ ...$attrs, ...forwarded }"
