@@ -328,15 +328,27 @@ test.describe('the search bar (scenario 9)', () => {
 })
 
 test.describe('when the toilets cannot be loaded', () => {
-  test('says so, and offers another try', async ({ page, context }) => {
+  test('a banner at the top says so, offers another try, and closes by itself (FR-004a, FR-004b)', async ({
+    page,
+    context,
+  }) => {
     await openMap(page)
     await context.setOffline(true)
     await moveTo(page, -10, 100, 11)
-    await expect(page.getByText(/can't load toilets/i)).toBeVisible({ timeout: 15_000 })
+    const banner = page.getByTestId('toilets-banner')
+    await expect(banner).toContainText(/can't load toilets/i, { timeout: 15_000 })
+    const box = (await banner.boundingBox())!
+    const bar = (await page.getByTestId('search-bar').boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+    expect(box.y).toBeLessThan(200)
+    await expect(banner.getByTestId('banner-countdown')).toBeVisible()
+    await expect(banner).toHaveCount(0, { timeout: 7_000 })
+    // Loading fails again on the next move, so the banner comes back.
+    await moveTo(page, -11, 101, 11)
+    await expect(banner).toBeVisible({ timeout: 15_000 })
     await context.setOffline(false)
-    await moveTo(page, 14.5995, 120.9842, 15)
-    await page.getByTestId('retry').click()
-    await expect(page.getByText(/can't load toilets/i)).toHaveCount(0, { timeout: 15_000 })
+    await banner.getByTestId('retry').click()
+    await expect(banner).toHaveCount(0, { timeout: 15_000 })
   })
 })
 

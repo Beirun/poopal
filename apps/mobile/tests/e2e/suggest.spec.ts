@@ -415,11 +415,29 @@ test.describe('signed out (scenario 9)', () => {
     await page.goto('/#/map')
     await page.waitForFunction(() => window.__poopal?.map() != null)
     await add(page).click()
-    await expect(page.getByTestId('sign-in-prompt')).toContainText(/sign in to add a toilet/i)
+    const prompt = page.getByTestId('sign-in-prompt')
+    await expect(prompt).toContainText(/sign in to add a toilet/i)
     await expect(add(page)).toHaveAttribute('data-icon', 'add')
     await expect(search(page)).toHaveAttribute('data-hidden', 'false')
-    await page.getByTestId('sign-in-prompt').getByRole('link', { name: 'Sign in' }).click()
+    // At the top, under the search bar, with a countdown (FR-004a, FR-004b).
+    const box = (await prompt.boundingBox())!
+    const bar = (await search(page).boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+    expect(box.y).toBeLessThan(200)
+    await expect(prompt.getByTestId('banner-countdown')).toBeVisible()
+    await prompt.getByRole('link', { name: 'Sign in' }).click()
     await expect(page).toHaveURL(/#\/sign-in/)
+  })
+
+  test('the sign-in banner closes by itself after about 5 seconds (FR-004b)', async ({ page }) => {
+    await page.goto('/#/map')
+    await page.waitForFunction(() => window.__poopal?.map() != null)
+    await add(page).click()
+    const prompt = page.getByTestId('sign-in-prompt')
+    await expect(prompt).toBeVisible()
+    await page.waitForTimeout(4_000)
+    await expect(prompt).toBeVisible()
+    await expect(prompt).toHaveCount(0, { timeout: 2_500 })
   })
 })
 
