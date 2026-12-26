@@ -57,4 +57,8 @@
   - A search result is never shown closer than street level. An area such as a city or province fits the screen as a whole.
   - The locations button matches the add button's size and colors, and slides out with the other controls during the add flow (FR-040).
   - The map follows the app's dark mode switch rather than the device's appearance, as the existing assumption about dark mode already says.
+- Banners (Update 6, 2026-12-26): the user asked to move them to the top and have them close by themselves after about 5 seconds with a progress bar. Defaults added around it, to review:
+  - "Banners" are the two that floated at the bottom of the Map tab: the signed-out "Sign in to add a toilet" prompt and the "Can't load toilets" message. Toasts already come from the top, and inline messages inside a screen or drawer (empty states, form errors) are not banners.
+  - The offline banner shows again whenever loading fails again, so a user who missed it is told on their next try.
+  - The countdown does not pause while the banner is touched, and the user can close a banner early.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.

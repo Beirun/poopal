@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries); 2026-12-25 (one command starts the whole development stack, the app included); 2026-12-26 (map interactions, control placement and colors, search zoom, and the Settings sign-in buttons)
+**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries); 2026-12-25 (one command starts the whole development stack, the app included); 2026-12-26 (map interactions, control placement and colors, search zoom, and the Settings sign-in buttons; then banners at the top that close by themselves)
 
 **Status**: Draft
 
@@ -19,6 +19,8 @@
 **Update 4**: "lets modify the spec for the docker. let's make it similar to [another project of ours] where one docker compose up runs all services"
 
 **Update 5**: "modify the spec. there are things i want you to modify 1. whenever you click a pinned location, i want the clicked location to center the screen with animation and the background to not blur so that the user can still drag the map and click another pinned location. i want the drawer animation, when click another pinned location if the drawer is open, to close the last drawer, and then open the new one. 2. dont display 'No toilets are saved nearby.' when no pinned location is nearby. 3. invert the color of the add location icon button 4. include the map light mode, check the styling repo again (https://github.com/Beirun/openstreetmap-style) 5. when a user searches for a location (e.g. Cebu) and the map glides to that location, i want it to not be super zoomed in 6. make the badge of the number cluster of pinned locations to be circle instead of square 7. move the location suggestion list icon from the top left to the bottom right above the add location icon. also, replace the icon to be similar to the add location icon but replace the plus icon with an avatar icon 8. make the sign in sign up button vertical not horizontal"
+
+**Update 6**: "modify the spec to move the banners in the ui from the bottom to the top" and "also, dont make the banners permanent. make them disappear for about 5 seconds. add a progressbar countdown to the banner"
 
 ## Clarifications
 
@@ -146,7 +148,7 @@ A signed-in user taps the add button, drops a pin where a toilet is, fills in a 
 6. **Given** a completed form, **When** the user taps "Add Location", **Then** the drawer closes, a toast slides down from the top saying the location was submitted for approval, and the search bar, add button, and tab bar return.
 7. **Given** a suggestion was just submitted, **When** the user checks the map and their locations list, **Then** the toilet does not show on the map yet, and the list shows it with a Pending status.
 8. **Given** the form, **When** the user adds photos, **Then** they appear as previews and can be removed before submitting.
-9. **Given** a user who is not signed in, **When** they tap the add button, **Then** they are asked to sign in and the add flow does not start.
+9. **Given** a user who is not signed in, **When** they tap the add button, **Then** a banner at the top of the screen asks them to sign in, with a Sign in action, and the add flow does not start. The banner closes by itself after about 5 seconds, with a progress bar counting down.
 10. **Given** submission fails, **When** the user taps "Add Location", **Then** the form stays open with everything they entered, and an error message explains what to do.
 11. **Given** an admin who submits a location, **When** it is saved, **Then** it is approved immediately and shows on the map.
 12. **Given** a signed-in regular user who has 5 suggestions waiting for review, **When** they view the Map tab, **Then** the add button is grayed out.
@@ -258,7 +260,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 
 ### Edge Cases
 
-- No network on the Map tab: the map and shared locations cannot load. The user sees a clear message and a retry action. The Dashboard keeps working with local data for regular and signed-out users.
+- No network on the Map tab: the map and shared locations cannot load. A banner at the top says so, with a retry action, and closes by itself after about 5 seconds. If loading fails again (on retry, or when the user moves the map), the banner shows again. The Dashboard keeps working with local data for regular and signed-out users.
 - No network for an admin: the analytics and the review list cannot load. The admin sees a clear message and a retry action, and no decision is applied.
 - Location permission is denied: the map opens on a default area and the user can still search and browse.
 - A pin lands on or beside an existing location: the existing location is shown and the user may still add the new one.
@@ -294,6 +296,8 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **FR-002**: The app MUST show a floating, pill-shaped tab bar at the bottom center with three tabs: Dashboard, Map, and Settings, and MUST highlight the active tab.
 - **FR-003**: The app MUST use a monochrome visual theme with a light and a dark variant.
 - **FR-004**: Screen changes, drawers, dialogs, toasts, and the hiding and showing of floating controls MUST use animations that last between 150 and 300 milliseconds.
+- **FR-004a**: Banners, the short messages that float over a screen (for example "Sign in to add a toilet." or "Can't load toilets right now."), MUST appear at the top of the screen, below the search bar where there is one, never at the bottom.
+- **FR-004b**: A banner MUST close by itself about 5 seconds after it appears, and MUST show a thin progress bar along its edge that empties over those 5 seconds. Its actions (such as Sign in or Try again) MUST work until it closes, and the user MUST be able to close it sooner. Showing the same banner again MUST start a fresh 5 seconds.
 
 **Dashboard for regular and signed-out users: tracking**
 
