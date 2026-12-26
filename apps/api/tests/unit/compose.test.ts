@@ -48,6 +48,12 @@ describe('one docker compose up starts everything (FR-077)', () => {
     )
   })
 
+  // Fixed names, so `docker ps` shows poopal-api rather than poopal-api-1 (T195).
+  test('every container has a fixed name: poopal- and the service, with no number suffix', () => {
+    for (const [name, service] of Object.entries(services))
+      expect((service as { container_name?: string }).container_name, name).toBe(`poopal-${name}`)
+  })
+
   test('it needs no .env file: every setting it reads has a default', () => {
     const withoutDefault = [...raw.matchAll(/\$\{([A-Z0-9_]+)\}/g)].map((m) => m[1])
     expect(withoutDefault).toEqual([])
