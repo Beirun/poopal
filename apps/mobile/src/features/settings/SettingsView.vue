@@ -63,11 +63,12 @@ const signOut = useSignOut()
           Logout
         </Button>
       </div>
-      <div v-else data-testid="auth-row" class="flex gap-3">
-        <Button as-child class="touch-target flex-1">
+      <!-- Stacked, each the full width (FR-070). -->
+      <div v-else data-testid="auth-row" class="flex flex-col gap-3">
+        <Button as-child class="touch-target w-full">
           <RouterLink to="/sign-in">Sign in</RouterLink>
         </Button>
-        <Button as-child variant="outline" class="touch-target flex-1">
+        <Button as-child variant="outline" class="touch-target w-full">
           <RouterLink to="/sign-up">Sign up</RouterLink>
         </Button>
       </div>
