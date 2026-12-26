@@ -2,6 +2,7 @@
 import type { LocationDetails } from '@poopal/shared'
 import { Armchair, Droplets, Layers } from '@lucide/vue'
 import { computed } from 'vue'
+import type { DrawerOpenChangeDetails } from 'reka-ui'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import EnteredHereIcon from './EnteredHereIcon.vue'
 import { enteredHereView } from './entered-here'
@@ -15,6 +16,16 @@ const props = defineProps<{
   isAdmin: boolean
 }>()
 const emit = defineEmits<{ 'update:open': [open: boolean] }>()
+
+// The map stays usable while this drawer is open (FR-033a): a tap on the map is not a reason to close it. It
+// closes by swiping it down, Escape or the back button, or by tapping another toilet (FR-033b).
+function onOpenChange(open: boolean, details?: DrawerOpenChangeDetails) {
+  if (!open && details?.reason === 'outside-press') {
+    details.cancel()
+    return
+  }
+  emit('update:open', open)
+}
 
 const view = computed(() =>
   props.details
@@ -34,8 +45,11 @@ const floor = computed(() => {
 </script>
 
 <template>
-  <Drawer :open="open" @update:open="emit('update:open', $event)">
+  <!-- Not modal and not dimmed, so the map above can be dragged and its toilets tapped (FR-033a). -->
+  <Drawer :open="open" :modal="false" @update:open="onOpenChange">
     <DrawerContent
+      data-testid="details-drawer"
+      :overlay="false"
       class="data-[swipe-direction=down]:mt-0 data-[swipe-direction=down]:h-[50dvh] data-[swipe-direction=down]:max-h-[50dvh]"
     >
       <div class="flex h-full flex-col overflow-y-auto px-4 pt-3 pb-safe">

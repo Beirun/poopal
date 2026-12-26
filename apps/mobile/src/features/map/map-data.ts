@@ -61,6 +61,10 @@ export interface MapTarget {
   lng: number
   zoom?: number
   bounds?: { south: number; west: number; north: number; east: number }
+  /** Keep the current zoom, only move. */
+  keepZoom?: boolean
+  /** Put the point in the middle of the half of the map above the details drawer (FR-033). */
+  aboveDrawer?: boolean
 }
 
 /** Street level. A search result or a tapped toilet is never shown closer than this (FR-036). */

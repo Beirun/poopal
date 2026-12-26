@@ -154,7 +154,41 @@ function onMove(bounds: Bounds) {
   void toilets.load(bounds)
 }
 
-async function selectToilet(id: string) {
+/** Resolves once the details drawer has finished closing and left the page, or after a short limit. */
+function drawerGone(): Promise<void> {
+  const started = performance.now()
+  return new Promise((resolve) => {
+    const check = () => {
+      const gone = !document.querySelector('[data-testid="details-drawer"]')
+      if (gone || performance.now() - started > 700) resolve()
+      else requestAnimationFrame(check)
+    }
+    requestAnimationFrame(check)
+  })
+}
+
+let selection = 0
+
+/**
+ * Opens a toilet's details and glides the map so the toilet sits in the middle of the map above the drawer
+ * (FR-033). With another toilet's drawer open, that drawer closes first and the new one opens after (FR-033b).
+ */
+async function selectToilet(id: string, at?: { lat: number; lng: number; zoom?: number }) {
+  const mine = ++selection
+  const point = at ?? toilets.points.value.find((p) => p.id === id)
+  if (point)
+    target.value = {
+      lat: point.lat,
+      lng: point.lng,
+      aboveDrawer: true,
+      ...(at?.zoom === undefined ? { keepZoom: true } : { zoom: at.zoom }),
+    }
+  if (drawerOpen.value && selectedId.value !== id) {
+    drawerOpen.value = false
+    await drawerGone()
+    // Another toilet was tapped while this one's drawer was closing. The newer tap wins.
+    if (mine !== selection) return
+  }
   selectedId.value = id
   drawerOpen.value = true
   await detail.open(id)
@@ -171,13 +205,16 @@ watch(drawerOpen, (open) => {
 })
 
 function pick(result: SearchResult) {
-  // An area such as a city is fitted on screen; a point is shown at street level (FR-036).
-  target.value =
-    result.kind === 'place' && result.bounds
-      ? { lat: result.lat, lng: result.lng, bounds: result.bounds }
-      : { lat: result.lat, lng: result.lng, zoom: STREET_ZOOM }
   search.clear()
-  if (result.kind === 'toilet') void selectToilet(result.id)
+  if (result.kind === 'toilet') {
+    // A toilet is shown at street level, above its drawer (FR-033, FR-036).
+    void selectToilet(result.id, { lat: result.lat, lng: result.lng, zoom: STREET_ZOOM })
+    return
+  }
+  // An area such as a city is fitted on screen; a point is shown at street level (FR-036).
+  target.value = result.bounds
+    ? { lat: result.lat, lng: result.lng, bounds: result.bounds }
+    : { lat: result.lat, lng: result.lng, zoom: STREET_ZOOM }
 }
 
 async function onSubmit() {

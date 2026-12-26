@@ -252,7 +252,14 @@ watch(
     }
     m.easeTo({
       center: [target.lng, target.lat],
-      zoom: Math.min(target.zoom ?? STREET_ZOOM, STREET_ZOOM),
+      // A point keeps the current zoom when asked, and is otherwise shown at street level, never closer
+      // (FR-036).
+      ...(target.keepZoom ? {} : { zoom: Math.min(target.zoom ?? STREET_ZOOM, STREET_ZOOM) }),
+      // The drawer covers the bottom half, so the point goes to the middle of the top half: a quarter of the
+      // map's height above its center (FR-033).
+      ...(target.aboveDrawer
+        ? { offset: [0, -m.getContainer().clientHeight / 4] as [number, number] }
+        : {}),
       duration: 600,
     })
   },

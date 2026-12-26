@@ -339,3 +339,96 @@ test.describe('when the toilets cannot be loaded', () => {
     await expect(page.getByText(/can't load toilets/i)).toHaveCount(0, { timeout: 15_000 })
   })
 })
+
+// FR-033 to FR-033b (T194): the map stays in charge while a toilet's drawer is open.
+test.describe('the map while a toilet is open (FR-033 to FR-033b)', () => {
+  test.beforeEach(async ({ page }) => {
+    await openMap(page)
+    await moveTo(page, 14.5985, 120.9835, 16)
+    await expect
+      .poll(async () => {
+        const ids = (await rendered(page)).toilets.map((t) => t.id)
+        return ids.includes(PLAZA) && ids.includes(MALL)
+      })
+      .toBe(true)
+  })
+
+  test('a tapped toilet glides to the middle of the map above the drawer, and nothing is dimmed', async ({
+    page,
+  }) => {
+    await tapToilet(page, PLAZA)
+    await expect(drawer(page)).toContainText('Plaza Lawton Public Restroom')
+    await expect(page.locator('[data-slot="drawer-overlay"]')).toHaveCount(0)
+    const top = (await drawer(page).boundingBox())!.y
+    await expect
+      .poll(
+        async () => {
+          const at = await page.evaluate((id) => window.__poopal!.map()!.pointOf(id), PLAZA)
+          return at !== null && Math.abs(at.x - 180) < 12 && Math.abs(at.y - top / 2) < 24
+        },
+        { timeout: 5_000 },
+      )
+      .toBe(true)
+  })
+
+  test('the map above the open drawer can still be dragged, and the drawer stays open', async ({
+    page,
+  }) => {
+    await tapToilet(page, PLAZA)
+    await expect(drawer(page)).toBeVisible()
+    await page.waitForTimeout(800)
+    const before = await page.evaluate(() => window.__poopal!.map()!.center())
+    await page.mouse.move(120, 160)
+    await page.mouse.down()
+    await page.mouse.move(200, 220, { steps: 10 })
+    await page.mouse.up()
+    await expect
+      .poll(async () => {
+        const after = await page.evaluate(() => window.__poopal!.map()!.center())
+        return Math.abs(after.lng - before.lng) + Math.abs(after.lat - before.lat)
+      })
+      .toBeGreaterThan(0.0001)
+    await expect(drawer(page)).toContainText('Plaza Lawton Public Restroom')
+  })
+
+  test('tapping another toilet closes the open drawer first, then opens the new one', async ({
+    page,
+  }) => {
+    await tapToilet(page, PLAZA)
+    await expect(drawer(page)).toContainText('Plaza Lawton Public Restroom')
+    await page.waitForTimeout(800)
+    // Record every change to the open drawers from here on.
+    await page.evaluate(() => {
+      const w = window as unknown as { __drawerLog: string[] }
+      w.__drawerLog = []
+      const snapshot = () => {
+        const open = Array.from(
+          document.querySelectorAll('[data-slot="drawer-content"][data-state="open"]'),
+        ).map((el) => el.querySelector('h2')?.textContent?.trim() ?? '?')
+        const entry = open.length === 0 ? 'none' : open.join(' + ')
+        if (w.__drawerLog.at(-1) !== entry) w.__drawerLog.push(entry)
+      }
+      new MutationObserver(snapshot).observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['data-state'],
+      })
+      snapshot()
+    })
+    await tapToilet(page, MALL)
+    await expect(drawer(page)).toContainText('City Mall', { timeout: 10_000 })
+    const log = await page.evaluate(
+      () => (window as unknown as { __drawerLog: string[] }).__drawerLog,
+    )
+    expect(
+      log.some((entry) => entry.includes(' + ')),
+      log.join(' | '),
+    ).toBe(false)
+    const closed = log.indexOf('none')
+    const opened = log.findIndex((entry) => entry.includes('City Mall'))
+    expect(log[0], log.join(' | ')).toContain('Plaza Lawton')
+    expect(closed, log.join(' | ')).toBeGreaterThan(0)
+    expect(opened, log.join(' | ')).toBeGreaterThan(closed)
+  })
+})
