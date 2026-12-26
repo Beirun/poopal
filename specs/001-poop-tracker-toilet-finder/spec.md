@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries); 2026-12-25 (one command starts the whole development stack, the app included)
+**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries); 2026-12-25 (one command starts the whole development stack, the app included); 2026-12-26 (map interactions, control placement and colors, search zoom, and the Settings sign-in buttons)
 
 **Status**: Draft
 
@@ -17,6 +17,8 @@
 **Update 3**: "in the dashboard, there's a Log new Entry button that adds a new log. this will use a drawer that appears from the bottom, in that drawer, the user will be prompted to where. it's either Home, Unpinned Location, or a the nearest pinned location. the Home and Unpinned Location are not linked to the locations. they are treated as somewhat placeholders if the user cant find the correct location. the Home and Unpinned Location are always the first 2 in the list. this drawer is similar to suggestions location drawer, but it shows the list of nearest locations instead. there will be a Save entry button in the bottom, full width. and if the user selects the Unpinned Location, after saving the entry, a dialog will appear to either add and pin a location. if Add, then it will redirect to the add button in the maps tab. if No Thanks, then it will just close."
 
 **Update 4**: "lets modify the spec for the docker. let's make it similar to [another project of ours] where one docker compose up runs all services"
+
+**Update 5**: "modify the spec. there are things i want you to modify 1. whenever you click a pinned location, i want the clicked location to center the screen with animation and the background to not blur so that the user can still drag the map and click another pinned location. i want the drawer animation, when click another pinned location if the drawer is open, to close the last drawer, and then open the new one. 2. dont display 'No toilets are saved nearby.' when no pinned location is nearby. 3. invert the color of the add location icon button 4. include the map light mode, check the styling repo again (https://github.com/Beirun/openstreetmap-style) 5. when a user searches for a location (e.g. Cebu) and the map glides to that location, i want it to not be super zoomed in 6. make the badge of the number cluster of pinned locations to be circle instead of square 7. move the location suggestion list icon from the top left to the bottom right above the add location icon. also, replace the icon to be similar to the add location icon but replace the plus icon with an avatar icon 8. make the sign in sign up button vertical not horizontal"
 
 ## Clarifications
 
@@ -110,16 +112,19 @@ On the Map tab, the user sees a full-screen map with toilet icons for every appr
 **Acceptance Scenarios**:
 
 1. **Given** the user opens the Map tab, **When** the map loads, **Then** it fills the screen, a pill-shaped search bar floats at the top with a search icon on its right inside, and toilet icons mark the approved locations in view.
-2. **Given** several toilets close together, **When** the user zooms out, **Then** they merge into one toilet icon with a badge showing how many toilets it stands for, and zooming back in splits them again.
-3. **Given** a toilet icon, **When** the user taps it, **Then** a drawer rises from the bottom and covers half the screen, showing the toilet's details: whether it has a bidet, the floor number, nearby landmarks, other details, and photos.
+2. **Given** several toilets close together, **When** the user zooms out, **Then** they merge into one toilet icon with a round badge showing how many toilets it stands for, and zooming back in splits them again.
+3. **Given** a toilet icon, **When** the user taps it, **Then** the map glides until that toilet sits in the middle of the part of the map left visible above the drawer, and a drawer rises from the bottom and covers half the screen, showing the toilet's details: whether it has a bidet, the floor number, nearby landmarks, other details, and photos. The map above the drawer is neither dimmed nor blurred.
 4. **Given** the details drawer, **When** it opens, **Then** a toilet icon sits at the top right with the text "N have entered here", where N is the number of different users with at least one entry linked to this toilet. The icon is not a button, and tapping it does nothing.
 5. **Given** a signed-in user who has at least one entry linked to this toilet, **When** they open its details, **Then** the icon shows in its full-contrast active state.
 6. **Given** a user who has no entry linked to this toilet, including a signed-out user with no entries here and an admin, **When** they open its details, **Then** the icon is grayed out.
 7. **Given** a user who has just saved an entry at this toilet through Log new entry, **When** they open its details, **Then** the icon is active, and N has gone up by one if it was their first entry there.
 8. **Given** a user who deletes their only entry linked to this toilet, **When** they open its details, **Then** the icon is grayed out and N has gone down by one.
-9. **Given** the user types in the search bar, **When** they submit, **Then** the map moves to the matching place or toilet location.
-10. **Given** an area with no approved toilets, **When** the user views it, **Then** the map shows no icons and a short message says no toilets are saved nearby.
+9. **Given** the user types in the search bar, **When** they submit, **Then** the map glides to the matching place or toilet location at a zoom that fits it: a city such as Cebu fills the screen as a city, and a street address or a toilet is shown at street level.
+10. **Given** an area with no approved toilets, **When** the user views it, **Then** the map shows no icons and no message about it.
 11. **Given** a location that is pending or disapproved, **When** any user looks at the map, **Then** that location is not shown on it.
+12. **Given** the details drawer is open, **When** the user drags or zooms the part of the map above it, **Then** the map moves and the drawer stays open.
+13. **Given** the details drawer is open for one toilet, **When** the user taps another toilet icon, **Then** the open drawer slides down and closes, the map glides to the new toilet, and a new drawer rises with the new toilet's details.
+14. **Given** the app's dark mode switch is off, **When** the user views the map, **Then** the map uses its light style, even on a device whose own appearance setting is dark. With the switch on, the map uses its dark style.
 
 ---
 
@@ -133,7 +138,7 @@ A signed-in user taps the add button, drops a pin where a toilet is, fills in a 
 
 **Acceptance Scenarios**:
 
-1. **Given** a signed-in user on the Map tab, **When** they tap the add button (a toilet with a small plus), **Then** its icon turns into an X, the search bar, the locations button, and the bottom tab bar slide out of view, and a message in the middle of the screen asks the user to pin a location.
+1. **Given** a signed-in user on the Map tab, **When** they tap the add button (a light round button with a dark toilet and a small plus, in light mode), **Then** its icon turns into an X, the search bar, the locations button, and the bottom tab bar slide out of view, and a message in the middle of the screen asks the user to pin a location.
 2. **Given** the add flow is active, **When** the user taps a spot on the map, **Then** a pin appears there and the X button turns into a checkmark. Tapping another spot moves the pin.
 3. **Given** the add flow is active, **When** the user taps the X, **Then** the flow ends, nothing is saved, and all hidden controls return.
 4. **Given** a pin is placed, **When** the user taps the checkmark, **Then** a drawer rises to cover the full screen with a form: a checkbox for "has a bidet", a floor number, a nearby field, an other-details field, an optional photo picker, and a full-width "Add Location" button at the bottom.
@@ -161,7 +166,7 @@ A circular button beside the search bar opens a full-screen list of locations. E
 
 **Acceptance Scenarios**:
 
-1. **Given** the Map tab, **When** the user taps the circular button left of the search bar, **Then** a drawer rises to cover the full screen with a list of locations.
+1. **Given** the Map tab, **When** the user taps the locations button (a round button at the bottom right, just above the add button, showing a toilet with a small person), **Then** a drawer rises to cover the full screen with a list of locations.
 2. **Given** a regular user opens the list, **When** it is shown, **Then** it contains every approved location and every location the user submitted themselves, whatever its status.
 3. **Given** the list, **When** it is shown to a regular user, **Then** each row has a toilet icon, then the location text, then a status label of Pending, Approved, or Disapproved.
 4. **Given** a location text longer than the row, **When** it is shown in the list, **Then** it is cut off with an ellipsis and does not wrap or push the status or buttons out of view.
@@ -234,7 +239,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 1. **Given** any tab, **When** the user looks at the bottom of the screen, **Then** a floating pill-shaped tab bar sits at the bottom center with three choices, Dashboard, Map, and Settings, and the current tab is highlighted.
 2. **Given** the tab bar, **When** the user taps another tab, **Then** that tab's screen opens with a short transition.
 3. **Given** a signed-in user on Settings, **When** they view the list, **Then** it shows Account settings, a dark mode switch, and a full-width Logout button.
-4. **Given** a user who is not signed in, **When** they view Settings, **Then** the Logout button is replaced by a row with Sign in and Sign up buttons.
+4. **Given** a user who is not signed in, **When** they view Settings, **Then** the Logout button is replaced by a full-width Sign in button with a full-width Sign up button below it.
 5. **Given** the dark mode switch, **When** the user turns it on, **Then** the whole app switches to a dark monochrome look right away, and the choice is remembered on the next launch.
 6. **Given** a user who is not signed in and has logged entries on this device, **When** they sign up or sign in as a regular user, **Then** those entries are added to their account and show in their history, calendar, and chart.
 7. **Given** a signed-in user, **When** they tap Logout, **Then** they return to the signed-out state and see only entries stored on this device while signed out.
@@ -273,6 +278,8 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - Sign-in fails because of wrong credentials: a clear error is shown and local entries are untouched.
 - A user deletes their entries at a toilet one by one: the icon turns gray, and N goes down by one, only when the last one is gone. The count never goes below zero or counts one user twice.
 - The admin taps check or X repeatedly: only one dialog opens at a time.
+- The details drawer is open and the user taps an empty part of the map: the drawer stays open. It closes by swiping it down, with the back button, or by tapping another toilet, which swaps it for that toilet's drawer (FR-033b).
+- A toilet is tapped near the bottom of the screen, where the drawer will rise: the map glides it up into the visible part above the drawer, so it is never hidden behind it.
 - A port the development stack needs is already in use on the developer's machine: the stack does not start that service and says which port is taken. The developer moves it with one setting and starts again (FR-082).
 - Docker is installed but not running when the developer starts the stack: the command fails with Docker's own message, and nothing is half-created.
 - The developer starts the stack again while it is already running: services that are up stay up with their data, and only what changed is rebuilt.
@@ -328,18 +335,21 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 **Map: browsing**
 
 - **FR-030**: The Map tab MUST show a full-screen interactive map with a floating, pill-shaped, full-width search bar at the top and a search icon at its right inside.
-- **FR-031**: The map MUST show a toilet icon for each approved toilet location and MUST NOT show pending or disapproved ones.
-- **FR-032**: When toilets are close together at the current zoom level, the map MUST combine them into one toilet icon with a badge giving how many toilets it holds, and MUST split them again as the user zooms in.
-- **FR-033**: Tapping a toilet icon MUST open a drawer from the bottom covering half the screen with the toilet's details: bidet availability, floor number, nearby landmarks, other details, and photos.
+- **FR-031**: The map MUST show a toilet icon for each approved toilet location and MUST NOT show pending or disapproved ones. When no approved toilet is in view, the map MUST show no icons and no message about it.
+- **FR-031a**: The map MUST follow the app's dark mode switch: its light style when the switch is off and its dark style when it is on, whatever the device's own appearance setting.
+- **FR-032**: When toilets are close together at the current zoom level, the map MUST combine them into one toilet icon with a circular badge giving how many toilets it holds, and MUST split them again as the user zooms in.
+- **FR-033**: Tapping a toilet icon MUST open a drawer from the bottom covering half the screen with the toilet's details: bidet availability, floor number, nearby landmarks, other details, and photos. At the same time the map MUST glide, with an animation, until the toilet sits in the middle of the part of the map visible above the drawer.
+- **FR-033a**: While the details drawer is open, the map above it MUST NOT be dimmed or blurred and MUST stay usable: the user can drag and zoom it, and tap other toilet icons. Dragging or zooming MUST NOT close the drawer.
+- **FR-033b**: Tapping another toilet icon while the details drawer is open MUST close the open drawer with its closing animation first, and only then open a new drawer with the new toilet's details, while the map glides to the new toilet as in FR-033.
 - **FR-034**: The details drawer MUST show a toilet icon at the top right with the text "N have entered here", where N is the number of different users who have at least one entry linked to that toilet.
 - **FR-035**: The icon MUST show as active for a user who has at least one entry linked to that toilet, and MUST be grayed out otherwise. This includes entries a signed-out user saved on the device, and it means the icon is always grayed out for an admin. The icon MUST NOT be a button, and entries MUST be created only through Log new entry.
-- **FR-036**: The search bar MUST find places by name or address and approved toilet locations, and MUST move the map to the chosen result.
+- **FR-036**: The search bar MUST find places by name or address and approved toilet locations, and MUST glide the map to the chosen result at a zoom that fits it: an area such as a city or province MUST fit on the screen as a whole, and a street address or a toilet location MUST be shown at street level. A result MUST NOT be shown closer than street level.
 
 **Map: suggesting locations**
 
 - **FR-037**: Only signed-in users MUST be able to suggest a toilet location. A signed-out user who tries MUST be asked to sign in.
 - **FR-038**: A regular user MUST NOT have more than 5 suggestions waiting for review at once. At the limit, the add button MUST be grayed out. Tapping it MUST show a tooltip that explains the limit and MUST NOT start the add flow. When one of the user's suggestions is decided, the button MUST return to normal without a refresh. Admins MUST NOT be limited. The server MUST enforce the limit, so that suggestions sent from two devices at once cannot exceed it.
-- **FR-039**: A floating button at the bottom right, showing a toilet with a small plus, MUST start the add flow.
+- **FR-039**: A floating round button at the bottom right, showing a toilet with a small plus, MUST start the add flow. It MUST use the same colors as the other floating map controls: the background color with a dark icon and a border in light mode, and the inverse in dark mode.
 - **FR-040**: When the add flow starts, the button icon MUST change to an X, the search bar, the locations button, and the tab bar MUST slide out of view, and a prompt in the center of the screen MUST ask the user to pin a location.
 - **FR-041**: The user MUST be able to place a pin by tapping the map and to move it by tapping elsewhere. Once a pin exists, the button icon MUST change to a checkmark.
 - **FR-042**: Tapping the X MUST cancel the flow, discard the pin, and restore all hidden controls.
@@ -351,7 +361,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 
 **Locations list**
 
-- **FR-048**: A floating circular icon button to the left of the search bar MUST open a full-screen drawer listing locations.
+- **FR-048**: A floating round locations button at the bottom right, directly above the add button, MUST open a full-screen drawer listing locations. It MUST show a toilet with a small person in place of the add button's plus, and MUST match the add button's size and colors.
 - **FR-049**: For a regular user, the list MUST contain all approved locations and the user's own suggestions in any status. For an admin, it MUST contain all locations, with pending suggestions first. For a signed-out visitor, it MUST contain all approved locations.
 - **FR-050**: Each row MUST show a toilet icon and the location text, and MUST truncate the text with an ellipsis when it is too long. A regular user's row MUST also show its status: Pending, Approved, or Disapproved.
 - **FR-051**: Tapping a row MUST replace the drawer content with that location's details: a map showing the pin, the has-bidet answer, floor number, nearby, other details, photos, and status, plus a back button that returns to the list.
@@ -382,7 +392,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 **Settings and accounts**
 
 - **FR-069**: The Settings tab MUST list Account settings, a dark mode switch, and a full-width Logout button.
-- **FR-070**: When no user is signed in, the Logout button MUST be replaced by a row containing Sign in and Sign up buttons.
+- **FR-070**: When no user is signed in, the Logout button MUST be replaced by a full-width Sign in button with a full-width Sign up button stacked below it.
 - **FR-071**: Turning on dark mode MUST change the whole app to the dark variant immediately, and the choice MUST persist across launches.
 - **FR-072**: Users MUST be able to create an account, sign in, and sign out. Admins MUST use the same sign-in form as everyone else.
 - **FR-073**: The sign-in form MUST offer a Forgot password link. It MUST email a single-use reset link to the address entered, and MUST show the same confirmation message whether or not an account exists for that address. Opening a valid link MUST let the user set a new password, and the old password MUST stop working. A used or expired link MUST be rejected with an offer to send a new one.

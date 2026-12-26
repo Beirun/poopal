@@ -51,4 +51,10 @@
   - The native app shells and the automated tests still run on the developer's machine.
   - Sample data loads only on the first start and after a reset, never over existing data.
   - Every published port can be moved with one setting.
+- The map changes in Update 5 (2026-12-26) were specified by the user. Defaults added around them, to review:
+  - "Center the screen" means the middle of the part of the map left visible above the half-height drawer, since the drawer would cover the screen's true center.
+  - Tapping an empty part of the map leaves the details drawer open. It closes by swiping down, the back button, or tapping another toilet.
+  - A search result is never shown closer than street level. An area such as a city or province fits the screen as a whole.
+  - The locations button matches the add button's size and colors, and slides out with the other controls during the add flow (FR-040).
+  - The map follows the app's dark mode switch rather than the device's appearance, as the existing assumption about dark mode already says.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
