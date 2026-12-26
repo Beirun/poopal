@@ -71,3 +71,21 @@ for (const theme of ['light', 'dark'] as const) {
     expect(refused).toEqual([])
   })
 }
+
+// The map follows the app's dark mode switch, not the device's appearance setting (FR-031a, T190). Before, a
+// light app on a device set to dark showed the dark map, because the page carried no theme class when light.
+test('a device set to dark still gets the light map while the app is light', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  const sprites: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/map/sprites/')) sprites.push(r.url())
+  })
+  await page.goto('/#/map?pos=14.5995,120.9842')
+  await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+  await expect.poll(() => sprites.length, { timeout: 20_000 }).toBeGreaterThan(0)
+  expect(
+    sprites.every((u) => u.includes('roadmap-light')),
+    sprites.join(' '),
+  ).toBe(true)
+  await expect(page.locator('html')).not.toHaveClass(/(^|\s)dark(\s|$)/)
+})
