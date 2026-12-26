@@ -10,6 +10,8 @@ export const DARK_CACHE_KEY = 'poopal.dark'
 
 function apply(dark: boolean) {
   document.documentElement.classList.toggle('dark', dark)
+  // Light is named too. Without it the map falls back to the device's appearance setting (FR-031a).
+  document.documentElement.classList.toggle('light', !dark)
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
   try {
     localStorage.setItem(DARK_CACHE_KEY, dark ? '1' : '0')
