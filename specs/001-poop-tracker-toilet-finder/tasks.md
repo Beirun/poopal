@@ -407,6 +407,7 @@ Every acceptance scenario in spec.md maps to at least one test task below. The s
 - [X] T188 Let the mailer sign in to the SMTP server and send from a verified address: `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE`, and `MAIL_FROM` settings in `apps/api/src/lib/config.ts` and `apps/api/src/auth/mailer.ts`, as Resend requires (launch-decisions.md decision 4), and refuse the development mail server and sender in production; test first in `apps/api/tests/unit/mailer.test.ts` and `lib.test.ts`
 - [X] T189 Update the spec for the map and Settings changes (Update 5): the map centers on a tapped toilet with no dimming and stays usable, drawers swap in sequence, no empty-area message, inverted add button, the map follows the app's dark mode switch, searches fit the place, round cluster badges, the locations button moves above the add button with a toilet-and-person icon, and Sign in and Sign up are stacked (FR-031 to FR-033b, FR-036, FR-039, FR-048, FR-070)
 - [X] T190 Make the map follow the app's dark mode switch instead of the device's appearance (FR-031a): name the `light` theme on the page in `apps/mobile/src/lib/theme.ts` and `apps/mobile/index.html`; test first in `apps/mobile/tests/e2e/map-clean.spec.ts`
+- [X] T191 Stack the Sign in and Sign up buttons, each the full width, in `apps/mobile/src/features/settings/SettingsView.vue` (FR-070); test first in `apps/mobile/tests/e2e/layout.spec.ts`
 
 ---
 
