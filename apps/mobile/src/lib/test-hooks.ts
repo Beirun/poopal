@@ -21,6 +21,7 @@ export interface TestMap {
     toilets: { id: string; x: number; y: number }[]
   }
   zoom(): number
+  center(): { lat: number; lng: number }
   setZoom(zoom: number): Promise<void>
   moveTo(lat: number, lng: number, zoom?: number): Promise<void>
 }

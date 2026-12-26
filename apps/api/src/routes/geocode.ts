@@ -7,7 +7,19 @@ import { logger } from '../lib/logger'
 import type { Geocoder } from '../services/geocoder'
 import { searchApproved } from '../services/locations'
 
-const PlaceSchema = z.object({ name: z.string(), lat: z.number(), lng: z.number() })
+const BoundsSchema = z.object({
+  south: z.number(),
+  west: z.number(),
+  north: z.number(),
+  east: z.number(),
+})
+// `bounds` is the area the place covers, so the map can fit a city on screen instead of zooming in (FR-036).
+const PlaceSchema = z.object({
+  name: z.string(),
+  lat: z.number(),
+  lng: z.number(),
+  bounds: BoundsSchema.optional(),
+})
 
 /** GET /v1/geocode: the search bar. Public. The app calls it when the user submits (FR-036). */
 export const geocodeRoute = createRoute({

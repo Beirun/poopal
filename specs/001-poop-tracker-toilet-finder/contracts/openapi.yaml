@@ -381,6 +381,15 @@ paths:
                         name: { type: string }
                         lat: { type: number }
                         lng: { type: number }
+                        bounds:
+                          description: The area the place covers, when the provider gives one. The app fits it on screen (FR-036).
+                          type: object
+                          required: [south, west, north, east]
+                          properties:
+                            south: { type: number }
+                            west: { type: number }
+                            north: { type: number }
+                            east: { type: number }
                   locations:
                     type: array
                     items: { $ref: '#/components/schemas/MapPoint' }
