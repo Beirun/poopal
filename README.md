@@ -34,11 +34,12 @@ To work on the code, also install:
 ## Quick start
 
 ```bash
-docker compose up -d
+make up
 ```
 
-Then open http://localhost:1420 and sign in with a sample account below. Leave out `-d` to follow every
-service's log in the terminal.
+It builds the images, starts everything in the background, waits until each service is ready, and prints the
+addresses. Then open http://localhost:1420 and sign in with a sample account below. Without `make`, the same
+thing is `docker compose up -d --build --wait`.
 
 The first start builds two images and pulls the rest, which takes a few minutes. It then creates the photo
 bucket, applies the database migrations, and loads the sample data. Later starts take seconds and keep your
@@ -49,15 +50,20 @@ services (see below).
 
 ## Start, stop, reset
 
-| What                     | With Docker only                 | With pnpm        |
-| ------------------------ | -------------------------------- | ---------------- |
-| Start everything         | `docker compose up -d`           | `pnpm env:up`    |
-| Stop, keeping the data   | `docker compose down`            | `pnpm env:down`  |
-| Reset to the sample data | `bash scripts/env.sh reset`      | `pnpm env:reset` |
-| Follow the logs          | `docker compose logs -f api web` |                  |
+| What                     | Command      | Without `make`                                   |
+| ------------------------ | ------------ | ------------------------------------------------ |
+| Start everything         | `make up`    | `docker compose up -d --build --wait`            |
+| Stop, keeping the data   | `make down`  | `docker compose down`                            |
+| Reset to the sample data | `make reset` | `docker compose down -v`, then the start command |
+| Follow the logs          | `make logs`  | `docker compose logs -f api web`                 |
+| See what is running      | `make ps`    | `docker compose ps -a`                           |
 
-`scripts/env.sh` needs only Bash and Docker. Its `up` and `reset` wait until every service is ready and then
-print the addresses. Reset deletes all data, so the next start loads the sample data again.
+`make help` lists them. `make up` and `make reset` take `SERVICES=` to start only some services and what they
+need, for example `make reset SERVICES=api`. Reset deletes all data, so the next start loads the sample data
+again. The `pnpm env:up`, `env:down`, and `env:reset` scripts call the same targets.
+
+The containers have fixed names: `poopal-postgres`, `poopal-s3`, `poopal-mailpit`, `poopal-setup`,
+`poopal-api`, and `poopal-web`. So only one copy of the stack runs at a time.
 
 | Service                 | Address                                             | Port setting                        |
 | ----------------------- | --------------------------------------------------- | ----------------------------------- |

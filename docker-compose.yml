@@ -1,16 +1,18 @@
 # The Poopal development stack. One command starts everything, the app included:
 #
-#   docker compose up -d     (leave out -d to follow every log in this terminal)
+#   make up                  (or: docker compose up -d --build --wait)
 #
 # Then open http://localhost:1420 and sign in with a sample account (README.md lists them).
 #
 # The first start, and the first start after a reset, creates the photo bucket, applies the migrations, and
-# loads the sample data. Later starts keep your data. Stop with `docker compose down`, and reset to the sample
-# data with `docker compose down -v` followed by `docker compose up -d` (or `bash scripts/env.sh reset`).
+# loads the sample data. Later starts keep your data. Stop with `make down`, and reset to the sample data with
+# `make reset`. The Makefile is a thin wrapper around these Compose commands.
 #
 # No .env file is needed. To move a host port that another program already uses, set one of these in .env:
 # POSTGRES_PORT, S3_PORT, S3_CONSOLE_PORT, MAILPIT_SMTP_PORT, MAILPIT_PORT, API_PORT, WEB_PORT. Ports inside
 # the containers never change.
+#
+# Every container has a fixed name (poopal-api, poopal-web, ...), so only one copy of the stack runs at a time.
 #
 # Docker covers local development only. The desktop and Android shells run on your machine and reach these
 # same services.
@@ -49,6 +51,7 @@ x-api-volumes: &api-volumes
 
 services:
   postgres:
+    container_name: poopal-postgres
     image: postgis/postgis:17-3.5
     environment:
       POSTGRES_USER: poopal
@@ -66,6 +69,7 @@ services:
 
   # MinIO's free images left Docker Hub. Chainguard maintains a fork, which ships the `mc` client used below.
   s3:
+    container_name: poopal-s3
     image: cgr.dev/chainguard/minio:latest
     # The image runs as UID 65532 and a fresh named volume is root-owned, so run as root in dev.
     user: '0:0'
@@ -83,6 +87,7 @@ services:
       retries: 30
 
   mailpit:
+    container_name: poopal-mailpit
     image: axllent/mailpit:latest
     ports: ['${MAILPIT_SMTP_PORT:-1025}:1025', '${MAILPIT_PORT:-8025}:8025']
     healthcheck:
@@ -94,6 +99,7 @@ services:
   # Runs once per start and exits. A failed step stops it with an error, and then the API and the app do not
   # start, so nothing runs against a half-prepared database (FR-083).
   setup:
+    container_name: poopal-setup
     build:
       context: .
       dockerfile: docker/api.Dockerfile
@@ -112,6 +118,7 @@ services:
         pnpm --filter @poopal/api run seed:first-start
 
   api:
+    container_name: poopal-api
     build:
       context: .
       dockerfile: docker/api.Dockerfile
@@ -130,6 +137,7 @@ services:
 
   # The app's browser build. Vite reloads the page when a file under apps/mobile or packages/shared changes.
   web:
+    container_name: poopal-web
     build:
       context: .
       dockerfile: docker/web.Dockerfile
