@@ -6,12 +6,18 @@ import { onBeforeUnmount, useId, watch } from 'vue'
 import { useMap } from '@/components/ui/map/composables/use-map'
 import { useMapLayer } from '@/components/ui/map/composables/use-map-layer'
 import { useResolvedTheme } from '@/components/ui/map/composables/use-resolved-theme'
-import { toFeatureCollection, type Bounds, type ToiletProperties } from './map-data'
+import {
+  toFeatureCollection,
+  type Bounds,
+  type ToiletProperties,
+  type MapTarget,
+  STREET_ZOOM,
+} from './map-data'
 import { drawToiletImage, TOILET_IMAGE } from './toilet-icon'
 
 const props = defineProps<{
   points: readonly MapPoint[]
-  target: { lat: number; lng: number; zoom?: number } | null
+  target: MapTarget | null
   selectedId: string | null
   /** The user is placing a pin. Taps on toilets and clusters then mean "put the pin here", not "open it". */
   pinning: boolean
@@ -225,12 +231,30 @@ watch(
 watch(
   () => props.target,
   (target) => {
-    if (target)
-      map.value?.easeTo({
-        center: [target.lng, target.lat],
-        zoom: target.zoom ?? 16,
-        duration: 600,
-      })
+    const m = map.value
+    if (!target || !m) return
+    if (target.bounds) {
+      // An area such as a city fits on screen as a whole, clear of the search bar and the controls at the
+      // bottom, and never closer than street level (FR-036).
+      const { south, west, north, east } = target.bounds
+      m.fitBounds(
+        [
+          [west, south],
+          [east, north],
+        ],
+        {
+          padding: { top: 96, bottom: 120, left: 24, right: 24 },
+          maxZoom: STREET_ZOOM,
+          duration: 600,
+        },
+      )
+      return
+    }
+    m.easeTo({
+      center: [target.lng, target.lat],
+      zoom: Math.min(target.zoom ?? STREET_ZOOM, STREET_ZOOM),
+      duration: 600,
+    })
   },
 )
 
@@ -277,6 +301,10 @@ if (import.meta.env.DEV) {
           return { clusters, toilets }
         },
         zoom: () => m.getZoom(),
+        center: () => {
+          const c = m.getCenter()
+          return { lat: c.lat, lng: c.lng }
+        },
         async setZoom(zoom) {
           m.jumpTo({ zoom })
           await settle()

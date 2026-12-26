@@ -15,7 +15,7 @@ import LocationsListDrawer from './LocationsListDrawer.vue'
 import ReviewDialog from './ReviewDialog.vue'
 import SearchBar from './SearchBar.vue'
 import ToiletMap from './ToiletMap.vue'
-import type { Bounds } from './map-data'
+import { STREET_ZOOM, type Bounds, type MapTarget } from './map-data'
 import { useAddFlow } from './add-flow'
 import { explainSubmitError, fetchQuota, submitSuggestion } from './submit'
 import { reviewMessage, useReview } from './review'
@@ -74,7 +74,7 @@ async function onSuggestionSubmit(value: Parameters<typeof submitSuggestion>[0])
 
 // Central Manila until the device position is known, then the device position.
 const center = ref({ lat: 14.5995, lng: 120.9842 })
-const target = ref<{ lat: number; lng: number; zoom?: number } | null>(null)
+const target = ref<MapTarget | null>(null)
 const selectedId = ref<string | null>(null)
 const drawerOpen = ref(false)
 
@@ -171,7 +171,11 @@ watch(drawerOpen, (open) => {
 })
 
 function pick(result: SearchResult) {
-  target.value = { lat: result.lat, lng: result.lng, zoom: 17 }
+  // An area such as a city is fitted on screen; a point is shown at street level (FR-036).
+  target.value =
+    result.kind === 'place' && result.bounds
+      ? { lat: result.lat, lng: result.lng, bounds: result.bounds }
+      : { lat: result.lat, lng: result.lng, zoom: STREET_ZOOM }
   search.clear()
   if (result.kind === 'toilet') void selectToilet(result.id)
 }

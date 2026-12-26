@@ -2,7 +2,7 @@
 import type { MapPoint } from '@poopal/shared'
 import * as MapLibre from 'maplibre-gl'
 import { Map } from '@/components/ui/map'
-import type { Bounds } from './map-data'
+import type { Bounds, MapTarget } from './map-data'
 import ToiletLayer from './ToiletLayer.vue'
 import { configureMapWorker } from './worker'
 
@@ -10,7 +10,7 @@ defineProps<{
   points: readonly MapPoint[]
   center: { lat: number; lng: number }
   /** Moves the map here whenever it changes. */
-  target?: { lat: number; lng: number; zoom?: number } | null
+  target?: MapTarget | null
   selectedId?: string | null
   /** The user is placing a pin, so taps mean "pin here". */
   pinning?: boolean

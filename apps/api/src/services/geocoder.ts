@@ -9,6 +9,8 @@ export interface Place {
   name: string
   lat: number
   lng: number
+  /** The area the place covers, when the service gives one, so the map can fit it on screen (FR-036). */
+  bounds?: { south: number; west: number; north: number; east: number }
 }
 
 export interface GeocodeProvider {
@@ -92,6 +94,21 @@ interface NominatimItem {
   display_name: string
   lat: string
   lon: string
+  /** [south, north, west, east], as strings. */
+  boundingbox?: [string, string, string, string]
+}
+
+function boundsOf(item: NominatimItem): Place['bounds'] {
+  if (!item.boundingbox) return undefined
+  const [south, north, west, east] = item.boundingbox.map(Number) as [
+    number,
+    number,
+    number,
+    number,
+  ]
+  return [south, north, west, east].every(Number.isFinite)
+    ? { south, west, north, east }
+    : undefined
 }
 
 /**
@@ -120,11 +137,15 @@ export function createNominatimProvider(options: {
       const items = await get<NominatimItem[]>(
         `/search?format=jsonv2&limit=5&q=${encodeURIComponent(query)}`,
       )
-      return items.map((item) => ({
-        name: item.display_name,
-        lat: Number(item.lat),
-        lng: Number(item.lon),
-      }))
+      return items.map((item) => {
+        const bounds = boundsOf(item)
+        return {
+          name: item.display_name,
+          lat: Number(item.lat),
+          lng: Number(item.lon),
+          ...(bounds ? { bounds } : {}),
+        }
+      })
     },
     async reverse(lat, lng) {
       const item = await get<{ display_name?: string }>(

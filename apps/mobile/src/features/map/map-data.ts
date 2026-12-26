@@ -54,3 +54,14 @@ export function viewportKey(bounds: Bounds): string {
   const step = (value: number) => Math.round(value * 100) / 100
   return [bounds.west, bounds.south, bounds.east, bounds.north].map(step).join(',')
 }
+
+/** Where the map should go: a point at a zoom, or an area to fit on screen (FR-036). */
+export interface MapTarget {
+  lat: number
+  lng: number
+  zoom?: number
+  bounds?: { south: number; west: number; north: number; east: number }
+}
+
+/** Street level. A search result or a tapped toilet is never shown closer than this (FR-036). */
+export const STREET_ZOOM = 16

@@ -1,10 +1,19 @@
 import type { MapPoint } from '@poopal/shared'
+import type { MapTarget } from './map-data'
 import { computed, ref } from 'vue'
 import { services } from '@/lib/services'
 
 export type SearchResult =
   | { kind: 'toilet'; id: string; label: string; lat: number; lng: number }
-  | { kind: 'place'; id: string; label: string; lat: number; lng: number }
+  | {
+      kind: 'place'
+      id: string
+      label: string
+      lat: number
+      lng: number
+      /** The area the place covers, so the map can fit it (FR-036). */
+      bounds?: MapTarget['bounds']
+    }
 
 const MIN_LENGTH = 2
 
@@ -25,7 +34,7 @@ export function useSearch() {
     status.value = 'busy'
     try {
       const body = await services().api.get<{
-        places: { name: string; lat: number; lng: number }[]
+        places: { name: string; lat: number; lng: number; bounds?: MapTarget['bounds'] }[]
         locations: MapPoint[]
       }>(`/v1/geocode?q=${encodeURIComponent(query.value.trim())}`)
       // Saved toilets come first, since finding a toilet is what the app is for.
@@ -43,6 +52,7 @@ export function useSearch() {
           label: p.name,
           lat: p.lat,
           lng: p.lng,
+          ...(p.bounds ? { bounds: p.bounds } : {}),
         })),
       ]
       status.value = 'done'
