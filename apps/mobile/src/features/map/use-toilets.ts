@@ -14,6 +14,8 @@ export function useToilets() {
   const points = ref<MapPoint[]>([])
   const problem = ref<ToiletsProblem>(null)
   const loaded = ref(false)
+  /** Goes up on every failed load, so each one can be told about, not only the first (FR-004b). */
+  const failures = ref(0)
   let lastKey = ''
   let lastBounds: Bounds | null = null
 
@@ -31,6 +33,7 @@ export function useToilets() {
     } catch {
       // Keep what is on the map. The user can try again.
       problem.value = 'offline'
+      failures.value += 1
     } finally {
       loaded.value = true
     }
@@ -40,7 +43,7 @@ export function useToilets() {
   /** Fetches the same area again, for example after the server says a toilet was approved. */
   const refresh = retry
 
-  return { points, problem, loaded, load, retry, refresh }
+  return { points, problem, failures, loaded, load, retry, refresh }
 }
 
 /** One toilet's details, plus whether this device holds an entry there. */
