@@ -13,8 +13,12 @@
         if (localStorage.getItem('poopal.dark') === '1') {
           document.documentElement.classList.add('dark')
           document.documentElement.style.colorScheme = 'dark'
+        } else {
+          // The map follows the app's switch, not the device's appearance, so light is named too (FR-031a).
+          document.documentElement.classList.add('light')
         }
       } catch (error) {
+        document.documentElement.classList.add('light')
         // Storage can be unavailable. The saved choice is applied once the app starts.
       }
     </script>
