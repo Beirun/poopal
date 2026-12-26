@@ -272,3 +272,15 @@ test.describe('the status bar on a phone (T180)', () => {
     expect(bar.height).toBe(plainHeight)
   })
 })
+
+// Signed out, Settings shows Sign in with Sign up below it, each the full width (FR-070, T191).
+test('Sign in and Sign up are stacked, each the full width of the list', async ({ page }) => {
+  await page.goto('/#/settings')
+  const row = page.getByTestId('auth-row')
+  await expect(row).toBeVisible()
+  const list = (await page.getByTestId('settings-list').boundingBox())!
+  const signIn = (await row.getByRole('link', { name: 'Sign in' }).boundingBox())!
+  const signUp = (await row.getByRole('link', { name: 'Sign up' }).boundingBox())!
+  expect(signUp.y).toBeGreaterThanOrEqual(signIn.y + signIn.height)
+  for (const box of [signIn, signUp]) expect(Math.abs(box.width - list.width)).toBeLessThan(2)
+})
