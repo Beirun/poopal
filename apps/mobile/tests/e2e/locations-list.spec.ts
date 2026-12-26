@@ -58,20 +58,19 @@ async function decide(page: Page, id: string, status: 'approved' | 'disapproved'
 }
 
 test.describe('the button and the drawer (scenario 1)', () => {
-  test('a round button sits left of the search bar and opens a full-screen list', async ({
+  test('a round button sits at the bottom right, above the add button, and opens a full-screen list', async ({
     page,
   }) => {
     await page.goto('/#/map')
     await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
     const button = page.getByTestId('list-button')
-    const bar = page.getByTestId('search-bar')
     const b = (await button.boundingBox())!
-    const s = (await bar.boundingBox())!
+    const a = (await page.getByTestId('add-button').boundingBox())!
     expect(Math.abs(b.width - b.height)).toBeLessThan(2)
     expect(b.width).toBeGreaterThanOrEqual(40)
-    expect(b.x + b.width).toBeLessThanOrEqual(s.x)
-    expect(Math.abs(b.y + b.height / 2 - (s.y + s.height / 2))).toBeLessThan(6)
-    expect(s.x + s.width).toBeLessThanOrEqual(360 - 8)
+    // FR-048 (T192): right above the add button, at the right edge.
+    expect(b.y + b.height).toBeLessThanOrEqual(a.y)
+    expect(b.x + b.width).toBeGreaterThan(360 - 24)
 
     await openList(page)
     const drawer = page.locator('[data-slot="drawer-content"]')

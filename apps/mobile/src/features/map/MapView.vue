@@ -150,10 +150,6 @@ onMounted(async () => {
   }
 })
 
-const showEmpty = computed(
-  () => toilets.loaded.value && !toilets.problem.value && toilets.points.value.length === 0,
-)
-
 function onMove(bounds: Bounds) {
   void toilets.load(bounds)
 }
@@ -238,13 +234,6 @@ async function onSubmit() {
       Search isn't available right now.
     </p>
 
-    <p
-      v-if="showEmpty"
-      role="status"
-      class="absolute top-1/2 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border bg-background/90 px-4 py-2 text-sm shadow"
-    >
-      No toilets are saved nearby.
-    </p>
     <div
       v-if="toilets.problem.value"
       role="alert"
@@ -276,7 +265,7 @@ async function onSubmit() {
       v-if="signInPrompt"
       data-testid="sign-in-prompt"
       role="alert"
-      class="absolute inset-x-4 bottom-44 z-40 flex items-center justify-between gap-3 rounded-2xl border bg-background p-3 text-sm shadow-lg"
+      class="absolute inset-x-4 bottom-[calc(14.25rem+var(--safe-bottom))] z-40 flex items-center justify-between gap-3 rounded-2xl border bg-background p-3 text-sm shadow-lg"
     >
       <span>Sign in to add a toilet.</span>
       <span class="flex gap-2">

@@ -144,11 +144,12 @@ describe('the map screen (scenario 1)', () => {
     expect(get).toHaveBeenCalledWith('/v1/locations?bbox=120.9,14.5,121.1,14.7')
   })
 
-  test('says so when there are no toilets here (scenario 10)', async () => {
+  test('shows no message when there are no toilets here (scenario 10, FR-031)', async () => {
     const { get } = setup()
     get.mockImplementation(async () => ({ items: [] }))
     const wrapper = await mountView()
-    expect(wrapper.text()).toMatch(/no toilets are saved nearby/i)
+    expect(wrapper.text()).not.toMatch(/no toilets/i)
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
   test('says so, with a retry, when the toilets cannot be loaded, and the map still works', async () => {

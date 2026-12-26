@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { List } from '@lucide/vue'
+import { Toilet, UserRound } from '@lucide/vue'
 import { motion } from 'motion-v'
 import { DURATION, TRANSITION } from '@/lib/motion'
 
@@ -8,8 +8,10 @@ const emit = defineEmits<{ open: [] }>()
 </script>
 
 <template>
-  <!-- A floating circle at the left of the search bar, below a phone's status bar (`--safe-top`). It slides away with the search bar while a toilet is
-       being added, and cannot be tapped or tabbed to then (FR-040). -->
+  <!-- At the bottom right, right above the add button, with the same size and colors: a toilet with a small
+       person where the add button has its plus (FR-048). It shrinks and fades away while a toilet is being
+       added, staying on screen so the page never scrolls sideways, and cannot be tapped or tabbed to then
+       (FR-040). -->
   <motion.button
     type="button"
     data-testid="list-button"
@@ -18,13 +20,20 @@ const emit = defineEmits<{ open: [] }>()
     :aria-hidden="hidden ? 'true' : undefined"
     :inert="hidden"
     :tabindex="hidden ? -1 : undefined"
-    :animate="{ y: hidden ? -120 : 0, opacity: hidden ? 0 : 1 }"
+    :animate="{ scale: hidden ? 0.6 : 1, opacity: hidden ? 0 : 1 }"
     :initial="false"
     :transition="TRANSITION(DURATION.base)"
-    class="absolute top-[calc(1rem+var(--safe-top))] left-4 z-30 flex size-12 items-center justify-center rounded-full border bg-background/95 shadow-lg backdrop-blur"
+    class="touch-target fixed right-4 bottom-[calc(10rem+var(--safe-bottom))] z-40 flex size-14 items-center justify-center rounded-full border bg-background text-foreground shadow-lg"
     :class="hidden ? 'pointer-events-none' : ''"
     @click="emit('open')"
   >
-    <List class="size-5" aria-hidden="true" />
+    <span class="relative">
+      <Toilet class="size-6" data-testid="icon-toilet" aria-hidden="true" />
+      <UserRound
+        class="absolute -top-1.5 -right-2 size-3.5 rounded-full bg-background stroke-[3]"
+        data-testid="icon-person"
+        aria-hidden="true"
+      />
+    </span>
   </motion.button>
 </template>
