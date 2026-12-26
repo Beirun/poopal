@@ -15,6 +15,7 @@ import LocationsListDrawer from './LocationsListDrawer.vue'
 import ReviewDialog from './ReviewDialog.vue'
 import SearchBar from './SearchBar.vue'
 import ToiletMap from './ToiletMap.vue'
+import TimedBanner from '@/components/TimedBanner.vue'
 import { STREET_ZOOM, type Bounds, type MapTarget } from './map-data'
 import { useAddFlow } from './add-flow'
 import { explainSubmitError, fetchQuota, submitSuggestion } from './submit'
@@ -32,8 +33,25 @@ const list = useLocationsList()
 const listOpen = ref(false)
 const review = useReview()
 const chrome = useChrome()
-/** Shown when a signed-out user taps the add button (FR-027). */
+/** Shown when a signed-out user taps the add button (FR-037). Each tap shows it afresh (FR-004b). */
 const signInPrompt = ref(false)
+const signInKey = ref(0)
+function showSignInPrompt() {
+  signInKey.value += 1
+  signInPrompt.value = true
+}
+
+/** Shown each time loading the toilets fails, so a retry that fails again says so again (FR-004b). */
+const toiletsBanner = ref(false)
+const toiletsBannerKey = ref(0)
+watch(toilets.failures, () => {
+  toiletsBannerKey.value += 1
+  toiletsBanner.value = true
+})
+// A load that works closes the banner straight away.
+watch(toilets.problem, (problem) => {
+  if (!problem) toiletsBanner.value = false
+})
 
 // The form is open while the flow is on the form, or while it is being sent.
 const formOpen = computed(() => flow.state === 'form' || flow.state === 'submitting')
@@ -275,22 +293,6 @@ async function onSubmit() {
       Search isn't available right now.
     </p>
 
-    <div
-      v-if="toilets.problem.value"
-      role="alert"
-      class="absolute inset-x-4 bottom-28 z-30 flex items-center justify-between gap-3 rounded-2xl border bg-background p-3 text-sm shadow-lg"
-    >
-      <span>Can't load toilets right now. You may be offline.</span>
-      <button
-        data-testid="retry"
-        type="button"
-        class="touch-target rounded-full border px-3"
-        @click="toilets.retry()"
-      >
-        Try again
-      </button>
-    </div>
-
     <p
       v-if="flow.prompt"
       data-testid="pin-prompt"
@@ -300,29 +302,45 @@ async function onSubmit() {
       {{ flow.prompt }}
     </p>
 
-    <AddLocationButton @sign-in-required="signInPrompt = true" />
+    <AddLocationButton @sign-in-required="showSignInPrompt" />
 
+    <!-- Banners float at the top, below the search bar, and close by themselves (FR-004a, FR-004b). -->
     <div
-      v-if="signInPrompt"
-      data-testid="sign-in-prompt"
-      role="alert"
-      class="absolute inset-x-4 bottom-[calc(14.25rem+var(--safe-bottom))] z-40 flex items-center justify-between gap-3 rounded-2xl border bg-background p-3 text-sm shadow-lg"
+      class="pointer-events-none absolute inset-x-4 top-[calc(5rem+var(--safe-top))] z-40 flex flex-col gap-2 *:pointer-events-auto"
     >
-      <span>Sign in to add a toilet.</span>
-      <span class="flex gap-2">
-        <RouterLink
-          :to="{ path: '/sign-in', query: { redirect: '/map' } }"
-          class="touch-target flex items-center rounded-full border px-3"
-          >Sign in</RouterLink
-        >
-        <button
-          type="button"
-          class="touch-target rounded-full px-3 text-muted-foreground"
-          @click="signInPrompt = false"
-        >
-          Not now
-        </button>
-      </span>
+      <TimedBanner
+        data-testid="sign-in-prompt"
+        :open="signInPrompt"
+        :show-key="signInKey"
+        @close="signInPrompt = false"
+      >
+        Sign in to add a toilet.
+        <template #actions>
+          <RouterLink
+            :to="{ path: '/sign-in', query: { redirect: '/map' } }"
+            class="touch-target flex items-center rounded-full border px-3"
+            >Sign in</RouterLink
+          >
+        </template>
+      </TimedBanner>
+      <TimedBanner
+        data-testid="toilets-banner"
+        :open="toiletsBanner"
+        :show-key="toiletsBannerKey"
+        @close="toiletsBanner = false"
+      >
+        Can't load toilets right now. You may be offline.
+        <template #actions>
+          <button
+            data-testid="retry"
+            type="button"
+            class="touch-target rounded-full border px-3"
+            @click="toilets.retry()"
+          >
+            Try again
+          </button>
+        </template>
+      </TimedBanner>
     </div>
 
     <AddLocationForm
