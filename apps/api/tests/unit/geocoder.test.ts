@@ -49,4 +49,32 @@ describe('the Nominatim-compatible provider', () => {
     }).search('x')
     expect(f.urls[0]).toMatch(/^https:\/\/geo\.example\.test\/search\?/)
   })
+
+  // Searching a city such as Cebu should show the whole city, not a close-up (FR-036, T193). The provider's
+  // bounding box is [south, north, west, east], as strings.
+  test('passes on the area a place covers, when the service gives one', async () => {
+    const fetchImpl = (async () =>
+      new Response(
+        JSON.stringify([
+          {
+            display_name: 'Cebu City, Cebu, Philippines',
+            lat: '10.3',
+            lon: '123.9',
+            boundingbox: ['10.25', '10.5', '123.75', '123.95'],
+          },
+          { display_name: 'Somewhere without an area', lat: '1', lon: '2' },
+        ]),
+        { status: 200 },
+      )) as unknown as typeof fetch
+    const places = await createNominatimProvider({ userAgent: 'Poopal/test', fetchImpl }).search(
+      'cebu',
+    )
+    expect(places[0]).toEqual({
+      name: 'Cebu City, Cebu, Philippines',
+      lat: 10.3,
+      lng: 123.9,
+      bounds: { south: 10.25, north: 10.5, west: 123.75, east: 123.95 },
+    })
+    expect(places[1]).toEqual({ name: 'Somewhere without an area', lat: 1, lng: 2 })
+  })
 })

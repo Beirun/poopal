@@ -273,7 +273,50 @@ test.describe('the search bar (scenario 9)', () => {
     await results.first().click()
     await expect(drawer(page)).toBeVisible({ timeout: 15_000 })
     await expect(drawer(page)).toContainText('Lucky Chinatown Mall')
-    await expect.poll(() => page.evaluate(() => window.__poopal!.map()!.zoom())).toBeGreaterThan(15)
+    // A toilet is shown at street level, and never closer (FR-036, T193).
+    await expect
+      .poll(() => page.evaluate(() => window.__poopal!.map()!.zoom()))
+      .toBeGreaterThan(15.5)
+    await page.waitForTimeout(800)
+    expect(await page.evaluate(() => window.__poopal!.map()!.zoom())).toBeLessThanOrEqual(16)
+  })
+
+  test('a city fits the screen as a whole, not a close-up (FR-036, T193)', async ({ page }) => {
+    // The provider's answer for "Cebu", with the area the city covers.
+    await page.route('**/v1/geocode?**', (route) =>
+      route.fulfill({
+        json: {
+          places: [
+            {
+              name: 'Cebu City, Cebu, Philippines',
+              lat: 10.3157,
+              lng: 123.8854,
+              bounds: { south: 10.25, north: 10.5, west: 123.75, east: 123.95 },
+            },
+          ],
+          locations: [],
+        },
+      }),
+    )
+    await openMap(page)
+    await page.getByTestId('search-bar').getByRole('searchbox').fill('Cebu')
+    await page.getByTestId('search-submit').click()
+    await expect
+      .poll(
+        async () => {
+          const view = await page.evaluate(() => {
+            const m = window.__poopal!.map()!
+            return { zoom: m.zoom(), center: m.center() }
+          })
+          return (
+            Math.abs(view.center.lat - 10.375) < 0.1 && Math.abs(view.center.lng - 123.85) < 0.1
+          )
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true)
+    // The whole city in view means a regional zoom, far from street level.
+    expect(await page.evaluate(() => window.__poopal!.map()!.zoom())).toBeLessThan(13)
   })
 
   test('says so when nothing matches', async ({ page }) => {

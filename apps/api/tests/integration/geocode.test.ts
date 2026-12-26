@@ -133,6 +133,32 @@ describe('GET /v1/geocode', () => {
     expect(body.places).toEqual([{ name: 'Rizal Park, Manila', lat: 14.58, lng: 120.98 }])
   })
 
+  test('passes on the area a place covers, in the shape of the contract (FR-036, T193)', async () => {
+    const cebu = {
+      name: 'Cebu City, Cebu, Philippines',
+      lat: 10.3,
+      lng: 123.9,
+      bounds: { south: 10.25, north: 10.5, west: 123.75, east: 123.95 },
+    }
+    const app = appWith(fakeProvider([cebu]).provider)
+    const res = await call(app, `/v1/geocode?q=${encodeURIComponent(TAG + ' cebu')}`)
+    const body = await res.json()
+    expect(violations('GET', '/v1/geocode', 200, body)).toBeNull()
+    expect(body.places).toEqual([cebu])
+  })
+
+  test('the API describes the area in its own OpenAPI document', async () => {
+    const doc = await (await call(buildApp(), '/openapi.json')).json()
+    const schema = doc.paths['/v1/geocode'].get.responses['200'].content['application/json'].schema
+    const place = schema.properties.places.items
+    expect(place.properties.bounds.properties).toMatchObject({
+      south: { type: 'number' },
+      west: { type: 'number' },
+      north: { type: 'number' },
+      east: { type: 'number' },
+    })
+  })
+
   test('finds approved toilets by their text, even with a misspelling, and never pending ones', async () => {
     const app = appWith(fakeProvider([]).provider)
     for (const q of [`${TAG} Harbor Square`, `${TAG} harbour sqare restroom`]) {
