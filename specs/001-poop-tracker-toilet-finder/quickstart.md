@@ -12,9 +12,9 @@ How to run Poopal in development and check each user story end to end. It links 
 ## Start the environment
 
 ```bash
-docker compose up -d          # every service and the app; the first start loads the sample data
-docker compose down           # stop everything, keeping the data
-bash scripts/env.sh reset     # drop data and start again with the sample data (or pnpm env:reset)
+make up       # every service and the app, in the background; the first start loads the sample data
+make down     # stop everything, keeping the data
+make reset    # drop data and start again with the sample data
 ```
 
 | Service | Address |

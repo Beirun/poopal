@@ -9,9 +9,9 @@
     "node": ">=24"
   },
   "scripts": {
-    "env:up": "bash scripts/env.sh up",
-    "env:down": "bash scripts/env.sh down",
-    "env:reset": "bash scripts/env.sh reset",
+    "env:up": "make up",
+    "env:down": "make down",
+    "env:reset": "make reset",
     "lint": "eslint . && prettier --check . && pnpm lint:rust",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",

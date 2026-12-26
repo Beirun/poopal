@@ -67,7 +67,7 @@ jobs:
       - name: Start services
         run: |
           cp .env.example .env
-          pnpm env:reset api
+          make reset SERVICES=api
       - run: pnpm test:integration
       - name: Show service logs on failure
         if: failure()
@@ -89,7 +89,7 @@ jobs:
       - name: Start services
         run: |
           cp .env.example .env
-          pnpm env:reset
+          make reset
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
