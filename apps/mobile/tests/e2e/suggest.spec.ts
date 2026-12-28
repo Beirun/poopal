@@ -163,7 +163,7 @@ test.describe('pinning (scenario 2)', () => {
     await openMap(page)
   })
 
-  test('a tap places a pin and Pin Location slides up at the bottom center, and another tap moves the pin', async ({
+  test('a tap places a pin and a full-width Pin Location slides up at the bottom, and another tap moves the pin', async ({
     page,
   }) => {
     await add(page).click()
@@ -186,6 +186,8 @@ test.describe('pinning (scenario 2)', () => {
     const box = (await pinLocation(page).boundingBox())!
     const width = page.viewportSize()!.width
     expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(4)
+    // It spans the screen inside the 16 px side margins (FR-041).
+    expect(box.width).toBeGreaterThanOrEqual(width - 34)
     expect(box.y).toBeGreaterThan(page.viewportSize()!.height - 120)
     await expect(page.getByTestId('pin-prompt')).toHaveCount(0)
     const first = await page.evaluate(() => window.__poopal!.map()!.pin())

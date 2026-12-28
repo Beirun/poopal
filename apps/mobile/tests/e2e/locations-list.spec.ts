@@ -11,7 +11,7 @@ const ADMIN = 'admin@poopal.test'
 const MINE_PENDING = { id: '00000000-0000-4000-8000-000000000201', text: 'Binondo Church Side' }
 const THEIRS_PENDING = 'Divisoria Market Restroom A'
 const THEIRS_PENDING_ID = '00000000-0000-4000-8000-000000000211'
-const LONG_APPROVED = 'Lucky Chinatown Mall, 3rd Floor, Binondo, Manila'
+const LONG_TEXT = 'Manila Cathedral Garden Restroom, Intramuros'
 
 test.beforeEach(async ({ request }) => {
   expect((await request.post(`${API}/dev/reset-suggestions`)).ok()).toBe(true)
@@ -81,68 +81,59 @@ test.describe('the button and the drawer (scenario 1)', () => {
   })
 })
 
-test.describe('who sees what (scenarios 2, 3, and 9)', () => {
-  test('a signed-in user sees every approved location and every suggestion waiting for review', async ({
+test.describe('who sees what (scenarios 1, 2, 3, and 9)', () => {
+  test('the drawer is titled User Suggested Locations and holds every pending suggestion, and nothing else', async ({
     page,
   }) => {
     await signIn(page, USER)
     await openMap(page)
     await openList(page)
-    await expect(rowFor(page, 'Plaza Lawton')).toHaveCount(1)
-    await expect(rowFor(page, MINE_PENDING.text)).toContainText('Pending')
-    await expect(rowFor(page, 'Fort Santiago')).toContainText('Pending')
-    // Someone else's pending suggestion is listed too, so it can be voted on (FR-049).
-    await expect(rowFor(page, THEIRS_PENDING)).toContainText('Pending')
-    await expect(rows(page)).toHaveCount(8 + 7)
-  })
-
-  test('someone else’s suggestion drops out of the list once it is disapproved', async ({
-    page,
-  }) => {
-    await signIn(page, USER)
-    await openMap(page)
-    await openList(page)
+    await expect(page.locator('[data-slot="drawer-title"]')).toHaveText('User Suggested Locations')
+    await expect(rows(page)).toHaveCount(7)
+    await expect(rowFor(page, MINE_PENDING.text)).toHaveCount(1)
     await expect(rowFor(page, THEIRS_PENDING)).toHaveCount(1)
-    await decide(page, THEIRS_PENDING_ID, 'disapproved')
-    await expect(rowFor(page, THEIRS_PENDING)).toHaveCount(0, { timeout: 2000 })
+    // Approved toilets are on the map, not in this list (FR-049).
+    await expect(rowFor(page, 'Plaza Lawton')).toHaveCount(0)
   })
 
-  test('each row reads icon, then text, then a status label', async ({ page }) => {
+  test('each row reads icon, then text, then the count and the vote buttons, with no status label', async ({
+    page,
+  }) => {
     await signIn(page, USER)
     await openMap(page)
     await openList(page)
-    const row = rowFor(page, 'Plaza Lawton')
+    const row = rowFor(page, THEIRS_PENDING)
     const icon = (await row.locator('svg').first().boundingBox())!
     const text = (await row.getByTestId('row-text').boundingBox())!
-    const label = (await row.getByTestId('row-status').boundingBox())!
+    const count = (await row.getByTestId('vote-count').boundingBox())!
     expect(icon.x).toBeLessThan(text.x)
-    expect(text.x + text.width).toBeLessThanOrEqual(label.x + 1)
-    await expect(row.getByTestId('row-status')).toHaveText('Approved')
+    expect(text.x + text.width).toBeLessThanOrEqual(count.x + 1)
+    await expect(page.getByTestId('row-status')).toHaveCount(0)
   })
 
-  test('someone who is not signed in reads approved locations and opens their details (scenario 9)', async ({
+  test('someone who is not signed in reads the pending suggestions and their details, with a note to sign in to vote (scenario 9)', async ({
     page,
   }) => {
     await page.goto('/#/map')
     await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
     await openList(page)
-    await expect(rows(page)).toHaveCount(8)
-    await expect(rowFor(page, MINE_PENDING.text)).toHaveCount(0)
-    await expect(page.getByText('Pending')).toHaveCount(0)
-    await rowFor(page, 'Plaza Lawton').click()
-    await expect(page.getByTestId('list-details')).toContainText('Plaza Lawton')
-    await expect(page.getByTestId('list-details')).toContainText('Has a bidet')
+    await expect(rows(page)).toHaveCount(7)
+    await expect(page.getByTestId('sign-in-to-vote')).toContainText('Sign in to vote')
+    await expect(rowFor(page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('1')
+    await expect(page.getByTestId('upvote')).toHaveCount(0)
+    await rowFor(page, 'Escolta Arcade').click()
+    await expect(page.getByTestId('list-details')).toContainText('Inside the arcade')
   })
 })
 
 test.describe('long text (scenario 4)', () => {
-  test('is cut off with an ellipsis on one line and never pushes the status out', async ({
+  test('is cut off with an ellipsis on one line and never pushes the vote buttons out', async ({
     page,
   }) => {
-    await page.goto('/#/map')
-    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+    await signIn(page, USER)
+    await openMap(page)
     await openList(page)
-    const row = rowFor(page, 'Lucky Chinatown')
+    const row = rowFor(page, 'Manila Cathedral')
     const text = row.getByTestId('row-text')
     const cut = await text.evaluate((el) => ({
       overflows: el.scrollWidth > el.clientWidth,
@@ -154,10 +145,9 @@ test.describe('long text (scenario 4)', () => {
     expect(cut.ellipsis).toBe('ellipsis')
     expect(cut.wraps).toBe('nowrap')
     expect(cut.height).toBeLessThan(30)
-    const label = (await row.getByTestId('row-status').boundingBox())!
-    expect(label.x + label.width).toBeLessThanOrEqual(360)
-    expect(label.width).toBeGreaterThan(40)
-    expect(await text.textContent()).toBe(LONG_APPROVED)
+    const down = (await row.getByTestId('downvote').boundingBox())!
+    expect(down.x + down.width).toBeLessThanOrEqual(360)
+    expect(await text.textContent()).toBe(LONG_TEXT)
   })
 })
 
@@ -165,10 +155,11 @@ test.describe('details and back (scenarios 5 and 6)', () => {
   test('a row opens the details with a small map, and back returns to the same place', async ({
     page,
   }) => {
-    await signIn(page, ADMIN)
-    // Enough extra rows that the list scrolls. An admin's toilets are approved at once.
+    // A short window, so the list of pending suggestions scrolls.
+    await page.setViewportSize({ width: 360, height: 480 })
+    await signIn(page, USER)
     const bearer = { authorization: `Bearer ${await token(page)}` }
-    for (let n = 0; n < 12; n += 1) {
+    for (let n = 0; n < 3; n += 1) {
       const res = await page.request.post(`${API}/v1/locations`, {
         headers: bearer,
         data: { lat: 14.58 + n * 0.0007, lng: 120.97 + n * 0.0007 },
@@ -178,7 +169,7 @@ test.describe('details and back (scenarios 5 and 6)', () => {
     await openMap(page)
     await openList(page)
     const scroller = page.getByTestId('list-scroll')
-    await scroller.evaluate((el) => (el.scrollTop = 260))
+    await scroller.evaluate((el) => (el.scrollTop = 200))
     const before = await scroller.evaluate((el) => el.scrollTop)
     expect(before).toBeGreaterThan(100)
 
@@ -199,7 +190,6 @@ test.describe('details and back (scenarios 5 and 6)', () => {
     const details = page.getByTestId('list-details')
     await expect(details).toBeVisible()
     await expect(details.locator('canvas')).toBeVisible({ timeout: 15_000 })
-    await expect(details.getByTestId('details-status')).toBeVisible()
     await expect(details).toContainText(name.slice(0, 20))
     await expect(page.getByTestId('list-view')).toHaveAttribute('aria-hidden', 'true')
 
@@ -209,66 +199,37 @@ test.describe('details and back (scenarios 5 and 6)', () => {
     await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(before)
   })
 
-  test('the details show the bidet, floor, nearby note, other details, and status of a seeded toilet', async ({
+  test('the details show the bidet, floor, nearby note, and other details of a seeded suggestion, and no status', async ({
     page,
   }) => {
     await signIn(page, USER)
     await openMap(page)
     await openList(page)
-    await rowFor(page, 'Riverside Cafe').click()
+    await rowFor(page, 'Manila Cathedral').click()
     const details = page.getByTestId('list-details')
-    await expect(details).toContainText('No bidet')
-    await expect(details).toContainText('Floor 2')
-    await expect(details).toContainText('Up the stairs on the left')
-    await expect(details).toContainText('Ask the staff for the key')
-    await expect(details.getByTestId('details-status')).toHaveText('Approved')
-  })
-
-  test('a user can open the details of their own pending suggestion', async ({ page }) => {
-    await signIn(page, USER)
-    await openMap(page)
-    await openList(page)
-    await rowFor(page, MINE_PENDING.text).click()
-    await expect(page.getByTestId('details-status')).toHaveText('Pending')
+    await expect(details).toContainText('Has a bidet')
+    await expect(details).toContainText('Open on weekends only')
+    await expect(details.getByTestId('details-status')).toHaveCount(0)
   })
 })
 
 test.describe('staying current (scenario 7)', () => {
-  test('approving a suggestion changes its row within two seconds, with no refresh', async ({
+  for (const status of ['approved', 'disapproved'] as const) {
+    test(`a suggestion that is ${status} leaves the open list within two seconds, with no refresh`, async ({
+      page,
+    }) => {
+      await signIn(page, USER)
+      await openMap(page)
+      await openList(page)
+      await expect(rowFor(page, THEIRS_PENDING)).toHaveCount(1)
+      await decide(page, THEIRS_PENDING_ID, status)
+      await expect(rowFor(page, THEIRS_PENDING)).toHaveCount(0, { timeout: 2000 })
+    })
+  }
+
+  test('a new suggestion from the same user appears at once, with their upvote counted', async ({
     page,
   }) => {
-    await signIn(page, USER)
-    await openMap(page)
-    await openList(page)
-    await expect(rowFor(page, MINE_PENDING.text).getByTestId('row-status')).toHaveText('Pending')
-    await decide(page, MINE_PENDING.id, 'approved')
-    await expect(rowFor(page, MINE_PENDING.text).getByTestId('row-status')).toHaveText('Approved', {
-      timeout: 2000,
-    })
-  })
-
-  test('disapproving does the same', async ({ page }) => {
-    await signIn(page, USER)
-    await openMap(page)
-    await openList(page)
-    await decide(page, MINE_PENDING.id, 'disapproved')
-    await expect(rowFor(page, MINE_PENDING.text).getByTestId('row-status')).toHaveText(
-      'Disapproved',
-      { timeout: 2000 },
-    )
-  })
-
-  test('the status in an open details view follows too', async ({ page }) => {
-    await signIn(page, USER)
-    await openMap(page)
-    await openList(page)
-    await rowFor(page, MINE_PENDING.text).click()
-    await expect(page.getByTestId('details-status')).toHaveText('Pending')
-    await decide(page, MINE_PENDING.id, 'approved')
-    await expect(page.getByTestId('details-status')).toHaveText('Approved', { timeout: 2000 })
-  })
-
-  test('a new suggestion from the same user appears at once as Pending', async ({ page }) => {
     await signIn(page, USER)
     await openMap(page)
     await openList(page)
@@ -279,18 +240,19 @@ test.describe('staying current (scenario 7)', () => {
     })
     expect(res.ok()).toBe(true)
     await expect(rows(page)).toHaveCount(count + 1, { timeout: 2000 })
-    await expect(rows(page).first().getByTestId('row-status')).toHaveText('Pending')
+    await expect(rows(page).first().getByTestId('vote-count')).toHaveText('1')
+    await expect(rows(page).first().getByTestId('upvote')).toHaveAttribute('aria-pressed', 'true')
   })
 
-  test('someone else’s approval shows a signed-out reader a new row, without a refresh', async ({
+  test('a decision takes the row away for a signed-out reader too, without a refresh', async ({
     page,
   }) => {
     await page.goto('/#/map')
     await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
     await openList(page)
-    await expect(rows(page)).toHaveCount(8)
+    await expect(rows(page)).toHaveCount(7)
     await decide(page, MINE_PENDING.id, 'approved')
-    await expect(rows(page)).toHaveCount(9, { timeout: 2000 })
+    await expect(rows(page)).toHaveCount(6, { timeout: 2000 })
   })
 })
 
@@ -409,26 +371,27 @@ test.describe('votes (scenarios 10 to 14)', () => {
     await signIn(other.page, ADMIN)
     await openMap(other.page)
     await openList(other.page)
-    await expect(rowFor(other.page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('0')
+    // Every seeded suggestion starts with its submitter's own upvote (FR-045).
+    await expect(rowFor(other.page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('1')
 
     await signIn(page, USER)
     await openMap(page)
     await openList(page)
     const row = rowFor(page, THEIRS_PENDING)
-    await expect(row.getByTestId('vote-count')).toHaveText('0')
-    await row.getByTestId('upvote').click()
     await expect(row.getByTestId('vote-count')).toHaveText('1')
+    await row.getByTestId('upvote').click()
+    await expect(row.getByTestId('vote-count')).toHaveText('2')
     await expect(row.getByTestId('upvote')).toHaveAttribute('aria-pressed', 'true')
-    await expect(rowFor(other.page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('1', {
+    await expect(rowFor(other.page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('2', {
       timeout: 2000,
     })
 
     // Tapping it again takes the vote back, and a downvote switches it.
     await row.getByTestId('upvote').click()
-    await expect(row.getByTestId('vote-count')).toHaveText('0')
+    await expect(row.getByTestId('vote-count')).toHaveText('1')
     await row.getByTestId('downvote').click()
-    await expect(row.getByTestId('vote-count')).toHaveText('-1')
-    await expect(rowFor(other.page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('-1', {
+    await expect(row.getByTestId('vote-count')).toHaveText('0')
+    await expect(rowFor(other.page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('0', {
       timeout: 2000,
     })
     await other.context.close()
@@ -439,7 +402,7 @@ test.describe('votes (scenarios 10 to 14)', () => {
     await openMap(page)
     await openList(page)
     await rowFor(page, THEIRS_PENDING).getByTestId('upvote').click()
-    await expect(rowFor(page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('1')
+    await expect(rowFor(page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('2')
     await page.keyboard.press('Escape')
     await openList(page)
     await expect(rowFor(page, THEIRS_PENDING).getByTestId('upvote')).toHaveAttribute(
@@ -448,14 +411,18 @@ test.describe('votes (scenarios 10 to 14)', () => {
     )
   })
 
-  test('the user’s own suggestion and approved toilets have their vote buttons off', async ({
+  test('the user’s own suggestion counts their upvote, and they can take it back (scenario 12)', async ({
     page,
   }) => {
     await signIn(page, USER)
     await openMap(page)
     await openList(page)
-    await expect(rowFor(page, MINE_PENDING.text).getByTestId('upvote')).toBeDisabled()
-    await expect(rowFor(page, 'Plaza Lawton').getByTestId('downvote')).toBeDisabled()
+    const own = rowFor(page, MINE_PENDING.text)
+    await expect(own.getByTestId('vote-count')).toHaveText('1')
+    await expect(own.getByTestId('upvote')).toHaveAttribute('aria-pressed', 'true')
+    await own.getByTestId('upvote').click()
+    await expect(own.getByTestId('vote-count')).toHaveText('0')
+    await expect(own.getByTestId('upvote')).toHaveAttribute('aria-pressed', 'false')
   })
 
   test('a signed-out visitor sees no vote buttons', async ({ page }) => {
@@ -465,7 +432,7 @@ test.describe('votes (scenarios 10 to 14)', () => {
     await expect(page.getByTestId('upvote')).toHaveCount(0)
   })
 
-  test('the vote buttons fit a 360 pixel row with the text and status', async ({ page }) => {
+  test('the vote buttons fit a 360 pixel row with the text', async ({ page }) => {
     await signIn(page, USER)
     await openMap(page)
     await openList(page)
@@ -498,7 +465,7 @@ test.describe('sliding details (scenarios 5 and 6; FR-051)', () => {
     })
     const slides = () =>
       page.evaluate(() => (window as unknown as { slides: { name: string; ms: number }[] }).slides)
-    await rowFor(page, 'Riverside Cafe').click()
+    await rowFor(page, 'Escolta Arcade').click()
     const details = page.getByTestId('details-slide')
     await expect(details).toBeVisible()
     await expect.poll(async () => (await slides()).map((a) => a.name)).toContain('details-slide-in')
@@ -510,7 +477,7 @@ test.describe('sliding details (scenarios 5 and 6; FR-051)', () => {
       .poll(async () => (await slides()).map((a) => a.name))
       .toContain('details-slide-out')
     await expect(details).toHaveCount(0)
-    await expect(rowFor(page, 'Riverside Cafe')).toBeVisible()
+    await expect(rowFor(page, 'Escolta Arcade')).toBeVisible()
   })
 })
 
@@ -559,16 +526,16 @@ test.describe('View in Map (scenarios 15 to 17; FR-051a, FR-051b)', () => {
   })
 
   test('the device back button reopens the details too', async ({ page }) => {
-    await open(page, 'Riverside Cafe')
+    await open(page, 'Escolta Arcade')
     await page.getByTestId('view-in-map').click()
     await expect(drawer(page)).toHaveCount(0)
     await page.goBack()
-    await expect(page.getByTestId('list-details')).toContainText('Riverside Cafe')
+    await expect(page.getByTestId('list-details')).toContainText('Escolta Arcade')
     await expect(page).toHaveURL(/#\/map/)
   })
 
   test('a swipe up from the handle at the bottom reopens the details', async ({ page }) => {
-    await open(page, 'Riverside Cafe')
+    await open(page, 'Escolta Arcade')
     await page.getByTestId('view-in-map').click()
     await expect(drawer(page)).toHaveCount(0)
     const handle = (await page.getByTestId('view-handle').boundingBox())!
@@ -583,11 +550,11 @@ test.describe('View in Map (scenarios 15 to 17; FR-051a, FR-051b)', () => {
     await touch('touchStart', 0)
     for (let dy = 20; dy <= 160; dy += 20) await touch('touchMove', dy)
     await touch('touchEnd', 160)
-    await expect(page.getByTestId('list-details')).toContainText('Riverside Cafe')
+    await expect(page.getByTestId('list-details')).toContainText('Escolta Arcade')
   })
 
   test('tapping a toilet while viewing does not open it', async ({ page }) => {
-    await open(page, 'Riverside Cafe')
+    await open(page, 'Escolta Arcade')
     await page.getByTestId('view-in-map').click()
     await expect(drawer(page)).toHaveCount(0)
     await expect

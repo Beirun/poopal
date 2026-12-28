@@ -153,7 +153,11 @@ describe('pinning (scenario 2)', () => {
     expect(flow.pin).toEqual({ lat: 14.6, lng: 121 })
     expect(prompt()).toBeNull()
     expect(pinLocation()?.textContent?.trim()).toBe('Pin Location')
-    expect(pinLocation()?.closest('[data-testid="pin-location-bar"]')?.className).toMatch(/bottom-/)
+    const bar = pinLocation()?.closest('[data-testid="pin-location-bar"]')
+    expect(bar?.className).toMatch(/bottom-/)
+    // Full width, inside the side margins (FR-041).
+    expect(bar?.className).toMatch(/inset-x-4/)
+    expect(pinLocation()?.className).toMatch(/w-full/)
     expect(mapEvents.props?.pin).toEqual({ lat: 14.6, lng: 121 })
   })
 

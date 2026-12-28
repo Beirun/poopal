@@ -13,15 +13,8 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const votes = { voteCount: 2, myVote: null, isOwn: false }
 const items: ListItem[] = [
   { id: id(1), addressText: 'Waiting one', status: 'pending', lat: 1, lng: 1, ...votes },
-  { id: id(2), addressText: 'Already approved', status: 'approved', lat: 1, lng: 1, ...votes },
-  {
-    id: id(3),
-    addressText: 'Already disapproved',
-    status: 'disapproved',
-    lat: 1,
-    lng: 1,
-    ...votes,
-  },
+  { id: id(2), addressText: 'Waiting three', status: 'pending', lat: 1, lng: 1, ...votes },
+  { id: id(3), addressText: 'Waiting four', status: 'pending', lat: 1, lng: 1, ...votes },
   { id: id(4), addressText: 'Waiting two', status: 'pending', lat: 1, lng: 1, ...votes },
 ]
 
@@ -58,7 +51,7 @@ afterEach(() => {
 })
 
 describe('an admin (scenarios 1 and 2)', () => {
-  test('a pending row has a check and an X, named for the location, in place of a status label', async () => {
+  test('every row is pending and has a check and an X, named for the location, with no status label', async () => {
     await open()
     for (const n of [1, 4]) {
       expect(approve(n)!.getAttribute('aria-label')).toBe(
@@ -71,35 +64,23 @@ describe('an admin (scenarios 1 and 2)', () => {
     }
   })
 
-  test('a decided row has only its status label', async () => {
-    await open()
-    for (const [n, label] of [
-      [2, 'Approved'],
-      [3, 'Disapproved'],
-    ] as const) {
-      expect(approve(n)).toBeNull()
-      expect(disapprove(n)).toBeNull()
-      expect(row(n).querySelector('[data-testid="row-status"]')!.textContent).toBe(label)
-    }
-  })
-
-  test('each row reads icon, then text, then the buttons or the label', async () => {
+  test('each row reads icon, then text, then the count, then the buttons', async () => {
     await open()
     const order = (n: number) =>
       Array.from(
         row(n).querySelectorAll(
-          'svg, [data-testid="row-text"], [data-testid="row-status"], [data-testid$="-button"]',
+          'svg, [data-testid="row-text"], [data-testid="vote-count"], [data-testid$="-button"]',
         ),
       ).map((el) => el.getAttribute('data-testid') ?? 'icon')
     expect(order(1)).toEqual([
       'icon',
       'row-text',
+      'vote-count',
       'approve-button',
       'icon',
       'disapprove-button',
       'icon',
     ])
-    expect(order(2)).toEqual(['icon', 'row-text', 'row-status'])
   })
 
   test('long text still gets an ellipsis, and the buttons keep their size', async () => {
@@ -147,8 +128,7 @@ describe('everyone else (scenario 3)', () => {
     await open({ isAdmin })
     expect(find('[data-testid="approve-button"]')).toHaveLength(0)
     expect(find('[data-testid="disapprove-button"]')).toHaveLength(0)
-    // A person's own pending suggestion shows a label instead.
-    expect(row(1).querySelector('[data-testid="row-status"]')!.textContent).toBe('Pending')
+    expect(row(1).querySelector('[data-testid="row-status"]')).toBeNull()
   })
 })
 

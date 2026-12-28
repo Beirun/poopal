@@ -151,16 +151,17 @@ describe('the list button (scenario 1)', () => {
 })
 
 describe('staying current (scenario 7)', () => {
-  test('a status change reaches the open list within the same screen', async () => {
+  test('a decided suggestion leaves the open list within the same screen (FR-049)', async () => {
     setup([
-      { items: [listItem(1, 'pending')], nextCursor: null },
-      { items: [listItem(1, 'approved')], nextCursor: null },
+      { items: [listItem(1, 'pending'), listItem(2, 'pending')], nextCursor: null },
+      { items: [listItem(2, 'pending')], nextCursor: null },
     ])
     const wrapper = await mountView()
     await wrapper.get('[data-testid="list-button"]').trigger('click')
     await flushPromises()
-    expect(one('[data-testid="row-status"]')!.textContent).toBe('Pending')
+    expect(one(`[data-id="${id(1)}"]`)).not.toBeNull()
     notifyListChanged()
-    await vi.waitFor(() => expect(one('[data-testid="row-status"]')!.textContent).toBe('Approved'))
+    await vi.waitFor(() => expect(one(`[data-id="${id(1)}"]`)).toBeNull())
+    expect(one(`[data-id="${id(2)}"]`)).not.toBeNull()
   })
 })

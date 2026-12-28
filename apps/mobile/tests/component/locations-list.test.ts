@@ -13,7 +13,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const row = (n: number, over: Partial<ListItem> = {}): ListItem => ({
   id: id(n),
   addressText: `Toilet number ${n}`,
-  status: 'approved',
+  status: 'pending',
   lat: 14.6,
   lng: 121,
   voteCount: 0,
@@ -27,7 +27,7 @@ async function open(props: Props = {}) {
   const wrapper = mount(LocationsListDrawer, {
     props: {
       open: true,
-      items: [row(1), row(2, { status: 'pending' }), row(3, { status: 'disapproved' })],
+      items: [row(1), row(2), row(3)],
       status: 'ready',
       hasMore: false,
       moreFailed: false,
@@ -55,7 +55,7 @@ describe('opening (scenario 1)', () => {
     const content = one('[data-slot="drawer-content"]')!
     expect(content.className).toContain('h-dvh')
     expect(content.className).toContain('rounded-none')
-    expect(content.textContent).toContain('Locations')
+    expect(one('[data-slot="drawer-title"]')!.textContent?.trim()).toBe('User Suggested Locations')
   })
 
   test('is not there while closed', async () => {
@@ -74,36 +74,23 @@ describe('opening (scenario 1)', () => {
 })
 
 describe('rows (scenario 3)', () => {
-  test('each row has a toilet icon, then the text, then the status', async () => {
+  test('each row has a toilet icon, then the text, and no status label (FR-050)', async () => {
     await open()
     const rows = find('[data-testid="list-row"]')
     expect(rows).toHaveLength(3)
     const first = rows[0]!.element as HTMLElement
-    const kids = Array.from(
-      first.querySelectorAll('svg, [data-testid="row-text"], [data-testid="row-status"]'),
-    )
+    const kids = Array.from(first.querySelectorAll('svg, [data-testid="row-text"]'))
     expect(kids.map((k) => k.getAttribute('data-testid') ?? k.tagName.toLowerCase())).toEqual([
       'svg',
       'row-text',
-      'row-status',
     ])
     expect(first.querySelector('[data-testid="row-text"]')!.textContent).toBe('Toilet number 1')
+    expect(find('[data-testid="row-status"]')).toHaveLength(0)
   })
 
-  test.each([
-    [0, 'Approved'],
-    [1, 'Pending'],
-    [2, 'Disapproved'],
-  ])('row %i is labelled %s', async (index, label) => {
+  test('the row is named by its location for a screen reader', async () => {
     await open()
-    expect(find('[data-testid="row-status"]')[index]!.text()).toBe(label)
-  })
-
-  test('the row says its status to a screen reader as part of its name', async () => {
-    await open()
-    expect(find('[data-testid="row-open"]')[1]!.attributes('aria-label')).toBe(
-      'Toilet number 2, Pending',
-    )
+    expect(find('[data-testid="row-open"]')[1]!.attributes('aria-label')).toBe('Toilet number 2')
   })
 
   test('a tap on a row asks for that location', async () => {
@@ -116,14 +103,14 @@ describe('rows (scenario 3)', () => {
 describe('long text (scenario 4)', () => {
   const long = 'A very long place name '.repeat(20).trim()
 
-  test('the text is cut off on one line and the status stays whole', async () => {
-    await open({ items: [row(1, { addressText: long })] })
+  test('the text is cut off on one line and the vote buttons stay whole', async () => {
+    await open({ items: [row(1, { addressText: long })], signedIn: true })
     const text = one('[data-testid="row-text"]')!
-    const status = one('[data-testid="row-status"]')!
+    const down = one('[data-testid="downvote"]')!
     expect(text.className).toContain('truncate')
     expect(text.className).toContain('min-w-0')
     expect(text.className).not.toMatch(/whitespace-(normal|pre-wrap)|line-clamp/)
-    expect(status.className).toContain('shrink-0')
+    expect(down.className).toContain('shrink-0')
     expect(text.textContent).toBe(long)
   })
 
@@ -138,7 +125,7 @@ describe('long text (scenario 4)', () => {
 describe('what is shown before and instead of rows (scenario 8)', () => {
   test('an empty list says so, and shows no rows', async () => {
     await open({ items: [] })
-    expect(one('[data-testid="list-empty"]')!.textContent).toMatch(/no locations/i)
+    expect(one('[data-testid="list-empty"]')!.textContent).toMatch(/no suggestions are waiting/i)
     expect(find('[data-testid="list-row"]')).toHaveLength(0)
   })
 
@@ -180,28 +167,27 @@ describe('paging', () => {
   })
 })
 
-describe('votes for a signed-in regular user (scenarios 10 to 13; FR-050, FR-052a, FR-052b)', () => {
+describe('votes for a signed-in regular user (scenarios 10 to 13; FR-050, FR-052a)', () => {
   const voting = {
     signedIn: true,
     items: [
-      row(1, { status: 'pending', voteCount: 3 }),
-      row(2, { status: 'pending', voteCount: -1, myVote: 'down' }),
-      row(3, { status: 'pending', isOwn: true, voteCount: 2 }),
-      row(4, { status: 'approved', voteCount: 5 }),
+      row(1, { voteCount: 3 }),
+      row(2, { voteCount: -1, myVote: 'down' }),
+      row(3, { isOwn: true, voteCount: 1, myVote: 'up' }),
     ],
   }
   const inRow = (n: number, testId: string) =>
     one(`[data-id="${id(n)}"] [data-testid="${testId}"]`) as HTMLButtonElement | null
 
-  test('a row has the icon, the text, the status, then the count with an upvote and a downvote button', async () => {
+  test('a row has the icon, the text, then the count with an upvote and a downvote button', async () => {
     await open(voting)
     const first = one(`[data-id="${id(1)}"]`)!
     const order = Array.from(
       first.querySelectorAll(
-        '[data-testid="row-text"], [data-testid="row-status"], [data-testid="vote-count"], [data-testid="upvote"], [data-testid="downvote"]',
+        '[data-testid="row-text"], [data-testid="vote-count"], [data-testid="upvote"], [data-testid="downvote"]',
       ),
     ).map((el) => el.getAttribute('data-testid'))
-    expect(order).toEqual(['row-text', 'row-status', 'vote-count', 'upvote', 'downvote'])
+    expect(order).toEqual(['row-text', 'vote-count', 'upvote', 'downvote'])
     expect(inRow(1, 'vote-count')!.textContent).toBe('3')
   })
 
@@ -221,14 +207,13 @@ describe('votes for a signed-in regular user (scenarios 10 to 13; FR-050, FR-052
     expect(wrapper.emitted('vote')?.[1]).toEqual([id(2), 'up'])
   })
 
-  test('the user’s own suggestion and a decided location show the count with both buttons off', async () => {
-    await open(voting)
-    for (const n of [3, 4]) {
-      expect(inRow(n, 'upvote')!.disabled).toBe(true)
-      expect(inRow(n, 'downvote')!.disabled).toBe(true)
-    }
-    expect(inRow(4, 'vote-count')!.textContent).toBe('5')
-    expect(inRow(1, 'upvote')!.disabled).toBe(false)
+  test('the user’s own suggestion shows their upvote chosen, and its buttons work like any other (scenario 12)', async () => {
+    const wrapper = await open(voting)
+    expect(inRow(3, 'upvote')!.disabled).toBe(false)
+    expect(inRow(3, 'downvote')!.disabled).toBe(false)
+    expect(inRow(3, 'upvote')!.getAttribute('aria-pressed')).toBe('true')
+    inRow(3, 'downvote')!.click()
+    expect(wrapper.emitted('vote')?.[0]).toEqual([id(3), 'down'])
   })
 
   test('the buttons are named for the location, for screen readers', async () => {
@@ -247,9 +232,15 @@ describe('votes for a signed-in regular user (scenarios 10 to 13; FR-050, FR-052
 })
 
 describe('votes for a signed-out visitor (scenario 9)', () => {
-  test('there are no vote buttons and no counts', async () => {
-    await open()
+  test('the counts show, with a Sign in to vote note and no vote buttons', async () => {
+    await open({ items: [row(1, { voteCount: 4 })] })
     expect(find('[data-testid="upvote"]')).toHaveLength(0)
-    expect(find('[data-testid="vote-count"]')).toHaveLength(0)
+    expect(find('[data-testid="vote-count"]').map((c) => c.text())).toEqual(['4'])
+    expect(one('[data-testid="sign-in-to-vote"]')!.textContent).toMatch(/sign in to vote/i)
+  })
+
+  test('a signed-in user does not get the note', async () => {
+    await open({ signedIn: true })
+    expect(one('[data-testid="sign-in-to-vote"]')).toBeNull()
   })
 })

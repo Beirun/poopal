@@ -75,8 +75,11 @@ describe('who can vote on a row (FR-052b, FR-052c)', () => {
     expect(canVote(item(), regular)).toBe(true)
   })
 
-  test('not on their own suggestion, nor on one that was decided', () => {
-    expect(canVote(item({ isOwn: true }), regular)).toBe(false)
+  test('on their own suggestion too, like anyone (Update 10)', () => {
+    expect(canVote(item({ isOwn: true }), regular)).toBe(true)
+  })
+
+  test('not on one that was decided', () => {
     expect(canVote(item({ status: 'approved' }), regular)).toBe(false)
     expect(canVote(item({ status: 'disapproved' }), regular)).toBe(false)
   })
