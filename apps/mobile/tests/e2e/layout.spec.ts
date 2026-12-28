@@ -168,7 +168,7 @@ const overlays: Overlay[] = [
       await p.getByTestId('add-button').click()
       const box = (await p.locator('canvas').first().boundingBox())!
       await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2 - 60)
-      await p.getByTestId('add-button').click()
+      await p.getByTestId('pin-location').click()
       await expect(p.getByRole('button', { name: 'Add Location' })).toBeVisible()
     },
   },

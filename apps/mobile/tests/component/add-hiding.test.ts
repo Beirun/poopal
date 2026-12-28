@@ -16,6 +16,7 @@ import { createAppRouter } from '../../src/router'
 
 const mapEvents: {
   tap?: (point: { lat: number; lng: number }) => void
+  interact?: () => void
   props?: Record<string, unknown>
 } = {}
 
@@ -30,10 +31,11 @@ vi.mock('../../src/features/map/ToiletMap.vue', () => ({
       pin: { type: Object, default: null },
       pinning: { type: Boolean, default: false },
     },
-    emits: ['select', 'move', 'tap'],
+    emits: ['select', 'move', 'tap', 'interact'],
     setup(props, { emit }) {
       mapEvents.props = props as Record<string, unknown>
       mapEvents.tap = (point) => emit('tap', point)
+      mapEvents.interact = () => emit('interact')
       return () => h('div', { 'data-testid': 'map-stub' })
     },
   }),
@@ -66,6 +68,8 @@ const hidden = (el: Element | null) => !!el && el.getAttribute('data-hidden') ==
 const searchBar = () => document.body.querySelector('[data-testid="search-bar"]')
 const addButton = () => document.body.querySelector('[data-testid="add-button"]')
 const prompt = () => document.body.querySelector('[data-testid="pin-prompt"]')
+const back = () => document.body.querySelector<HTMLElement>('[data-testid="add-back"]')
+const pinLocation = () => document.body.querySelector<HTMLElement>('[data-testid="pin-location"]')
 
 beforeEach(async () => {
   setActivePinia(createPinia())
@@ -90,15 +94,27 @@ describe('before adding', () => {
 })
 
 describe('while pinning (scenario 1)', () => {
-  test('the search bar slides away, a prompt asks for a pin in the middle, and the add button stays as an X', async () => {
+  test('the search bar and the add button slide away, a prompt asks for a pin, and Back sits at the top left', async () => {
     const { flow } = setup()
     flow.start()
     await nextTick()
     expect(hidden(searchBar())).toBe(true)
-    expect(prompt()?.textContent).toMatch(/pin a location/i)
+    expect(hidden(addButton())).toBe(true)
+    expect(prompt()?.textContent?.trim()).toBe('Tap the map to pin a location')
     expect(prompt()?.className).toMatch(/top-1\/2/)
-    expect(addButton()?.getAttribute('data-icon')).toBe('cancel')
-    expect(hidden(addButton())).toBe(false)
+    expect(back()?.className).toMatch(/top-/)
+    expect(back()?.className).toMatch(/left-4/)
+    expect(pinLocation()).toBeNull()
+  })
+
+  test('the prompt goes as soon as the user first touches the map, before any pin (scenario 16)', async () => {
+    const { flow } = setup()
+    flow.start()
+    await nextTick()
+    mapEvents.interact!()
+    await nextTick()
+    expect(prompt()).toBeNull()
+    expect(flow.state).toBe('pinning')
   })
 
   test('hidden controls cannot be tapped or tabbed to', async () => {
@@ -129,15 +145,26 @@ describe('while pinning (scenario 1)', () => {
 })
 
 describe('pinning (scenario 2)', () => {
-  test('a tap on the map places a pin, the prompt goes, and the button becomes a checkmark', async () => {
+  test('a tap on the map places a pin, the prompt goes, and Pin Location appears at the bottom center', async () => {
     const { flow } = setup()
     flow.start()
     mapEvents.tap!({ lat: 14.6, lng: 121 })
     await nextTick()
     expect(flow.pin).toEqual({ lat: 14.6, lng: 121 })
     expect(prompt()).toBeNull()
-    expect(addButton()?.getAttribute('data-icon')).toBe('confirm')
+    expect(pinLocation()?.textContent?.trim()).toBe('Pin Location')
+    expect(pinLocation()?.closest('[data-testid="pin-location-bar"]')?.className).toMatch(/bottom-/)
     expect(mapEvents.props?.pin).toEqual({ lat: 14.6, lng: 121 })
+  })
+
+  test('Pin Location opens the form (scenario 4)', async () => {
+    const { flow } = setup()
+    flow.start()
+    mapEvents.tap!({ lat: 14.6, lng: 121 })
+    await nextTick()
+    pinLocation()!.click()
+    await nextTick()
+    expect(flow.state).toBe('form')
   })
 
   test('a second tap moves the pin', async () => {
@@ -166,13 +193,17 @@ describe('pinning (scenario 2)', () => {
 })
 
 describe('cancelling (scenario 3)', () => {
-  test('the X ends the flow, drops the pin, and brings every control back', async () => {
+  test('Back ends the flow, drops the pin, and brings every control back', async () => {
     const { flow } = setup()
     flow.start()
     mapEvents.tap!({ lat: 14.6, lng: 121 })
     await nextTick()
-    flow.cancel()
+    back()!.click()
     await nextTick()
+    expect(flow.state).toBe('idle')
+    expect(pinLocation()).toBeNull()
+    expect(back()).toBeNull()
+    expect(hidden(addButton())).toBe(false)
     expect(flow.pin).toBeNull()
     expect(mapEvents.props?.pin).toBeNull()
     expect(hidden(searchBar())).toBe(false)
