@@ -366,12 +366,16 @@ async function onSubmit() {
       :details-problem="list.detailsProblem.value"
       :is-admin="session.isAdmin"
       :deciding="review.deciding.value ? review.target.value?.id : null"
+      :signed-in="session.isSignedIn"
+      :vote-error="list.voteError.value"
       @update:open="setListOpen"
       @select="list.select"
       @back="list.back"
       @retry="list.open"
       @load-more="list.loadMore"
       @review="askReview"
+      @vote="list.vote"
+      @dismiss-vote-error="list.dismissVoteError"
     />
 
     <ReviewDialog

@@ -1,8 +1,9 @@
-import type { ListItem, LocationDetails } from '@poopal/shared'
+import type { ListItem, LocationDetails, VoteChoice, VoteResult } from '@poopal/shared'
 import { computed, ref, watch } from 'vue'
 import { ApiError } from '@/lib/api-client'
-import { listVersion } from '@/lib/locations-signal'
+import { listVersion, voteCount } from '@/lib/locations-signal'
 import { services } from '@/lib/services'
+import { withVote } from './votes'
 
 export type ListStatus = 'idle' | 'loading' | 'ready' | 'offline'
 export type ListDetailsProblem = 'loading' | 'gone' | 'offline' | null
@@ -28,6 +29,8 @@ export function useLocationsList() {
   const selectedId = ref<string | null>(null)
   const details = ref<LocationDetails | null>(null)
   const detailsProblem = ref<ListDetailsProblem>(null)
+  /** The last vote could not be saved, so the list shows a banner (FR-052d). */
+  const voteError = ref(false)
 
   let active = false
   // Each load or selection gets a number, so an answer that arrives after the user moved on is dropped.
@@ -126,6 +129,37 @@ export function useLocationsList() {
     if (selectedId.value === decided.id) details.value = decided
   }
 
+  const replaceItem = (id: string, change: (item: ListItem) => ListItem) => {
+    items.value = items.value.map((i) => (i.id === id ? change(i) : i))
+  }
+
+  /**
+   * Sends a vote. The row changes at once, then takes the server's answer. If the vote cannot be saved, the
+   * row goes back to what it was and a banner says so; if the suggestion was decided meanwhile, the list
+   * is read again so the row shows the decision.
+   */
+  async function vote(id: string, choice: VoteChoice) {
+    const before = items.value.find((i) => i.id === id)
+    if (!before) return
+    voteError.value = false
+    replaceItem(id, (i) => withVote(i, choice))
+    try {
+      const result = await services().api.put<VoteResult>(`/v1/locations/${id}/vote`, {
+        vote: choice,
+      })
+      replaceItem(id, (i) => ({ ...i, voteCount: result.voteCount, myVote: result.myVote }))
+    } catch (error) {
+      replaceItem(id, (i) => ({ ...i, voteCount: before.voteCount, myVote: before.myVote }))
+      const code = (error as { code?: string }).code
+      if (code === 'already_decided' || code === 'not_found') void refresh()
+      else voteError.value = true
+    }
+  }
+
+  function dismissVoteError() {
+    voteError.value = false
+  }
+
   function back() {
     detailsToken++
     selectedId.value = null
@@ -141,10 +175,15 @@ export function useLocationsList() {
     moreFailed.value = false
     loadingMore.value = false
     status.value = 'idle'
+    voteError.value = false
     back()
   }
 
   watch(listVersion, () => void refresh())
+  // Someone voted: only the count changes, and this user's own vote stays as it is.
+  watch(voteCount, (latest) => {
+    if (latest && active) replaceItem(latest.id, (i) => ({ ...i, voteCount: latest.voteCount }))
+  })
 
   return {
     items,
@@ -159,6 +198,9 @@ export function useLocationsList() {
     loadMore,
     refresh,
     applyDecision,
+    voteError,
+    vote,
+    dismissVoteError,
     select,
     back,
     close,

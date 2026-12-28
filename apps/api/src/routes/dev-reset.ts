@@ -31,6 +31,8 @@ export function devResetRoutes() {
     await db.execute(
       sql`update toilet_location set status = 'pending', decided_at = null, decided_by = null where id in (${pendingIds})`,
     )
+    // Votes tests cast on them go too, so every test starts from a count of zero.
+    await db.execute(sql`delete from location_vote where location_id in (${pendingIds})`)
     return c.json({ removed })
   })
 }

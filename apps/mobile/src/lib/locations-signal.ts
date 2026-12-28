@@ -13,6 +13,16 @@ export const locationsVersion = ref(0)
  */
 export const listVersion = ref(0)
 
+/**
+ * The latest vote count the server announced for one location (`location.voted`). The open list puts it on
+ * that row without reading the whole list again (FR-052).
+ */
+export const voteCount = ref<{ id: string; voteCount: number } | null>(null)
+
+export const notifyVoteCount = (id: string, count: number) => {
+  voteCount.value = { id, voteCount: count }
+}
+
 /** A decision or an approval: both the map and the list are out of date. */
 export const notifyLocationsChanged = () => {
   locationsVersion.value += 1
@@ -28,4 +38,5 @@ export const notifyListChanged = () => {
 export const resetLocationsSignal = () => {
   locationsVersion.value = 0
   listVersion.value = 0
+  voteCount.value = null
 }
