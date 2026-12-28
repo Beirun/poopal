@@ -12,6 +12,8 @@ const props = defineProps<{
   problem: 'loading' | 'gone' | 'offline' | null
   /** What the tapped row said, shown until the details arrive. */
   title: string
+  /** Shows the status pill. Suggestion History does; the pending-only list does not (FR-051). */
+  showStatus?: boolean
 }>()
 const emit = defineEmits<{ viewInMap: [place: { id: string; lat: number; lng: number }] }>()
 
@@ -62,7 +64,7 @@ const status = computed(() => (props.details ? statusBadge(props.details.status)
           {{ details.addressText }}
         </h3>
         <Badge
-          v-if="status"
+          v-if="status && showStatus"
           data-testid="details-status"
           :variant="status.variant"
           class="shrink-0"

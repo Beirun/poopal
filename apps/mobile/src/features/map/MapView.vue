@@ -392,12 +392,12 @@ async function onSubmit() {
       <div
         v-if="flow.offersPinLocation"
         data-testid="pin-location-bar"
-        class="pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+var(--safe-bottom))] z-40 flex justify-center"
+        class="pointer-events-none fixed inset-x-4 bottom-[calc(1.5rem+var(--safe-bottom))] z-40 flex justify-center"
       >
         <button
           type="button"
           data-testid="pin-location"
-          class="touch-target pointer-events-auto h-12 rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground shadow-lg"
+          class="touch-target pointer-events-auto h-12 w-full rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground shadow-lg"
           @click="flow.confirmPin()"
         >
           Pin Location
