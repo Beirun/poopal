@@ -79,7 +79,7 @@ One regular user's vote on one suggestion (FR-052a to FR-052d).
 
 The primary key is `(location_id, user_id)`, so a user has at most one vote per location, and an index on `user_id` serves account deletion. A vote count is the sum of `value` for a location, zero when it has none.
 
-- A vote is written only while the location is `pending`, never by an admin, and never by the location's own submitter. The API locks the location row first, the same row an admin's decision updates, so a vote and a decision cannot cross, and no vote lands after the decision (FR-052b).
+- A vote is written only while the location is `pending`, and never by an admin. A regular user's new suggestion is saved with its submitter's upvote (FR-045), which they can take back or switch like any vote. The API locks the location row first, the same row an admin's decision updates, so a vote and a decision cannot cross, and no vote lands after the decision (FR-052b).
 - After the decision the rows stay, so the count stays as it was when the location was decided.
 
 ### photo
@@ -147,7 +147,7 @@ Periods with no data return zero values, not gaps (spec scenario for admin analy
 - At most 5 photos per location, 5 MB each, in JPEG, PNG, or WebP.
 - A regular user has at most 5 pending locations. Admins have no limit and their locations are approved on creation (FR-038, FR-046).
 - Only an admin may decide a location, and only while it is pending (FR-053 to FR-057).
-- Only a regular user may vote, once per location, only while it is pending, and never on their own suggestion (FR-052a to FR-052d).
+- Only a regular user may vote, once per location, and only while it is pending. A new suggestion starts with its submitter's upvote (FR-045, FR-052a to FR-052d).
 - Passwords, reset links, and sessions follow Better Auth's rules, with a 1-hour reset link lifetime (FR-073).
 
 ## SQLite (on device)

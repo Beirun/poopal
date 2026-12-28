@@ -11,8 +11,8 @@ import { publishEvent } from './realtime'
 type Target = { status: string; submitted_by: string | null }
 
 /**
- * Sets, switches, or takes back the voter's vote and returns the new count. Throws `forbidden` for an
- * admin or the suggestion's own submitter, `not_found` for an unknown location, and `already_decided`
+ * Sets, switches, or takes back the voter's vote and returns the new count. The submitter votes like anyone
+ * (Update 10). Throws `forbidden` for an admin, `not_found` for an unknown location, and `already_decided`
  * once the location is no longer pending. The new count is announced to every signed-in viewer.
  */
 export async function castVote(
@@ -28,8 +28,6 @@ export async function castVote(
     `)) as unknown as Target[]
     const target = rows[0]
     if (!target) throw new AppError('not_found', 'That suggestion does not exist')
-    if (target.submitted_by === voter.id)
-      throw new AppError('forbidden', 'You cannot vote on your own suggestion')
     if (target.status !== 'pending')
       throw new AppError('already_decided', 'This one was already decided, so voting has ended')
 
@@ -53,7 +51,8 @@ export async function castVote(
     await publishEvent(tx, {
       type: 'location.voted',
       data: { id, voteCount },
-      to: { signedIn: true },
+      // Every list shows the counts, signed out included (FR-050).
+      to: { public: true },
     })
     return { id, voteCount, myVote: voteName(choice === 'up' ? 1 : choice === 'down' ? -1 : null) }
   })

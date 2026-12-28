@@ -245,11 +245,9 @@ paths:
       tags: [Locations]
       summary: Locations for the list drawer
       description: |
-        What the caller sees depends on their role (FR-049), read from the bearer token when one is
-        sent (the route works without one). Signed out: approved only.
-        Regular user: approved, every pending suggestion, and their own disapproved ones.
-        Admin: all, pending first. Each row carries its vote count, the caller's own vote, and
-        whether the caller suggested it (FR-050, FR-052a).
+        Every pending suggestion, for everyone, newest first (FR-049). The bearer token is read
+        when one is sent (the route works without one), so each row can carry the caller's own
+        vote and whether the caller suggested it, next to its vote count (FR-050, FR-052a).
       security: []
       parameters:
         - { name: cursor, in: query, schema: { type: string } }
@@ -272,8 +270,8 @@ paths:
       tags: [Locations]
       summary: Location details
       description: |
-        Approved locations are public. A pending location is visible to every signed-in user,
-        and a disapproved one only to its submitter and to admins. Everyone else gets 404. `enteredHereCount` counts
+        Approved and pending locations are public. A disapproved one is visible only to its
+        submitter and to admins. Everyone else gets 404. `enteredHereCount` counts
         different users with at least one linked entry. `viewerHasEntered` is false for
         signed-out callers, and the app uses local entries for them (FR-034, FR-035).
       security: []
@@ -293,9 +291,10 @@ paths:
       description: |
         Regular users only (FR-052a to FR-052d). `up` or `down` sets the caller's one vote on the
         location, and `none` takes it back. The answer holds the new count (upvotes minus
-        downvotes) and the caller's vote. Admins and the suggestion's own submitter get 403, and a
-        location that is no longer pending gets 409 `already_decided`. Every signed-in stream gets
-        `location.voted` with the new count.
+        downvotes) and the caller's vote. A submitter votes on their own suggestion like anyone,
+        and a new suggestion starts with their upvote. Admins get 403, and a location that is no
+        longer pending gets 409 `already_decided`. Every stream gets `location.voted` with the
+        new count.
       parameters:
         - $ref: '#/components/parameters/LocationId'
       requestBody:

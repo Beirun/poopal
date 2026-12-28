@@ -115,10 +115,15 @@ describe('applying a decision (scenarios 9 and 10)', () => {
       await call(app, '/v1/locations?bbox=-152.6,-32.6,-152.4,-32.4')
     ).json()) as { items: { id: string }[] }
     expect(map.items.some((i) => i.id === id)).toBe(false)
+    // It leaves the list of pending suggestions, and its submitter can still open it (Suggestion History).
     const list = (await (
       await call(app, '/v1/locations/list?limit=100', { headers: bearer(maker.token) })
     ).json()) as { items: { id: string; status: string }[] }
-    expect(list.items.find((i) => i.id === id)?.status).toBe('disapproved')
+    expect(list.items.some((i) => i.id === id)).toBe(false)
+    const own = (await (
+      await call(app, `/v1/locations/${id}`, { headers: bearer(maker.token) })
+    ).json()) as { status: string }
+    expect(own.status).toBe('disapproved')
   })
 
   test('the pending count of the submitter goes down by one', async () => {

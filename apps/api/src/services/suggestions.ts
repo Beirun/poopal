@@ -3,7 +3,7 @@
 import { LIMITS, type LocationDetails, type NewLocation, type Role } from '@poopal/shared'
 import { and, count, eq, sql } from 'drizzle-orm'
 import type { Db } from '../db/client'
-import { photo, toiletLocation } from '../db/schema'
+import { locationVote, photo, toiletLocation } from '../db/schema'
 import { AppError } from '../lib/errors'
 import { coordinateName, type Geocoder } from './geocoder'
 import { locationDetails } from './locations'
@@ -79,6 +79,8 @@ export async function suggestLocation(
     const locationId = created!.id
 
     await attachPhotos(tx, locationId, user.id, input.photoIds)
+    // A regular user's suggestion starts with their own upvote (FR-045, FR-052a). Admins do not vote.
+    if (!isAdmin) await tx.insert(locationVote).values({ locationId, userId: user.id, value: 1 })
     await announce(tx, {
       locationId,
       addressText,
@@ -169,12 +171,12 @@ async function announce(
     await publishEvent(tx, { type: 'location.approved', data: point, to: { public: true } })
     return
   }
-  // Every signed-in list shows suggestions waiting for review, so every signed-in viewer hears of it
-  // (FR-049). Signed-out lists show approved toilets only.
+  // Every list shows suggestions waiting for review, signed out included, so every viewer hears of it
+  // (FR-049).
   await publishEvent(tx, {
     type: 'location.submitted',
     data: { ...point, status: 'pending' },
-    to: { signedIn: true },
+    to: { public: true },
   })
   await publishEvent(tx, {
     type: 'quota.changed',

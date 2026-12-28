@@ -8,7 +8,14 @@ import { bearer, call, signUp } from '../helpers'
 const app = buildApp()
 const TAG = `list-${crypto.randomUUID().slice(0, 8)}`
 
-type Item = { id: string; addressText: string; status: string; lat: number; lng: number }
+type Item = {
+  id: string
+  addressText: string
+  status: string
+  lat: number
+  lng: number
+  isOwn?: boolean
+}
 type Page = { items: Item[]; nextCursor: string | null }
 
 const get = (query = '', token?: string | null) =>
@@ -130,6 +137,7 @@ describe('GET /v1/locations/list', () => {
 
   test('an invalid token reads as signed out', async () => {
     const items = mine(await everything('nonsense'))
-    expect(items.every((i) => i.status === 'approved')).toBe(true)
+    expect(items.map((i) => i.id)).toEqual(mine(await everything(null)).map((i) => i.id))
+    expect(items.every((i) => !i.isOwn)).toBe(true)
   })
 })
