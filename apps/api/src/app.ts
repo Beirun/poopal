@@ -27,6 +27,8 @@ import {
   bboxRoute,
   decisionHandler,
   decisionRoute,
+  voteHandler,
+  voteRoute,
   detailsHandler,
   detailsRoute,
   listHandler,
@@ -114,6 +116,7 @@ export function buildApp(options: AppOptions = {}) {
     .openapi(detailsRoute, detailsHandler)
     .openapi(geocodeRoute, geocodeHandler(options.geocoder ?? defaultGeocoder()))
     .openapi(decisionRoute, decisionHandler)
+    .openapi(voteRoute, voteHandler)
     .openapi(suggestRoute, suggestHandler(options.geocoder ?? defaultGeocoder()))
     .openapi(uploadRoute, uploadHandler)
     .openapi(activityRoute, activityHandler)

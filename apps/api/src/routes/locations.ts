@@ -8,6 +8,8 @@ import {
   MapPointSchema,
   NearbyPointSchema,
   NewLocationSchema,
+  VoteRequestSchema,
+  VoteResultSchema,
 } from '@poopal/shared'
 import {
   optionalUser,
@@ -31,6 +33,7 @@ import {
   parseBoundingBox,
 } from '../services/locations'
 import { photoStorage } from '../services/storage'
+import { castVote } from '../services/votes'
 
 /** GET /v1/locations/nearby: public, feeds the Log new entry drawer (FR-015). */
 export const nearbyRoute = createRoute({
@@ -218,4 +221,35 @@ export const decisionHandler: RouteHandler<typeof decisionRoute, AuthedEnv> = as
     c.req.valid('json').decision,
   )
   return c.json(decided, 200)
+}
+
+/**
+ * PUT /v1/locations/{id}/vote: a regular user sets, switches, or takes back their vote on a pending
+ * suggestion (FR-052a to FR-052d). Admins and the submitter get 403, a decided location 409.
+ */
+export const voteRoute = createRoute({
+  method: 'put',
+  path: '/v1/locations/{id}/vote',
+  middleware: [requireUser] as const,
+  request: {
+    params: z.object({ id: z.uuid() }),
+    body: { content: { 'application/json': { schema: VoteRequestSchema } }, required: true },
+  },
+  responses: {
+    200: {
+      description: "The new count and the caller's vote",
+      content: { 'application/json': { schema: VoteResultSchema } },
+    },
+  },
+})
+
+export const voteHandler: RouteHandler<typeof voteRoute, AuthedEnv> = async (c) => {
+  const user = c.get('user')
+  const result = await castVote(
+    db,
+    { id: user.id, role: user.role },
+    c.req.valid('param').id,
+    c.req.valid('json').vote,
+  )
+  return c.json(result, 200)
 }

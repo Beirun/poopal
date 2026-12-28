@@ -17,8 +17,9 @@ The API pushes live updates over server-sent events from `GET /v1/events` (see [
 |-------|-----------|----------------|-------|
 | `location.approved` | Yes | Yes | Yes |
 | `ping` | Yes | Yes | Yes |
-| `location.submitted` | No | Only for their own suggestion | Yes, for every suggestion |
-| `location.decided` | No | Only for their own suggestion | Yes, for every decision |
+| `location.submitted` | No | Yes, for every suggestion | Yes, for every suggestion |
+| `location.decided` | No | Yes, for every decision | Yes, for every decision |
+| `location.voted` | No | Yes, for every vote | Yes, for every vote |
 | `quota.changed` | No | Yes, for themselves | No |
 | `entries.changed` | No | Yes, for their own entries | Yes, for their own entries |
 
@@ -41,7 +42,7 @@ A location became visible on the map. The app adds it to the map data and refres
 
 ### `location.submitted`
 
-A new suggestion was saved as pending. For admins it adds a row to the top of the review list and raises the pending count. For the submitter it adds the row with a Pending status.
+A new suggestion was saved as pending. For admins it adds a row to the top of the review list and raises the pending count. Every signed-in list shows pending suggestions (FR-049), so every signed-in app refreshes its open list.
 
 ```json
 {
@@ -55,7 +56,7 @@ A new suggestion was saved as pending. For admins it adds a row to the top of th
 
 ### `location.decided`
 
-An admin approved or disapproved a suggestion. The row's status changes and, for other admins, the check and X buttons disappear. This is how the second of two admins learns the location was already decided.
+An admin approved or disapproved a suggestion. The row's status changes and, for other admins, the check and X buttons disappear. This is how the second of two admins learns the location was already decided. A regular user's list drops someone else's suggestion once it is disapproved, and turns its vote buttons off once it is approved.
 
 ```json
 {
@@ -66,6 +67,17 @@ An admin approved or disapproved a suggestion. The row's status changes and, for
 ```
 
 `status` is `approved` or `disapproved`. An approved decision is also followed by `location.approved` for everyone.
+
+### `location.voted`
+
+A regular user voted on a pending suggestion, changed their vote, or took it back (FR-052a). The app puts the new count on that row of an open list. The voter's own app shows its change at once from the answer to `PUT /v1/locations/{id}/vote`, and the event carries no voter, so nobody learns who voted which way.
+
+```json
+{
+  "id": "7b1c1f0e-5a2d-4c1e-9a7e-3f0c2d9b8a11",
+  "voteCount": 3
+}
+```
 
 ### `ping`
 
