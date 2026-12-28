@@ -13,6 +13,7 @@ const props = defineProps<{
   /** What the tapped row said, shown until the details arrive. */
   title: string
 }>()
+const emit = defineEmits<{ viewInMap: [place: { id: string; lat: number; lng: number }] }>()
 
 const floor = computed(() => floorLabel(props.details?.floorNumber))
 const status = computed(() => (props.details ? statusBadge(props.details.status) : null))
@@ -32,12 +33,28 @@ const status = computed(() => (props.details ? statusBadge(props.details.status)
     </template>
 
     <template v-else>
-      <div
-        class="h-48 shrink-0 overflow-hidden rounded-2xl border"
-        role="img"
-        :aria-label="`Map showing where ${details.addressText} is`"
-      >
-        <PinMap :key="`${details.lat},${details.lng}`" :lat="details.lat" :lng="details.lng" />
+      <div class="relative h-48 shrink-0 overflow-hidden rounded-2xl border">
+        <div
+          class="size-full"
+          role="img"
+          :aria-label="`Map showing where ${details.addressText} is`"
+        >
+          <PinMap :key="`${details.lat},${details.lng}`" :lat="details.lat" :lng="details.lng" />
+        </div>
+        <!-- A light veil over the small map, with a way to see the pin on the full map (FR-051a). -->
+        <div
+          data-testid="details-map-overlay"
+          class="absolute inset-0 flex items-center justify-center bg-background/40"
+        >
+          <button
+            type="button"
+            data-testid="view-in-map"
+            class="touch-target rounded-full border bg-background px-4 text-sm font-medium shadow-lg"
+            @click="emit('viewInMap', { id: details.id, lat: details.lat, lng: details.lng })"
+          >
+            View in Map
+          </button>
+        </div>
       </div>
 
       <div class="flex items-start gap-3 pt-4">

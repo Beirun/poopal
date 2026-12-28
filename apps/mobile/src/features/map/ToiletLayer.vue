@@ -286,6 +286,7 @@ if (import.meta.env.DEV) {
           const { x, y } = m.project([lng, lat])
           return { x, y }
         },
+        pin: () => (props.pin ? { lat: props.pin.lat, lng: props.pin.lng } : null),
         rendered() {
           // The layers appear a moment after the map loads, and while the map switches theme.
           if (!m.getLayer(clusterLayer) || !m.getLayer(pointLayer))

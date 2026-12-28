@@ -118,13 +118,13 @@ describe('the details (scenario 5)', () => {
     expect(one('[data-testid="details-status"]')!.textContent).toBe(label)
   })
 
-  test('the list is out of sight while the details are shown', async () => {
+  test('the list is covered and out of reach while the details are shown', async () => {
     await open({ selectedId: id(2), details: details() })
     const list = one('[data-testid="list-view"]')!
-    expect(
-      list.hasAttribute('hidden') || list.getAttribute('style')?.includes('display: none'),
-    ).toBe(true)
+    // It stays underneath, so the details can slide in over it (FR-051), but nothing in it can be reached.
+    expect(list.hasAttribute('inert')).toBe(true)
     expect(list.getAttribute('aria-hidden')).toBe('true')
+    expect(one('[data-testid="details-slide"]')!.className).toMatch(/absolute inset-0/)
   })
 
   test('while loading it shows the title the row had and no map yet', async () => {

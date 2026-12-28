@@ -201,7 +201,7 @@ test.describe('details and back (scenarios 5 and 6)', () => {
     await expect(details.locator('canvas')).toBeVisible({ timeout: 15_000 })
     await expect(details.getByTestId('details-status')).toBeVisible()
     await expect(details).toContainText(name.slice(0, 20))
-    await expect(page.getByTestId('list-scroll')).toBeHidden()
+    await expect(page.getByTestId('list-view')).toHaveAttribute('aria-hidden', 'true')
 
     await page.getByRole('button', { name: 'Back' }).click()
     await expect(details).toHaveCount(0)

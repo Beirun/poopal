@@ -64,3 +64,21 @@ export function useBackCloses(
     })
   }
 }
+
+/**
+ * Resolves on the next back step the browser finishes, or after `timeoutMs` if none comes. A screen that closes
+ * one drawer and then opens something else with its own step waits for this in between, since the first
+ * drawer takes its step off with `history.back()`, which lands a moment later and would otherwise take the new
+ * step instead.
+ */
+export function nextPopstate(win: HistoryWindow = window, timeoutMs = 300): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer)
+      win.removeEventListener('popstate', done)
+      resolve()
+    }
+    const timer = setTimeout(done, timeoutMs)
+    win.addEventListener('popstate', done)
+  })
+}

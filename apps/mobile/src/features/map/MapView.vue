@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowLeft } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { preparePhoto, realUploadDeps, uploadPhoto } from '@/lib/photos'
@@ -6,6 +7,7 @@ import { RouterLink } from 'vue-router'
 import { useSessionStore } from '@/features/auth/session'
 import { getPosition } from '@/lib/geolocation'
 import { locationsVersion } from '@/lib/locations-signal'
+import { nextPopstate, useBackCloses } from '@/lib/back-closes'
 import LocationDetailsDrawer from './LocationDetailsDrawer.vue'
 import { useChrome } from '@/stores/chrome'
 import AddLocationButton from './AddLocationButton.vue'
@@ -109,6 +111,62 @@ function setListOpen(open: boolean) {
   }
 }
 
+/** The location View in Map is showing, while the list drawer is put away (FR-051a). */
+const viewing = ref<{ id: string; lat: number; lng: number } | null>(null)
+/** True once the drawer's own back step is gone and View in Map has taken its own. */
+const viewStep = ref(false)
+const controlsHidden = computed(() => flow.hidesFloatingUi || viewing.value !== null)
+
+async function viewInMap(place: { id: string; lat: number; lng: number }) {
+  viewing.value = { ...place }
+  // The drawer closes, but the list keeps its rows, the open details, and where it was scrolled.
+  listOpen.value = false
+  drawerOpen.value = false
+  target.value = { lat: place.lat, lng: place.lng, zoom: STREET_ZOOM }
+  // The drawer takes its back step off a moment later. Only then does this view add its own.
+  await nextPopstate()
+  if (viewing.value?.id === place.id) viewStep.value = true
+}
+
+/** Brings the drawer back on the same details. `popped` says the back button already took the step. */
+async function returnFromMap(popped = false) {
+  if (!viewing.value) return
+  viewing.value = null
+  if (!popped && viewStep.value) {
+    viewStep.value = false
+    await nextPopstate()
+  }
+  viewStep.value = false
+  listOpen.value = true
+}
+useBackCloses(
+  () => viewStep.value,
+  () => void returnFromMap(true),
+)
+
+// A swipe up from the handle at the bottom brings the details back.
+let handleFrom: number | null = null
+const onHandleStart = (event: TouchEvent) => {
+  handleFrom = event.touches[0]?.clientY ?? null
+}
+const onHandleMove = (event: TouchEvent) => {
+  const y = event.touches[0]?.clientY
+  if (handleFrom !== null && y !== undefined && handleFrom - y > 40) {
+    handleFrom = null
+    void returnFromMap()
+  }
+}
+
+/** Toilets cannot be opened while View in Map is showing a location (FR-051a). */
+function onToiletTap(id: string) {
+  if (!viewing.value) void selectToilet(id)
+}
+
+watch(viewing, (now) => {
+  if (now) chrome.hideTabBar('view-in-map')
+  else chrome.showTabBar('view-in-map')
+})
+
 function askReview(id: string, action: 'approve' | 'disapprove') {
   const item = list.items.value.find((i) => i.id === id)
   if (item) review.ask(item, action)
@@ -152,6 +210,8 @@ watch(
 
 // Leaving the Map tab ends the flow, so the tab bar can never be left hidden.
 onBeforeUnmount(() => {
+  viewing.value = null
+  chrome.showTabBar('view-in-map')
   review.close()
   list.close()
   flow.cancel()
@@ -246,18 +306,18 @@ async function onSubmit() {
   <section class="fixed inset-0">
     <ToiletMap
       :pinning="flow.state === 'pinning' || flow.state === 'pinned'"
-      :pin="flow.pin"
+      :pin="flow.pin ?? viewing"
       :points="toilets.points.value"
       :center="center"
       :target="target"
       :selected-id="selectedId"
       @tap="flow.placePin"
-      @select="selectToilet"
+      @select="onToiletTap"
       @move="onMove"
     />
 
-    <ListButton :hidden="flow.hidesFloatingUi" @open="openList" />
-    <SearchBar v-model="search.query.value" :hidden="flow.hidesFloatingUi" @submit="onSubmit" />
+    <ListButton :hidden="controlsHidden" @open="openList" />
+    <SearchBar v-model="search.query.value" :hidden="controlsHidden" @submit="onSubmit" />
 
     <ul
       v-if="search.results.value.length > 1"
@@ -302,7 +362,33 @@ async function onSubmit() {
       {{ flow.prompt }}
     </p>
 
-    <AddLocationButton @sign-in-required="showSignInPrompt" />
+    <AddLocationButton :hidden="viewing !== null" @sign-in-required="showSignInPrompt" />
+
+    <!-- View in Map: the list drawer is put away and the map shows the location's pin. Back at the top left,
+         the device's back button, or a swipe up from the handle at the bottom brings the details back
+         (FR-051a, FR-051b). -->
+    <template v-if="viewing">
+      <button
+        type="button"
+        data-testid="view-back"
+        aria-label="Back to the details"
+        class="touch-target fixed top-[calc(1rem+var(--safe-top))] left-4 z-40 flex size-12 items-center justify-center rounded-full border bg-background text-foreground shadow-lg"
+        @click="returnFromMap()"
+      >
+        <ArrowLeft class="size-5" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        data-testid="view-handle"
+        aria-label="Show the details again"
+        class="fixed inset-x-0 bottom-0 z-40 flex h-12 items-start justify-center rounded-t-xl border-t bg-popover pt-3 pb-safe"
+        @click="returnFromMap()"
+        @touchstart.passive="onHandleStart"
+        @touchmove.passive="onHandleMove"
+      >
+        <span class="h-1 w-[100px] rounded-full bg-muted" aria-hidden="true" />
+      </button>
+    </template>
 
     <!-- Banners float at the top, below the search bar, and close by themselves (FR-004a, FR-004b). -->
     <div
@@ -374,6 +460,7 @@ async function onSubmit() {
       @retry="list.open"
       @load-more="list.loadMore"
       @review="askReview"
+      @view-in-map="viewInMap"
       @vote="list.vote"
       @dismiss-vote-error="list.dismissVoteError"
     />
