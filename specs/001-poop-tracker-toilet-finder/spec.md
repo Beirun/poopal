@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries); 2026-12-25 (one command starts the whole development stack, the app included); 2026-12-26 (map interactions, control placement and colors, search zoom, and the Settings sign-in buttons; then banners at the top that close by themselves); 2026-12-28 (the Dashboard card, history, full history drawer, and range calendar; then a period bar at the top of the card, a floating range calendar, and animated menus)
+**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries); 2026-12-25 (one command starts the whole development stack, the app included); 2026-12-26 (map interactions, control placement and colors, search zoom, and the Settings sign-in buttons; then banners at the top that close by themselves); 2026-12-28 (the Dashboard card, history, full history drawer, and range calendar; then a period bar at the top of the card, a floating range calendar, and animated menus; then an even search bar in dark mode, votes on pending suggestions, sliding location details with View in Map, drawers without X buttons, and a reworked pinning step)
 
 **Status**: Draft
 
@@ -26,6 +26,8 @@
 
 **Update 8**: "modify the specs again. 1. make the specific range button's calendar range picker to be a floating component 2. move the today, this week, this month, this year, specific range buttons to the top of the counter. also, dont make them a pill button, make them like a header-like, similar to a button group. 3. add entrance and exit animations to the range calendar animation and the Jump To button of the history"
 
+**Update 9**: "modify the spec. 1. the search bar in the maps tab in dark mode has a different shade. 2. for regular users, bring back the upvote downvote feature in the user suggestions drawer. 3. in the location suggestions list, add a slide in animation when opening a suggested location. 4. Remove all the X buttons in the drawer. 5. in the details section of the user suggested location, add an overlay to the map and add a button 'View in Map'. what this do is it closes the drawer temporarily showing the map with the pinned location of the suggestion. 6. when adding a suggestion location, make the 'Tap the map to pin a location' to disappear after the user interacts with the map. also, remove the X button. instead, change it to be a Back button at the top left corner. for the save, after pinning a location, a 'Pin Location' button will appear from the bottom center (with slide-in animation)."
+
 ## Clarifications
 
 ### Session 2026-12-23
@@ -35,6 +37,13 @@
 - Q: If a user forgets their password, should the app let them reset it by email? → A: Yes. The sign-in form has a Forgot password link. The user enters their email and gets a link to set a new password.
 - Q: For the admin's active-user figure and bar chart, what counts as a user having used the app on a day? → A: A signed-in user counts for a day if they sign in or open the app (or bring it back from the background) at any point that day.
 - Q: Should one user be limited in how many suggestions can wait for admin review at once? → A: Yes. At most 5 pending suggestions per user. At the limit, the add button is grayed out, and tapping it shows a tooltip that explains the limit. The user can add again once one is decided.
+
+### Session 2026-12-28
+
+- Q: Which locations can a regular user upvote or downvote? → A: Only suggestions waiting for review. Admins see the counts next to check and X to help them decide. Approved and disapproved rows keep their final count, and their vote buttons are disabled.
+- Q: With the X buttons gone, how does a user close a full-screen drawer? → A: By swiping it down by its handle or with the device's back button. There is no button at the top.
+- Q: After View in Map closes the drawer, how does the user get back to the details? → A: A Back button at the top left, or a swipe up from the bottom of the screen, reopens the drawer on the same details.
+- Q: What happens to the round add button while the user is pinning a location? → A: It slides out with the other controls. Back cancels the flow, and Pin Location opens the form.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -137,6 +146,7 @@ On the Map tab, the user sees a full-screen map with toilet icons for every appr
 12. **Given** the details drawer is open, **When** the user drags or zooms the part of the map above it, **Then** the map moves and the drawer stays open.
 13. **Given** the details drawer is open for one toilet, **When** the user taps another toilet icon, **Then** the open drawer slides down and closes, the map glides to the new toilet, and a new drawer rises with the new toilet's details.
 14. **Given** the app's dark mode switch is off, **When** the user views the map, **Then** the map uses its light style, even on a device whose own appearance setting is dark. With the switch on, the map uses its dark style.
+15. **Given** the app's dark mode switch is on, **When** the user views the Map tab, **Then** the search bar is one even shade from edge to edge, with no lighter field inside it, and matches the round buttons at the bottom right.
 
 ---
 
@@ -146,14 +156,14 @@ A signed-in user taps the add button, drops a pin where a toilet is, fills in a 
 
 **Why this priority**: Community suggestions fill the map, but the map is useful for browsing before anyone adds a toilet. The flow also needs accounts and an admin to review it, so it comes after the browse flow.
 
-**Independent Test**: Sign in as a regular user, tap the add button, pin a spot, complete the form, and submit. Confirm the toast appears, all floating controls return, and the suggestion shows in the user's locations list as Pending but not on the map.
+**Independent Test**: Sign in as a regular user, tap the add button, pin a spot, tap Pin Location, complete the form, and submit. Confirm the toast appears, all floating controls return, and the suggestion shows in the user's locations list as Pending but not on the map.
 
 **Acceptance Scenarios**:
 
-1. **Given** a signed-in user on the Map tab, **When** they tap the add button (a light round button with a dark toilet and a small plus, in light mode), **Then** its icon turns into an X, the search bar, the locations button, and the bottom tab bar slide out of view, and a message in the middle of the screen asks the user to pin a location.
-2. **Given** the add flow is active, **When** the user taps a spot on the map, **Then** a pin appears there and the X button turns into a checkmark. Tapping another spot moves the pin.
-3. **Given** the add flow is active, **When** the user taps the X, **Then** the flow ends, nothing is saved, and all hidden controls return.
-4. **Given** a pin is placed, **When** the user taps the checkmark, **Then** a drawer rises to cover the full screen with a form: a checkbox for "has a bidet", a floor number, a nearby field, an other-details field, an optional photo picker, and a full-width "Add Location" button at the bottom.
+1. **Given** a signed-in user on the Map tab, **When** they tap the add button (a light round button with a dark toilet and a small plus, in light mode), **Then** the search bar, the locations button, the add button itself, and the bottom tab bar slide out of view, a Back button appears at the top left, and a message in the middle of the screen reads "Tap the map to pin a location".
+2. **Given** the add flow is active, **When** the user taps a spot on the map, **Then** a pin appears there and a "Pin Location" button slides up from the bottom center. Tapping another spot moves the pin, and the button stays.
+3. **Given** the add flow is active, **When** the user taps Back or presses the device's back button, **Then** the flow ends, nothing is saved, the Pin Location button slides away, and all hidden controls return.
+4. **Given** a pin is placed, **When** the user taps Pin Location, **Then** a drawer rises to cover the full screen with a form: a checkbox for "has a bidet", a floor number, a nearby field, an other-details field, an optional photo picker, and a full-width "Add Location" button at the bottom. The form has no X button.
 5. **Given** the form, **When** the user leaves every optional field empty and taps "Add Location", **Then** the suggestion is saved with only the pin.
 6. **Given** a completed form, **When** the user taps "Add Location", **Then** the drawer closes, a toast slides down from the top saying the location was submitted for approval, and the search bar, add button, and tab bar return.
 7. **Given** a suggestion was just submitted, **When** the user checks the map and their locations list, **Then** the toilet does not show on the map yet, and the list shows it with a Pending status.
@@ -165,28 +175,39 @@ A signed-in user taps the add button, drops a pin where a toilet is, fills in a 
 13. **Given** that grayed-out add button, **When** the user taps it, **Then** a tooltip appears saying they have 5 suggestions waiting and can add another once one is decided, the add flow does not start, and the tooltip closes when the user taps elsewhere.
 14. **Given** a user at the limit, **When** an admin approves or disapproves one of their suggestions, **Then** the add button returns to normal within a couple of seconds, with no refresh.
 15. **Given** an admin, **When** they view the Map tab, **Then** their add button is never grayed out, however many locations they have added.
+16. **Given** the add flow has just started, **When** the user first touches the map, whether to drag it, zoom it, or tap it, **Then** the "Tap the map to pin a location" message fades out and does not come back during this flow.
+17. **Given** the form is open, **When** the user swipes it down or presses the device's back button, **Then** the form closes without saving, and the pinning step returns with the pin where it was and the Pin Location button showing.
 
 ---
 
 ### User Story 6 - Browse locations and follow my suggestions (Priority: P3)
 
-A circular button beside the search bar opens a full-screen list of locations. Each row shows its approval status, so a user can follow their own suggestions, and tapping a row shows all of its details.
+A round button at the bottom right opens a full-screen list of locations. Each row shows its approval status, so a user can follow their own suggestions, and signed-in regular users can upvote or downvote other people's suggestions while they wait for review. Tapping a row slides in all of its details, and View in Map shows the pin on the main map.
 
-**Why this priority**: The list lets users see what exists and what became of their suggestions. It sits on top of the add flow, so it comes after it.
+**Why this priority**: The list lets users see what exists and what became of their suggestions, and the votes tell admins what the community thinks of a suggestion. It sits on top of the add flow, so it comes after it.
 
-**Independent Test**: With approved, pending, and disapproved locations saved, open the list as the submitter and as another user, check what each can see, and open a row to read its details and return with the back button.
+**Independent Test**: With approved, pending, and disapproved locations saved, open the list as the submitter, as another regular user, and as an admin, check what each can see, vote on a pending suggestion from a second device and watch the count change on the first, open a row to read its details, view it on the map, and return to the list.
 
 **Acceptance Scenarios**:
 
 1. **Given** the Map tab, **When** the user taps the locations button (a round button at the bottom right, just above the add button, showing a toilet with a small person), **Then** a drawer rises to cover the full screen with a list of locations.
-2. **Given** a regular user opens the list, **When** it is shown, **Then** it contains every approved location and every location the user submitted themselves, whatever its status.
-3. **Given** the list, **When** it is shown to a regular user, **Then** each row has a toilet icon, then the location text, then a status label of Pending, Approved, or Disapproved.
-4. **Given** a location text longer than the row, **When** it is shown in the list, **Then** it is cut off with an ellipsis and does not wrap or push the status or buttons out of view.
-5. **Given** a row, **When** the user taps it, **Then** the drawer content switches to that location's details: a small map showing the pin, the bidet answer, floor number, nearby, other details, photos, and its status, with a back button.
-6. **Given** the details view, **When** the user taps the back button, **Then** the list returns at the same scroll position.
+2. **Given** a regular user opens the list, **When** it is shown, **Then** it contains every approved location, every suggestion waiting for review from any user, and the user's own disapproved suggestions.
+3. **Given** the list, **When** it is shown to a regular user, **Then** each row has a toilet icon, then the location text, then a status label of Pending, Approved, or Disapproved, then the vote count with an upvote button and a downvote button.
+4. **Given** a location text longer than the row, **When** it is shown in the list, **Then** it is cut off with an ellipsis and does not wrap or push the status, the count, or the buttons out of view.
+5. **Given** a row, **When** the user taps it, **Then** that location's details slide in from the right over the list: a small map showing the pin, the bidet answer, floor number, nearby, other details, photos, and its status, with a back button.
+6. **Given** the details view, **When** the user taps the back button, **Then** the details slide out to the right and the list shows again at the same scroll position.
 7. **Given** the submitter has the list open, **When** an admin approves or disapproves their suggestion, **Then** the status on their row changes within a couple of seconds without a refresh.
 8. **Given** a user who has submitted nothing and an area with no approved locations, **When** they open the list, **Then** it shows an empty message.
-9. **Given** a user who is not signed in, **When** they open the list, **Then** they can read approved locations and open their details.
+9. **Given** a user who is not signed in, **When** they open the list, **Then** they can read approved locations and open their details, and they see no vote buttons.
+10. **Given** a signed-in regular user and another user's pending suggestion, **When** they tap its upvote button, **Then** the button shows as chosen and the count goes up by one right away.
+11. **Given** a user who has upvoted a suggestion, **When** they tap upvote again, **Then** their vote is removed and the count goes back down by one. **When** they tap downvote instead, **Then** their vote switches and the count goes down by two.
+12. **Given** a regular user's own pending suggestion, **When** they see its row, **Then** it shows the count, and both vote buttons are disabled.
+13. **Given** an approved or disapproved location, **When** any regular user sees its row, **Then** it shows the count it had when it was decided, and both vote buttons are disabled.
+14. **Given** two users have the same pending suggestion in their open lists, **When** one of them votes, **Then** the count on the other's row changes within a couple of seconds without a refresh.
+15. **Given** the details view, **When** the user looks at the small map, **Then** it is covered by a light overlay with a "View in Map" button in the middle.
+16. **Given** the details view, **When** the user taps View in Map, **Then** the drawer slides down and closes, the map glides to the location and shows its pin, even if it is pending or disapproved, and a Back button appears at the top left, with a handle at the bottom edge of the screen. The search bar, the round buttons, and the tab bar stay hidden.
+17. **Given** the user is viewing a location on the map this way, **When** they tap Back, press the device's back button, or swipe up from the handle at the bottom, **Then** the drawer rises again showing the same location's details, and the pin shown for this view goes away.
+18. **Given** the locations drawer, **When** the user wants to close it, **Then** there is no X button: they swipe it down by its handle or press the device's back button.
 
 ---
 
@@ -200,7 +221,7 @@ An admin opens the locations list and sees check and X buttons on each pending s
 
 **Acceptance Scenarios**:
 
-1. **Given** an admin opens the locations list, **When** it is shown, **Then** it contains every location with pending suggestions first, and each row has a toilet icon, the location text cut off with an ellipsis if long, and, for a pending suggestion, a check button and an X button.
+1. **Given** an admin opens the locations list, **When** it is shown, **Then** it contains every location with pending suggestions first, and each row has a toilet icon, the location text cut off with an ellipsis if long, its vote count with no vote buttons, and, for a pending suggestion, a check button and an X button.
 2. **Given** a location that is already approved or disapproved, **When** the admin sees its row, **Then** it shows a status label and no check or X buttons.
 3. **Given** a regular user or a signed-out user, **When** they open the list, **Then** no check or X buttons are shown anywhere.
 4. **Given** a pending suggestion, **When** the admin taps check, **Then** a confirmation dialog opens that names the location and says it will be approved, with a Proceed button, a Cancel button, and a progress bar counting down from 10 seconds.
@@ -291,6 +312,10 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - Sign-in fails because of wrong credentials: a clear error is shown and local entries are untouched.
 - A user deletes their entries at a toilet one by one: the icon turns gray, and N goes down by one, only when the last one is gone. The count never goes below zero or counts one user twice.
 - The admin taps check or X repeatedly: only one dialog opens at a time.
+- A user taps a vote button several times quickly: the last state they chose is the one that counts, and they never have more than one vote on the suggestion.
+- A suggestion is decided just as a user votes on it: the vote is refused, the count stays as it was when decided, and the row's vote buttons turn disabled.
+- A user votes with no network: the vote is not applied, the count goes back to what it was, and a banner says the vote could not be saved.
+- A location shown with View in Map is decided or removed while the user is looking at it: the pin stays until they go back, and the details then show the new status, or the message that the location is no longer available.
 - The details drawer is open and the user taps an empty part of the map: the drawer stays open. It closes by swiping it down, with the back button, or by tapping another toilet, which swaps it for that toilet's drawer (FR-033b).
 - A toilet is tapped near the bottom of the screen, where the drawer will rise: the map glides it up into the visible part above the drawer, so it is never hidden behind it.
 - A port the development stack needs is already in use on the developer's machine: the stack does not start that service and says which port is taken. The developer moves it with one setting and starts again (FR-082).
@@ -309,6 +334,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **FR-004**: Screen changes, drawers, dialogs, toasts, and the hiding and showing of floating controls MUST use animations that last between 150 and 300 milliseconds.
 - **FR-004a**: Banners, the short messages that float over a screen (for example "Sign in to add a toilet." or "Can't load toilets right now."), MUST appear at the top of the screen, below the search bar where there is one, never at the bottom.
 - **FR-004b**: A banner MUST close by itself about 5 seconds after it appears, and MUST show a thin progress bar along its edge that empties over those 5 seconds. Its actions (such as Sign in or Try again) MUST work until it closes, and the user MUST be able to close it sooner. Showing the same banner again MUST start a fresh 5 seconds.
+- **FR-004c**: Drawers MUST NOT have an X button for closing. A drawer MUST close by being swiped down by its handle, with the device's back button or gesture, with Escape on a keyboard, or through its own actions (such as Save entry or Add Location). X icons that do something else stay: the admin's disapprove button, the button that removes a chosen photo, and the button that closes a banner early.
 
 **Dashboard for regular and signed-out users: tracking**
 
@@ -330,7 +356,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 
 **Dashboard: logging an entry**
 
-- **FR-014**: Tapping Log new entry MUST open a drawer from the bottom that covers the full screen, asks where the user is, has a way to close it without saving, and has a full-width Save entry button at the bottom.
+- **FR-014**: Tapping Log new entry MUST open a drawer from the bottom that covers the full screen, asks where the user is, can be closed without saving as described in FR-004c, and has a full-width Save entry button at the bottom.
 - **FR-015**: The drawer's list MUST show Home as the first row and Unpinned Location as the second row at all times, followed by up to 10 of the nearest approved toilet locations, ordered from nearest to farthest.
 - **FR-016**: Each pinned toilet row MUST show a toilet icon, the location text cut off with an ellipsis when it is too long, and its distance from the user.
 - **FR-017**: Home and Unpinned Location MUST be placeholders. They MUST NOT be linked to any location record and MUST NOT count toward any toilet's "entered here" number or any location total.
@@ -356,6 +382,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 **Map: browsing**
 
 - **FR-030**: The Map tab MUST show a full-screen interactive map with a floating, pill-shaped, full-width search bar at the top and a search icon at its right inside.
+- **FR-030a**: The search bar MUST be one even color across its whole surface, including the field the user types in, and MUST match the other floating map controls in both light and dark mode.
 - **FR-031**: The map MUST show a toilet icon for each approved toilet location and MUST NOT show pending or disapproved ones. When no approved toilet is in view, the map MUST show no icons and no message about it.
 - **FR-031a**: The map MUST follow the app's dark mode switch: its light style when the switch is off and its dark style when it is on, whatever the device's own appearance setting.
 - **FR-032**: When toilets are close together at the current zoom level, the map MUST combine them into one toilet icon with a circular badge giving how many toilets it holds, and MUST split them again as the user zooms in.
@@ -371,10 +398,11 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **FR-037**: Only signed-in users MUST be able to suggest a toilet location. A signed-out user who tries MUST be asked to sign in.
 - **FR-038**: A regular user MUST NOT have more than 5 suggestions waiting for review at once. At the limit, the add button MUST be grayed out. Tapping it MUST show a tooltip that explains the limit and MUST NOT start the add flow. When one of the user's suggestions is decided, the button MUST return to normal without a refresh. Admins MUST NOT be limited. The server MUST enforce the limit, so that suggestions sent from two devices at once cannot exceed it.
 - **FR-039**: A floating round button at the bottom right, showing a toilet with a small plus, MUST start the add flow. It MUST use the same colors as the other floating map controls: the background color with a dark icon and a border in light mode, and the inverse in dark mode.
-- **FR-040**: When the add flow starts, the button icon MUST change to an X, the search bar, the locations button, and the tab bar MUST slide out of view, and a prompt in the center of the screen MUST ask the user to pin a location.
-- **FR-041**: The user MUST be able to place a pin by tapping the map and to move it by tapping elsewhere. Once a pin exists, the button icon MUST change to a checkmark.
-- **FR-042**: Tapping the X MUST cancel the flow, discard the pin, and restore all hidden controls.
-- **FR-043**: Tapping the checkmark MUST open a full-screen drawer with a form containing: a has-bidet checkbox, a floor number, a nearby field, an other-details field, optional photos, and a full-width "Add Location" button at the bottom.
+- **FR-040**: When the add flow starts, the search bar, the locations button, the add button, and the tab bar MUST slide out of view, a Back button MUST appear at the top left, and a prompt in the center of the screen MUST read "Tap the map to pin a location".
+- **FR-040a**: The prompt MUST fade out the first time the user touches the map during the flow, whether they drag it, zoom it, or tap it, and MUST NOT come back until the next time the flow starts.
+- **FR-041**: The user MUST be able to place a pin by tapping the map and to move it by tapping elsewhere. Once a pin exists, a "Pin Location" button MUST slide up into view at the bottom center, and it MUST stay while the pin is moved.
+- **FR-042**: Tapping Back, or the device's back button, MUST cancel the flow, discard the pin, slide the Pin Location button away, and restore all hidden controls.
+- **FR-043**: Tapping Pin Location MUST open a full-screen drawer with a form containing: a has-bidet checkbox, a floor number, a nearby field, an other-details field, optional photos, and a full-width "Add Location" button at the bottom. Closing the form without submitting (FR-004c) MUST return to the pinning step with the pin where it was.
 - **FR-044**: The pin MUST be the only required input. All form fields and photos MUST be optional.
 - **FR-045**: On success, the system MUST save the location as a pending suggestion, close the drawer, show a toast from the top saying it was submitted for approval, and restore all hidden controls. A pending suggestion MUST NOT appear on the map.
 - **FR-046**: A location submitted by an admin MUST be approved immediately.
@@ -383,14 +411,23 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 **Locations list**
 
 - **FR-048**: A floating round locations button at the bottom right, directly above the add button, MUST open a full-screen drawer listing locations. It MUST show a toilet with a small person in place of the add button's plus, and MUST match the add button's size and colors.
-- **FR-049**: For a regular user, the list MUST contain all approved locations and the user's own suggestions in any status. For an admin, it MUST contain all locations, with pending suggestions first. For a signed-out visitor, it MUST contain all approved locations.
-- **FR-050**: Each row MUST show a toilet icon and the location text, and MUST truncate the text with an ellipsis when it is too long. A regular user's row MUST also show its status: Pending, Approved, or Disapproved.
-- **FR-051**: Tapping a row MUST replace the drawer content with that location's details: a map showing the pin, the has-bidet answer, floor number, nearby, other details, photos, and status, plus a back button that returns to the list.
-- **FR-052**: Status changes MUST appear on every open list in real time, without a manual refresh.
+- **FR-049**: For a regular user, the list MUST contain all approved locations, all pending suggestions from every user, and the user's own disapproved suggestions. For an admin, it MUST contain all locations, with pending suggestions first. For a signed-out visitor, it MUST contain all approved locations.
+- **FR-050**: Each row MUST show a toilet icon and the location text, and MUST truncate the text with an ellipsis when it is too long. A regular user's row MUST also show its status (Pending, Approved, or Disapproved), then its vote count with an upvote button and a downvote button (FR-052a).
+- **FR-051**: Tapping a row MUST slide that location's details in from the right over the list, within the timing in FR-004: a map showing the pin, the has-bidet answer, floor number, nearby, other details, photos, and status, plus a back button. The back button MUST slide the details out to the right and show the list at the same scroll position.
+- **FR-051a**: The details map MUST be covered by a light overlay with a "View in Map" button in the middle. Tapping it MUST close the drawer with its closing animation, glide the main map to the location, and show its pin there, even when the location is pending or disapproved. That pin MUST be shown only to this user and only while viewing. While viewing, the search bar, the round buttons, and the tab bar MUST stay hidden, a Back button MUST show at the top left, and a handle MUST show at the bottom edge of the screen. The user MAY drag and zoom the map, and tapping toilet icons MUST do nothing.
+- **FR-051b**: Tapping that Back button, pressing the device's back button, or swiping up from the bottom handle MUST reopen the drawer on the same location's details and remove the pin shown for the view.
+- **FR-052**: Status and vote count changes MUST appear on every open list in real time, without a manual refresh.
+
+**Votes**
+
+- **FR-052a**: A signed-in regular user MUST be able to upvote or downvote any pending suggestion in their list except their own. A user MUST have at most one vote on a suggestion: tapping their chosen button again MUST remove the vote, and tapping the other button MUST switch it. The user's current vote MUST show as chosen, and the count MUST be upvotes minus downvotes. The voter's own row MUST change right away.
+- **FR-052b**: The vote buttons MUST be disabled on the user's own suggestions and on approved and disapproved locations. Voting MUST end when a suggestion is decided, and its count MUST stay as it was at that moment, unless an account that voted on it is deleted (FR-075).
+- **FR-052c**: Admins MUST NOT vote. An admin's list MUST show each location's vote count with no vote buttons. Signed-out visitors MUST NOT see vote buttons. Votes MUST NOT approve or disapprove anything by themselves.
+- **FR-052d**: The server MUST enforce the vote rules, so that no user can vote twice on a suggestion, vote on their own, vote on a decided location, or vote as an admin or signed-out visitor, by any means. A vote made with no network MUST NOT be applied, and the user MUST be told.
 
 **Admin review**
 
-- **FR-053**: In an admin's list, each pending suggestion MUST show a check button, which approves it, and an X button, which disapproves it. Locations that are already decided MUST show their status and no buttons. No other role MUST see these buttons.
+- **FR-053**: In an admin's list, each pending suggestion MUST show its vote count (FR-052c), a check button, which approves it, and an X button, which disapproves it. Locations that are already decided MUST show their status and no buttons. No other role MUST see these buttons.
 - **FR-054**: Tapping check or X MUST open a confirmation dialog that names the location, states whether it will be approved or disapproved, and has a Proceed button, a Cancel button, and a progress bar that counts down from 10 seconds.
 - **FR-055**: Tapping Proceed before the countdown ends MUST apply the decision and close the dialog. Tapping Cancel MUST close the dialog and change nothing. When the countdown reaches zero, the dialog MUST close by itself and the action MUST be cancelled, with nothing changed.
 - **FR-056**: Approving a suggestion MUST make the location visible on the map to everyone. Disapproving a suggestion MUST keep it off the map for good, and MUST leave it visible to its submitter with a Disapproved status.
@@ -418,7 +455,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **FR-072**: Users MUST be able to create an account, sign in, and sign out. Admins MUST use the same sign-in form as everyone else.
 - **FR-073**: The sign-in form MUST offer a Forgot password link. It MUST email a single-use reset link to the address entered, and MUST show the same confirmation message whether or not an account exists for that address. Opening a valid link MUST let the user set a new password, and the old password MUST stop working. A used or expired link MUST be rejected with an offer to send a new one.
 - **FR-074**: Signed-in users MUST be able to view and change their display name and password in Account settings, and to delete their account.
-- **FR-075**: Deleting an account MUST require a confirmation step. It MUST permanently remove the user's entries and personal details and sign them out, and MUST keep the locations they suggested with no name attached. Admin accounts MUST NOT offer this action in the app.
+- **FR-075**: Deleting an account MUST require a confirmation step. It MUST permanently remove the user's entries, votes, and personal details and sign them out, and MUST keep the locations they suggested with no name attached. Admin accounts MUST NOT offer this action in the app.
 - **FR-076**: After sign-out, the device MUST show only entries that were stored locally while signed out.
 
 **Development environment**
@@ -435,7 +472,8 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 
 - **User account**: A person who signed up. Has a display name, sign-in credentials, and a role of regular user or admin. Owns their poop entries and suggested locations.
 - **Poop entry**: One recorded poop. Has a date and time and belongs either to a signed-out device or to a user account. Has a place: Home, Unpinned Location, or a link to the approved toilet location where it happened.
-- **Toilet location**: A pin on the map suggested by a user. Has coordinates, a readable location text, whether it has a bidet, a floor number, nearby landmarks, other details, optional photos, the user who suggested it (removed if that account is deleted), a status (Pending, Approved, or Disapproved), the admin who decided it and when, and an "entered here" number, which is the count of different users with at least one entry linked to it.
+- **Toilet location**: A pin on the map suggested by a user. Has coordinates, a readable location text, whether it has a bidet, a floor number, nearby landmarks, other details, optional photos, the user who suggested it (removed if that account is deleted), a status (Pending, Approved, or Disapproved), the admin who decided it and when, an "entered here" number, which is the count of different users with at least one entry linked to it, and a vote count, which is its upvotes minus its downvotes.
+- **Vote**: One regular user's upvote or downvote on one pending suggestion. A user has at most one vote per suggestion, and can remove or switch it until the suggestion is decided.
 - **Photo**: An image attached to a toilet location.
 - **Activity record**: A record that one signed-in user signed in, opened the app, or returned to it on one day. It holds only the user and the day, and it feeds the active user figures.
 
@@ -465,12 +503,16 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **SC-020**: A user who forgot their password can set a new one in under 3 minutes from tapping Forgot password, not counting email delivery time.
 - **SC-021**: 0 regular users ever have more than 5 suggestions waiting for review at the same time.
 - **SC-022**: 100% of entries a signed-in user saves with no network reach the account after the network returns, with none lost or duplicated.
+- **SC-023**: A vote changes the voter's row at once and the count on every other open list within 2 seconds.
+- **SC-024**: 0 suggestions ever count more than one vote from the same user, a vote from their own submitter, or a vote cast after they were decided.
 
 ## Assumptions
 
 - The technology choices stated in the Input above (app framework, styling, component library, animation, map, shared database, and local database) are fixed constraints for the planning step. They are kept out of the requirements on purpose.
 - Toilet locations enter the map only through user suggestions that an admin approves. The app ships with no pre-loaded toilet dataset.
-- The community vote from the original request is replaced by admin approval. There are no upvotes or downvotes.
+- Admins decide every suggestion. Update 2 had removed the community vote from the original request, and Update 9 brings it back as advice for admins: regular users vote only on suggestions waiting for review, and the count never approves or disapproves anything by itself.
+- Regular users can see every suggestion waiting for review, so that they can vote on it: its location text, details, and photos, with no submitter name. They see other users' disapproved suggestions nowhere.
+- When an account is deleted, its votes are removed and every count it was part of goes down or up to match.
 - There can be more than one admin, and any admin can decide any pending suggestion. Admin accounts are created by the project team outside the app.
 - Decisions are final in this version. Check and X appear only on pending suggestions, and an approved or disapproved location cannot be changed in the app.
 - Disapproving a suggestion gives no reason and sends no notification. The submitter sees the Disapproved status in their list. They can submit a new suggestion at any time.
@@ -493,7 +535,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - The history list is not filtered by the summary card's period. It always shows the latest entries (Update 7).
 - The tracking chart shows one point per day for each period. A yearly chart therefore has a point for each day of the year.
 - Weeks start on the first day used by the device's locale. Days in tracking views follow the device's local time zone.
-- Anything that changes shared data (suggesting a location, deciding a suggestion) needs a signed-in user. Reading approved shared data does not.
+- Anything that changes shared data (suggesting a location, voting on one, deciding a suggestion) needs a signed-in user. Reading approved shared data does not.
 - Signing in uses an email address and password. Other sign-in methods are out of scope for this version.
 - A password reset link works once and is valid for 1 hour. Email verification at sign-up is out of scope for this version.
 - Photos are limited in number and size per location. The default is up to 5 photos per location.

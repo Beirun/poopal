@@ -70,4 +70,11 @@
   - The period bar uses short labels, Today, Week, Month, Year, and Range, because five joined segments with the full labels ("This month", "Specific range") do not fit one row on a 360 px phone. The label above the count still names the period in full, and a range shows its dates there.
   - The floating calendar is anchored below the period bar and floats over what is under it. Tapping outside or Escape keeps the previous range.
   - The animation is a fade with a slight grow from the anchor, within FR-004's 150 to 300 ms, and none with reduced motion.
+- The map and list changes in Update 9 (2026-12-28) were specified by the user, who answered four questions (Clarifications, Session 2026-12-28). Defaults added around them, to review:
+  - Votes on pending suggestions only means regular users now see every pending suggestion in their list, not only their own (FR-049). Other users' disapproved suggestions stay hidden.
+  - A regular user cannot vote on their own suggestion. The count is upvotes minus downvotes, one vote per user, which can be removed or switched until the suggestion is decided.
+  - The dark mode search bar shade comes from the text field inside it having its own fill. FR-030a makes the whole bar one color, matching the round buttons.
+  - Removing X buttons covers buttons that close a drawer. The admin's disapprove X, the photo remove X, and the banner's close X keep their jobs (FR-004c).
+  - While viewing a location with View in Map, the other map controls stay hidden and toilet icons do nothing, so the Back button and the bottom handle are the only ways out besides the device's back button.
+  - Closing the add form without submitting returns to the pinning step with the pin kept (FR-043).
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
