@@ -153,6 +153,11 @@ const overlays: Overlay[] = [
       await p.getByTestId('list-button').click()
       await p.getByTestId('row-open').first().click()
       await expect(p.getByTestId('list-details')).toBeVisible()
+      // The details slide in from the right (FR-051). Measure them once they have arrived.
+      await p.getByTestId('details-slide').evaluate((el) =>
+        // A finished CSS animation can be cancelled as its class goes, which rejects `finished`.
+        Promise.all(el.getAnimations().map((a) => a.finished.catch(() => undefined))),
+      )
     },
   },
   {
