@@ -170,67 +170,72 @@ const dayAria = (day: DateValue) =>
           </button>
         </div>
 
-        <div
-          v-if="menuOpen"
-          data-testid="jump-menu"
-          role="dialog"
-          aria-label="Jump to"
-          class="absolute inset-x-4 top-14 z-20 rounded-2xl border bg-popover p-3 text-popover-foreground shadow-lg"
-        >
-          <p class="border-b pb-1 text-xs text-muted-foreground">Jump to</p>
-          <div class="flex flex-col py-1">
-            <button
-              v-for="shortcut in shortcuts"
-              :key="shortcut.label"
-              type="button"
-              class="touch-target rounded-lg px-2 text-left text-sm"
-              @click="jumpTo(shortcut.date())"
-            >
-              {{ shortcut.label }}
-            </button>
-          </div>
-          <p class="border-b pb-1 text-xs text-muted-foreground">Jump to a date</p>
-          <CalendarRoot
-            v-slot="{ grid, weekDays }"
-            :placeholder="placeholder"
-            :week-starts-on="weekStartsOn ?? 1"
-            :fixed-weeks="true"
-            :is-date-disabled="isLater"
-            class="pt-2"
-            @update:placeholder="(value: DateValue) => (placeholder = value)"
-            @update:model-value="pickDay"
+        <!-- Fades and grows in from the pinned label, and shrinks back out when closed (FR-008b). -->
+        <Transition name="jump-menu">
+          <div
+            v-if="menuOpen"
+            data-testid="jump-menu"
+            role="dialog"
+            aria-label="Jump to"
+            class="absolute inset-x-4 top-14 z-20 rounded-2xl border bg-popover p-3 text-popover-foreground shadow-lg"
           >
-            <CalendarHeader class="relative flex items-center justify-between pb-1">
-              <CalendarPrevButton aria-label="Previous month" class="size-11">
-                <ChevronLeft class="size-4" aria-hidden="true" />
-              </CalendarPrevButton>
-              <CalendarHeading />
-              <CalendarNextButton aria-label="Next month" class="size-11">
-                <ChevronRight class="size-4" aria-hidden="true" />
-              </CalendarNextButton>
-            </CalendarHeader>
-            <CalendarGrid v-for="month in grid" :key="month.value.toString()" class="w-full">
-              <CalendarGridHead>
-                <CalendarGridRow>
-                  <CalendarHeadCell v-for="day in weekDays" :key="day">{{ day }}</CalendarHeadCell>
-                </CalendarGridRow>
-              </CalendarGridHead>
-              <CalendarGridBody>
-                <CalendarGridRow v-for="(week, index) in month.rows" :key="index" class="w-full">
-                  <CalendarCell v-for="date in week" :key="date.toString()" :date="date">
-                    <CalendarCellTrigger
-                      :day="date"
-                      :month="month.value"
-                      :aria-label="dayAria(date)"
-                      class="h-11 w-full"
-                      >{{ date.day }}</CalendarCellTrigger
-                    >
-                  </CalendarCell>
-                </CalendarGridRow>
-              </CalendarGridBody>
-            </CalendarGrid>
-          </CalendarRoot>
-        </div>
+            <p class="border-b pb-1 text-xs text-muted-foreground">Jump to</p>
+            <div class="flex flex-col py-1">
+              <button
+                v-for="shortcut in shortcuts"
+                :key="shortcut.label"
+                type="button"
+                class="touch-target rounded-lg px-2 text-left text-sm"
+                @click="jumpTo(shortcut.date())"
+              >
+                {{ shortcut.label }}
+              </button>
+            </div>
+            <p class="border-b pb-1 text-xs text-muted-foreground">Jump to a date</p>
+            <CalendarRoot
+              v-slot="{ grid, weekDays }"
+              :placeholder="placeholder"
+              :week-starts-on="weekStartsOn ?? 1"
+              :fixed-weeks="true"
+              :is-date-disabled="isLater"
+              class="pt-2"
+              @update:placeholder="(value: DateValue) => (placeholder = value)"
+              @update:model-value="pickDay"
+            >
+              <CalendarHeader class="relative flex items-center justify-between pb-1">
+                <CalendarPrevButton aria-label="Previous month" class="size-11">
+                  <ChevronLeft class="size-4" aria-hidden="true" />
+                </CalendarPrevButton>
+                <CalendarHeading />
+                <CalendarNextButton aria-label="Next month" class="size-11">
+                  <ChevronRight class="size-4" aria-hidden="true" />
+                </CalendarNextButton>
+              </CalendarHeader>
+              <CalendarGrid v-for="month in grid" :key="month.value.toString()" class="w-full">
+                <CalendarGridHead>
+                  <CalendarGridRow>
+                    <CalendarHeadCell v-for="day in weekDays" :key="day">{{
+                      day
+                    }}</CalendarHeadCell>
+                  </CalendarGridRow>
+                </CalendarGridHead>
+                <CalendarGridBody>
+                  <CalendarGridRow v-for="(week, index) in month.rows" :key="index" class="w-full">
+                    <CalendarCell v-for="date in week" :key="date.toString()" :date="date">
+                      <CalendarCellTrigger
+                        :day="date"
+                        :month="month.value"
+                        :aria-label="dayAria(date)"
+                        class="h-11 w-full"
+                        >{{ date.day }}</CalendarCellTrigger
+                      >
+                    </CalendarCell>
+                  </CalendarGridRow>
+                </CalendarGridBody>
+              </CalendarGrid>
+            </CalendarRoot>
+          </div>
+        </Transition>
 
         <div
           ref="scroller"
@@ -278,3 +283,26 @@ const dayAria = (day: DateValue) =>
     </DrawerContent>
   </Drawer>
 </template>
+
+<style scoped>
+.jump-menu-enter-active {
+  animation: jump-menu-in 200ms ease-out;
+}
+.jump-menu-leave-active {
+  animation: jump-menu-in 150ms ease-in reverse;
+}
+@keyframes jump-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.jump-menu-enter-active,
+.jump-menu-leave-active {
+  transform-origin: top center;
+}
+</style>

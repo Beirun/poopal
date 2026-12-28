@@ -63,9 +63,10 @@ test('Range opens a floating range calendar that applies the range and closes (F
   const bar = (await page.getByRole('group', { name: 'Period' }).boundingBox())!
   const box = (await calendar.boundingBox())!
   expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1)
+  // The library positions the popover through a wrapper around it, which floats over the page.
   expect(
     await calendar.evaluate(
-      (el) => getComputedStyle(el.closest('[data-testid="range-popover"]')!).position,
+      (el) => getComputedStyle(el.closest('[data-reka-popper-content-wrapper]')!).position,
     ),
   ).toMatch(/fixed|absolute/)
   const day = (n: number) =>
@@ -242,4 +243,47 @@ test.describe('the history and the full history drawer', () => {
     await page.keyboard.press('Escape')
     await expect(count(page)).toHaveText('1')
   })
+})
+
+// The selected segment's highlight slides to the new one, like the tab bar's (FR-008, T201).
+test('the period highlight slides from the old segment to the new one', async ({ page }) => {
+  await page.goto('/#/dashboard')
+  const bar = page.getByRole('group', { name: 'Period' })
+  const highlight = bar.getByTestId('period-highlight')
+  await expect(highlight).toHaveCount(1)
+  const left = (el: Element) => el.getBoundingClientRect().left
+  const today = await bar.getByRole('button', { name: 'Today' }).evaluate(left)
+  const year = await bar.getByRole('button', { name: 'Year' }).evaluate(left)
+  expect(Math.abs((await highlight.evaluate(left)) - today)).toBeLessThan(2)
+  // Sample the highlight's position over the slide: it passes through the segments between.
+  const path = await page.evaluate(async () => {
+    const btn = [...document.querySelectorAll('[aria-label="Period"] button')].find(
+      (b) => b.textContent?.trim() === 'Year',
+    ) as HTMLElement
+    btn.click()
+    const xs: number[] = []
+    const start = performance.now()
+    while (performance.now() - start < 500) {
+      await new Promise(requestAnimationFrame)
+      const h = document.querySelector('[data-testid="period-highlight"]')
+      if (h) xs.push(Math.round(h.getBoundingClientRect().left))
+    }
+    return xs
+  })
+  expect(
+    path.some((x) => x > today + 10 && x < year - 10),
+    path.join(','),
+  ).toBe(true)
+  expect(Math.abs((await highlight.evaluate(left)) - year)).toBeLessThan(2)
+  await expect(bar.getByRole('button', { name: 'Year' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+// The period bar touches the card's top and side edges, with no padding between them (FR-008, T201).
+test('the period bar touches the top and side edges of the card', async ({ page }) => {
+  await page.goto('/#/dashboard')
+  const card = (await page.getByTestId('summary-card').boundingBox())!
+  const bar = (await page.getByRole('group', { name: 'Period' }).boundingBox())!
+  expect(Math.abs(bar.y - card.y)).toBeLessThanOrEqual(1)
+  expect(Math.abs(bar.x - card.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(bar.x + bar.width - (card.x + card.width))).toBeLessThanOrEqual(1)
 })

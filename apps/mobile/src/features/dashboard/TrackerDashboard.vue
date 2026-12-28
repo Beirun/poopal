@@ -54,6 +54,8 @@ watch(
       :count="tracker.count"
       :label="tracker.label"
       :selected="tracker.key"
+      :from="tracker.from"
+      :to="tracker.to"
       :week-starts-on="tracker.weekStart"
       @select="tracker.choose"
       @range="tracker.setRange"

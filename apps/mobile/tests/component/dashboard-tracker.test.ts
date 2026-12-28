@@ -27,7 +27,8 @@ async function seed(entries: { when: Date; place?: Place }[]) {
 }
 
 async function mountDashboard() {
-  const wrapper = mount(TrackerDashboard)
+  // Attached to the page, so the floating range calendar can render outside the card.
+  const wrapper = mount(TrackerDashboard, { attachTo: document.body })
   await flushPromises()
   await new Promise((resolve) => setTimeout(resolve, 0))
   await flushPromises()
@@ -114,21 +115,27 @@ describe('the period bar sits at the top of the card and changes only the count 
 })
 
 /**
- * Taps two days on the range calendar, by their day number in the month on show. A real tap moves the pointer
- * onto the day before the click, which the calendar uses to mark the range, so the test does the same.
+ * Taps two days on the floating range calendar, by their day number in the month on show. The calendar floats
+ * in a popover outside the card, so the days are found in the page. A real tap moves the pointer onto the day
+ * before the click, which the calendar uses to mark the range, so the test does the same.
  */
-async function pickRange(wrapper: ReturnType<typeof mount>, first: number, second: number) {
-  const day = (n: number) =>
-    wrapper
-      .findAll('[data-slot="range-calendar-trigger"]')
-      .find((b) => b.text() === String(n) && !b.attributes('data-outside-view'))!
-  for (const n of [first, second]) {
-    await day(n).trigger('mouseenter')
-    await day(n).trigger('click')
-  }
+const rangeDay = (n: number) =>
+  Array.from(document.querySelectorAll<HTMLElement>('[data-slot="range-calendar-trigger"]')).find(
+    (b) => b.textContent?.trim() === String(n) && !b.hasAttribute('data-outside-view'),
+  )!
+async function settle() {
   await flushPromises()
   await new Promise((resolve) => setTimeout(resolve, 0))
   await flushPromises()
+}
+async function tapDay(n: number) {
+  rangeDay(n).dispatchEvent(new MouseEvent('mouseenter'))
+  rangeDay(n).click()
+  await settle()
+}
+async function pickRange(first: number, second: number) {
+  await tapDay(first)
+  await tapDay(second)
 }
 
 describe('a specific range on a range calendar (scenario 3, FR-008)', () => {
@@ -141,8 +148,12 @@ describe('a specific range on a range calendar (scenario 3, FR-008)', () => {
     ])
     const wrapper = await mountDashboard()
     await choose(wrapper, 'Range')
-    expect(wrapper.find('[data-slot="range-calendar"]').exists()).toBe(true)
-    await pickRange(wrapper, 10, 12)
+    // It floats outside the card (FR-008a).
+    expect(document.querySelector('[data-slot="range-calendar"]')).not.toBeNull()
+    expect(
+      wrapper.get('[data-testid="summary-card"]').find('[data-slot="range-calendar"]').exists(),
+    ).toBe(false)
+    await pickRange(10, 12)
     expect(count(wrapper)).toBe(2)
     expect(rows(wrapper)).toHaveLength(4)
   })
@@ -151,7 +162,7 @@ describe('a specific range on a range calendar (scenario 3, FR-008)', () => {
     await seed([{ when: local(2026, 12, 11) }, { when: local(2026, 12, 24, 8) }])
     const wrapper = await mountDashboard()
     await choose(wrapper, 'Range')
-    await pickRange(wrapper, 12, 10)
+    await pickRange(12, 10)
     expect(count(wrapper)).toBe(1)
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
@@ -161,11 +172,7 @@ describe('a specific range on a range calendar (scenario 3, FR-008)', () => {
     const wrapper = await mountDashboard()
     expect(count(wrapper)).toBe(1)
     await choose(wrapper, 'Range')
-    const days = wrapper.findAll('[data-slot="range-calendar-trigger"]')
-    await days
-      .find((b) => b.text() === '10' && !b.attributes('data-outside-view'))!
-      .trigger('click')
-    await flushPromises()
+    await tapDay(10)
     expect(count(wrapper)).toBe(1)
   })
 })
