@@ -60,9 +60,12 @@ describe('opening (scenario 1)', () => {
     expect(one('[data-slot="drawer-content"]')).toBeNull()
   })
 
-  test('the close button asks to close', async () => {
+  test('has no X button, and Escape asks to close (FR-004c)', async () => {
     const wrapper = await open()
-    one('button[aria-label="Close"]')!.click()
+    expect(one('button[aria-label="Close"]')).toBeNull()
+    document
+      .querySelector('[data-slot="drawer-content"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(wrapper.emitted('update:open')?.[0]).toEqual([false])
   })
 })

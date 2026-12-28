@@ -89,3 +89,33 @@ test('a device set to dark still gets the light map while the app is light', asy
   ).toBe(true)
   await expect(page.locator('html')).not.toHaveClass(/(^|\s)dark(\s|$)/)
 })
+
+// The search bar is one color from edge to edge, the same as the round buttons, in both themes (FR-030a).
+// In dark mode the text field inside it used to keep its own lighter fill.
+for (const theme of ['light', 'dark'] as const) {
+  test(`in the ${theme} theme the search bar is one even color that matches the round buttons`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') {
+      await page.goto('/#/settings')
+      await page.getByRole('switch', { name: 'Dark mode' }).click()
+      await expect(page.locator('html')).toHaveClass(/dark/)
+      await page.getByRole('link', { name: 'Map', exact: true }).click()
+    } else {
+      await page.goto('/#/map')
+    }
+    const bar = page.getByTestId('search-bar')
+    await expect(bar).toBeVisible()
+    const colors = await page.evaluate(() => {
+      const bg = (el: Element | null) => (el ? getComputedStyle(el).backgroundColor : null)
+      const form = document.querySelector('[data-testid="search-bar"]')
+      return {
+        bar: bg(form),
+        field: bg(form?.querySelector('input') ?? null),
+        button: bg(document.querySelector('[data-testid="list-button"]')),
+      }
+    })
+    expect(colors.field).toBe('rgba(0, 0, 0, 0)')
+    expect(colors.bar).toBe(colors.button)
+  })
+}

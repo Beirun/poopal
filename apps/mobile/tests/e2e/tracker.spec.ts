@@ -192,6 +192,22 @@ test.describe('the history and the full history drawer', () => {
     await expect(drawer.getByTestId('jump-to')).toHaveText(/Thursday, December 10/)
   })
 
+  test('the full history drawer has no X button and closes with Escape or the back button (FR-004c)', async ({
+    page,
+  }) => {
+    await open(page, MANY)
+    await page.getByRole('button', { name: 'View More' }).click()
+    const drawer = page.getByTestId('full-history')
+    await expect(drawer).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'Close' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(drawer).toHaveCount(0)
+    await page.getByRole('button', { name: 'View More' }).click()
+    await expect(drawer).toBeVisible()
+    await page.goBack()
+    await expect(drawer).toHaveCount(0)
+  })
+
   test('the pinned label opens a jump to menu, and its shortcuts and calendar scroll the list', async ({
     page,
   }) => {

@@ -94,11 +94,11 @@ describe('the layout (scenario 4)', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b))
   })
 
-  test('has a full-width Add Location button at the bottom, and a way to close', async () => {
+  test('has a full-width Add Location button at the bottom, and no X button (FR-004c)', async () => {
     open()
     await settle()
     expect(addButton().classes()).toContain('w-full')
-    expect(find('button[aria-label="Close"]')).toHaveLength(1)
+    expect(find('button[aria-label="Close"]')).toHaveLength(0)
     const footer = addButton().element.closest('footer')
     expect(footer).not.toBeNull()
   })
@@ -407,7 +407,11 @@ describe('sending, and when it fails (scenario 10)', () => {
   test('closing asks the screen to close, and does not send anything', async () => {
     const { wrapper } = open()
     await settle()
-    await find('button[aria-label="Close"]')[0]!.trigger('click')
+    // There is no X (FR-004c). Escape, like a swipe or the back button, closes the drawer.
+    document
+      .querySelector('[data-slot="drawer-content"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await settle()
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
