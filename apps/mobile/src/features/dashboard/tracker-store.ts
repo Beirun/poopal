@@ -1,3 +1,4 @@
+import { format } from 'date-fns'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { useSessionStore } from '@/features/auth/session'
@@ -46,11 +47,16 @@ export const useTrackerStore = defineStore('tracker', () => {
   )
   const period = computed(() => resolvePeriod(input.value, clock().now(), { weekStartsOn }))
   const rangeError = computed(() => (period.value.ok ? '' : RANGE_MESSAGES[period.value.reason]))
-  const label = computed(() =>
-    key.value === 'custom'
-      ? 'Specific range'
-      : (PRESETS.find((p) => p.key === key.value)?.label ?? ''),
-  )
+  /** The full name of the period over the count; a range shows its dates (FR-007). */
+  const label = computed(() => {
+    if (key.value !== 'custom') return PRESETS.find((p) => p.key === key.value)?.label ?? ''
+    const current = period.value
+    if (!current.ok) return 'Pick a range'
+    const last = new Date(current.end.getTime() - 1)
+    const sameYear = current.start.getFullYear() === last.getFullYear()
+    const startText = format(current.start, sameYear ? 'MMM d' : 'MMM d, yyyy')
+    return `${startText} to ${format(last, 'MMM d, yyyy')}`
+  })
   const count = computed(() => periodCount.value)
   const entries = computed(() => latest.value.slice(0, HISTORY_SIZE))
   /** More entries than the history shows, so it ends with View More (FR-009b). */
