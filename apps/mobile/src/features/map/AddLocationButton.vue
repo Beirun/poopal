@@ -8,6 +8,7 @@ import { DURATION, TRANSITION } from '@/lib/motion'
 import { useAddFlowRequest } from '@/stores/add-flow-request'
 import { useAddFlow } from './add-flow'
 
+const props = defineProps<{ hidden?: boolean }>()
 const emit = defineEmits<{ signInRequired: [] }>()
 
 const session = useSessionStore()
@@ -79,8 +80,17 @@ watch(limited, (now) => {
           :data-icon="flow.icon"
           :aria-label="label"
           :aria-disabled="limited"
+          :data-hidden="props.hidden ? 'true' : 'false'"
+          :aria-hidden="props.hidden ? 'true' : undefined"
+          :inert="props.hidden"
+          :tabindex="props.hidden ? -1 : undefined"
+          :animate="{
+            scale: props.hidden ? 0.6 : 1,
+            opacity: props.hidden ? 0 : limited ? 0.5 : 1,
+          }"
+          :initial="false"
           class="touch-target fixed right-4 bottom-[calc(5.5rem+var(--safe-bottom))] z-40 flex size-14 items-center justify-center rounded-full border bg-background text-foreground shadow-lg"
-          :class="limited ? 'opacity-50' : ''"
+          :class="[props.hidden ? 'pointer-events-none' : '', limited ? 'opacity-50' : '']"
           :while-press="limited ? undefined : { scale: 0.94 }"
           :transition="TRANSITION(DURATION.fast)"
           @click="press"

@@ -22,6 +22,8 @@ export interface TestMap {
   }
   zoom(): number
   center(): { lat: number; lng: number }
+  /** The pin drawn on the map: the one being placed, or the one View in Map shows. */
+  pin(): { lat: number; lng: number } | null
   setZoom(zoom: number): Promise<void>
   moveTo(lat: number, lng: number, zoom?: number): Promise<void>
 }

@@ -201,7 +201,7 @@ test.describe('details and back (scenarios 5 and 6)', () => {
     await expect(details.locator('canvas')).toBeVisible({ timeout: 15_000 })
     await expect(details.getByTestId('details-status')).toBeVisible()
     await expect(details).toContainText(name.slice(0, 20))
-    await expect(page.getByTestId('list-scroll')).toBeHidden()
+    await expect(page.getByTestId('list-view')).toHaveAttribute('aria-hidden', 'true')
 
     await page.getByRole('button', { name: 'Back' }).click()
     await expect(details).toHaveCount(0)
@@ -474,5 +474,119 @@ test.describe('votes (scenarios 10 to 14)', () => {
     const down = (await row.getByTestId('downvote').boundingBox())!
     expect(down.x + down.width).toBeLessThanOrEqual(box.x + box.width)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  })
+})
+
+test.describe('sliding details (scenarios 5 and 6; FR-051)', () => {
+  test('the details slide in from the right, and slide back out to the right', async ({ page }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    await rowFor(page, 'Riverside Cafe').click()
+    const details = page.getByTestId('details-slide')
+    await expect(details).toBeVisible()
+    const opening = await details.evaluate((el) => ({
+      name: getComputedStyle(el).animationName,
+      ms: parseFloat(getComputedStyle(el).animationDuration) * 1000,
+    }))
+    expect(opening.name).toMatch(/details-slide-in/)
+    expect(opening.ms).toBeGreaterThanOrEqual(150)
+    expect(opening.ms).toBeLessThanOrEqual(300)
+    await page.getByRole('button', { name: 'Back' }).click()
+    expect(await details.evaluate((el) => getComputedStyle(el).animationName)).toMatch(
+      /details-slide-out/,
+    )
+    await expect(details).toHaveCount(0)
+    await expect(rowFor(page, 'Riverside Cafe')).toBeVisible()
+  })
+})
+
+test.describe('View in Map (scenarios 15 to 17; FR-051a, FR-051b)', () => {
+  const open = async (page: Page, text: string) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    await rowFor(page, text).click()
+    await expect(page.getByTestId('view-in-map')).toBeVisible()
+  }
+  const drawer = (page: Page) => page.locator('[data-slot="drawer-content"]')
+
+  test('closes the drawer and shows the pin of a pending suggestion on the map, with the controls away', async ({
+    page,
+  }) => {
+    await open(page, THEIRS_PENDING)
+    await page.getByTestId('view-in-map').click()
+    await expect(drawer(page)).toHaveCount(0)
+    await expect(page.getByTestId('view-back')).toBeVisible()
+    await expect(page.getByTestId('view-handle')).toBeVisible()
+    await expect(page.getByTestId('search-bar')).toHaveAttribute('data-hidden', 'true')
+    await expect(page.locator('nav[aria-label="Main"]')).toHaveAttribute('data-hidden', 'true')
+    // The pin is shown even though the suggestion is not on the map for everyone, and the map goes to it.
+    await expect
+      .poll(() => page.evaluate(() => window.__poopal!.map()!.pin()))
+      .toEqual({ lat: 14.6021, lng: 120.9879 })
+    await expect
+      .poll(async () => {
+        const c = await page.evaluate(() => window.__poopal!.map()!.center())
+        return Math.abs(c.lat - 14.6021) + Math.abs(c.lng - 120.9879)
+      })
+      .toBeLessThan(0.001)
+  })
+
+  test('Back reopens the drawer on the same details and takes the pin away', async ({ page }) => {
+    await open(page, THEIRS_PENDING)
+    await page.getByTestId('view-in-map').click()
+    await expect(drawer(page)).toHaveCount(0)
+    await page.getByTestId('view-back').click()
+    await expect(page.getByTestId('list-details')).toContainText(THEIRS_PENDING)
+    expect(await page.evaluate(() => window.__poopal!.map()!.pin())).toBeNull()
+    // Back from the details still returns to the list.
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(rowFor(page, THEIRS_PENDING)).toBeVisible()
+  })
+
+  test('the device back button reopens the details too', async ({ page }) => {
+    await open(page, 'Riverside Cafe')
+    await page.getByTestId('view-in-map').click()
+    await expect(drawer(page)).toHaveCount(0)
+    await page.goBack()
+    await expect(page.getByTestId('list-details')).toContainText('Riverside Cafe')
+    await expect(page).toHaveURL(/#\/map/)
+  })
+
+  test('a swipe up from the handle at the bottom reopens the details', async ({ page }) => {
+    await open(page, 'Riverside Cafe')
+    await page.getByTestId('view-in-map').click()
+    await expect(drawer(page)).toHaveCount(0)
+    const handle = (await page.getByTestId('view-handle').boundingBox())!
+    const x = handle.x + handle.width / 2
+    const y = handle.y + handle.height / 2
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dy: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y: y - dy }],
+      })
+    await touch('touchStart', 0)
+    for (let dy = 20; dy <= 160; dy += 20) await touch('touchMove', dy)
+    await touch('touchEnd', 160)
+    await expect(page.getByTestId('list-details')).toContainText('Riverside Cafe')
+  })
+
+  test('tapping a toilet while viewing does not open it', async ({ page }) => {
+    await open(page, 'Riverside Cafe')
+    await page.getByTestId('view-in-map').click()
+    await expect(drawer(page)).toHaveCount(0)
+    await expect
+      .poll(() => page.evaluate(() => window.__poopal!.map()!.rendered().toilets.length), {
+        timeout: 20_000,
+      })
+      .toBeGreaterThan(0)
+    const at = await page.evaluate(() => window.__poopal!.map()!.rendered().toilets[0]!)
+    const box = (await page.locator('canvas').first().boundingBox())!
+    await page.mouse.click(box.x + at.x, box.y + at.y)
+    await page.waitForTimeout(500)
+    await expect(page.getByTestId('details-drawer')).toHaveCount(0)
+    await expect(page.getByTestId('view-back')).toBeVisible()
   })
 })
