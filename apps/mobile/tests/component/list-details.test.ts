@@ -26,6 +26,9 @@ const items: ListItem[] = [1, 2, 3].map((n) => ({
   id: id(n),
   addressText: `Toilet number ${n}`,
   status: 'approved',
+  voteCount: 0,
+  myVote: null,
+  isOwn: false,
   lat: 14.6,
   lng: 121,
 }))

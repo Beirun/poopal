@@ -8,6 +8,7 @@ import {
   locationsVersion,
   notifyLocationsChanged,
   resetLocationsSignal,
+  voteCount,
 } from '../../src/lib/locations-signal'
 
 const fakeClient = () => ({ invalidateQueries: vi.fn(async () => undefined) }) as never
@@ -85,5 +86,26 @@ describe('the list signal (T121; FR-052)', () => {
     notifyLocationsChanged()
     resetLocationsSignal()
     expect(listVersion.value).toBe(0)
+  })
+})
+
+describe('the vote signal (FR-052, SC-023)', () => {
+  test('a vote event passes the new count on, and refreshes neither the list nor the map', () => {
+    resetLocationsSignal()
+    invalidateOnEvents(fakeClient()).onEvent('location.voted', {
+      id: '00000000-0000-4000-8000-000000000001',
+      voteCount: 3,
+    })
+    expect(voteCount.value).toEqual({ id: '00000000-0000-4000-8000-000000000001', voteCount: 3 })
+    expect(listVersion.value).toBe(0)
+    expect(locationsVersion.value).toBe(0)
+  })
+
+  test('a vote event with a broken payload is ignored', () => {
+    resetLocationsSignal()
+    const handlers = invalidateOnEvents(fakeClient())
+    handlers.onEvent('location.voted', { id: 1 })
+    handlers.onEvent('location.voted', undefined)
+    expect(voteCount.value).toBeNull()
   })
 })

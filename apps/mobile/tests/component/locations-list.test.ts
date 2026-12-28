@@ -16,6 +16,9 @@ const row = (n: number, over: Partial<ListItem> = {}): ListItem => ({
   status: 'approved',
   lat: 14.6,
   lng: 121,
+  voteCount: 0,
+  myVote: null,
+  isOwn: false,
   ...over,
 })
 
@@ -174,5 +177,79 @@ describe('paging', () => {
   test('a failed page says so and the button reads Try again', async () => {
     await open({ hasMore: true, moreFailed: true })
     expect(one('[data-testid="list-more"]')!.textContent).toMatch(/try again/i)
+  })
+})
+
+describe('votes for a signed-in regular user (scenarios 10 to 13; FR-050, FR-052a, FR-052b)', () => {
+  const voting = {
+    signedIn: true,
+    items: [
+      row(1, { status: 'pending', voteCount: 3 }),
+      row(2, { status: 'pending', voteCount: -1, myVote: 'down' }),
+      row(3, { status: 'pending', isOwn: true, voteCount: 2 }),
+      row(4, { status: 'approved', voteCount: 5 }),
+    ],
+  }
+  const inRow = (n: number, testId: string) =>
+    one(`[data-id="${id(n)}"] [data-testid="${testId}"]`) as HTMLButtonElement | null
+
+  test('a row has the icon, the text, the status, then the count with an upvote and a downvote button', async () => {
+    await open(voting)
+    const first = one(`[data-id="${id(1)}"]`)!
+    const order = Array.from(
+      first.querySelectorAll(
+        '[data-testid="row-text"], [data-testid="row-status"], [data-testid="vote-count"], [data-testid="upvote"], [data-testid="downvote"]',
+      ),
+    ).map((el) => el.getAttribute('data-testid'))
+    expect(order).toEqual(['row-text', 'row-status', 'vote-count', 'upvote', 'downvote'])
+    expect(inRow(1, 'vote-count')!.textContent).toBe('3')
+  })
+
+  test('tapping upvote with no vote yet asks for an upvote', async () => {
+    const wrapper = await open(voting)
+    inRow(1, 'upvote')!.click()
+    expect(wrapper.emitted('vote')?.[0]).toEqual([id(1), 'up'])
+  })
+
+  test('the chosen button shows as pressed, and tapping it again takes the vote back', async () => {
+    const wrapper = await open(voting)
+    expect(inRow(2, 'downvote')!.getAttribute('aria-pressed')).toBe('true')
+    expect(inRow(2, 'upvote')!.getAttribute('aria-pressed')).toBe('false')
+    inRow(2, 'downvote')!.click()
+    expect(wrapper.emitted('vote')?.[0]).toEqual([id(2), 'none'])
+    inRow(2, 'upvote')!.click()
+    expect(wrapper.emitted('vote')?.[1]).toEqual([id(2), 'up'])
+  })
+
+  test('the user’s own suggestion and a decided location show the count with both buttons off', async () => {
+    await open(voting)
+    for (const n of [3, 4]) {
+      expect(inRow(n, 'upvote')!.disabled).toBe(true)
+      expect(inRow(n, 'downvote')!.disabled).toBe(true)
+    }
+    expect(inRow(4, 'vote-count')!.textContent).toBe('5')
+    expect(inRow(1, 'upvote')!.disabled).toBe(false)
+  })
+
+  test('the buttons are named for the location, for screen readers', async () => {
+    await open(voting)
+    expect(inRow(1, 'upvote')!.getAttribute('aria-label')).toBe('Upvote Toilet number 1')
+    expect(inRow(1, 'downvote')!.getAttribute('aria-label')).toBe('Downvote Toilet number 1')
+  })
+
+  test('a vote that could not be saved shows a banner inside the drawer', async () => {
+    const wrapper = await open({ ...voting, voteError: true })
+    const banner = one('[data-testid="vote-error"]')
+    expect(banner?.textContent).toMatch(/couldn.t save your vote/i)
+    ;(banner!.querySelector('button[aria-label="Close"]') as HTMLElement).click()
+    expect(wrapper.emitted('dismissVoteError')).toHaveLength(1)
+  })
+})
+
+describe('votes for a signed-out visitor (scenario 9)', () => {
+  test('there are no vote buttons and no counts', async () => {
+    await open()
+    expect(find('[data-testid="upvote"]')).toHaveLength(0)
+    expect(find('[data-testid="vote-count"]')).toHaveLength(0)
   })
 })
