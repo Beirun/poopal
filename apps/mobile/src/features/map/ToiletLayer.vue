@@ -27,6 +27,8 @@ const emit = defineEmits<{
   select: [id: string]
   move: [bounds: Bounds]
   tap: [point: { lat: number; lng: number }]
+  /** A finger or the mouse went down on the map, or the wheel turned: the user is using it. */
+  interact: []
 }>()
 
 const { map, isLoaded } = useMap()
@@ -153,6 +155,8 @@ useMapLayer(map, isLoaded, (m) => {
   const onMapTap = (e: MapMouseEvent) => {
     if (props.pinning) emit('tap', { lat: e.lngLat.lat, lng: e.lngLat.lng })
   }
+  const onInteract = () => emit('interact')
+  for (const kind of ['mousedown', 'touchstart', 'wheel'] as const) m.on(kind, onInteract)
   m.on('click', onMapTap)
   m.on('click', clusterLayer, onCluster)
   m.on('click', pointLayer, onPoint)
@@ -164,6 +168,7 @@ useMapLayer(map, isLoaded, (m) => {
   reportBounds()
 
   return () => {
+    for (const kind of ['mousedown', 'touchstart', 'wheel'] as const) m.off(kind, onInteract)
     m.off('click', onMapTap)
     m.off('click', clusterLayer, onCluster)
     m.off('click', pointLayer, onPoint)

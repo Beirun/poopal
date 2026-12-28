@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Plus, Toilet, X } from '@lucide/vue'
+import { Plus, Toilet } from '@lucide/vue'
 import { motion } from 'motion-v'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSessionStore } from '@/features/auth/session'
@@ -24,12 +24,11 @@ const LIMIT_MESSAGE = computed(() => {
   return `You have ${limit} suggestions waiting for review. You can add another once one is decided.`
 })
 
-const label = computed(() => {
-  if (limited.value) return 'Add a toilet is unavailable: your suggestion limit is reached'
-  return { add: 'Add a toilet', cancel: 'Cancel adding a toilet', confirm: 'Confirm the pin' }[
-    flow.icon
-  ]
-})
+const label = computed(() =>
+  limited.value ? 'Add a toilet is unavailable: your suggestion limit is reached' : 'Add a toilet',
+)
+/** Hidden while a toilet is being added, like the other controls (FR-040), or while View in Map shows a pin. */
+const isHidden = computed(() => props.hidden || flow.active)
 
 function press() {
   if (!session.isSignedIn) {
@@ -77,25 +76,24 @@ watch(limited, (now) => {
         <motion.button
           type="button"
           data-testid="add-button"
-          :data-icon="flow.icon"
           :aria-label="label"
           :aria-disabled="limited"
-          :data-hidden="props.hidden ? 'true' : 'false'"
-          :aria-hidden="props.hidden ? 'true' : undefined"
-          :inert="props.hidden"
-          :tabindex="props.hidden ? -1 : undefined"
+          :data-hidden="isHidden ? 'true' : 'false'"
+          :aria-hidden="isHidden ? 'true' : undefined"
+          :inert="isHidden"
+          :tabindex="isHidden ? -1 : undefined"
           :animate="{
-            scale: props.hidden ? 0.6 : 1,
-            opacity: props.hidden ? 0 : limited ? 0.5 : 1,
+            scale: isHidden ? 0.6 : 1,
+            opacity: isHidden ? 0 : limited ? 0.5 : 1,
           }"
           :initial="false"
           class="touch-target fixed right-4 bottom-[calc(5.5rem+var(--safe-bottom))] z-40 flex size-14 items-center justify-center rounded-full border bg-background text-foreground shadow-lg"
-          :class="[props.hidden ? 'pointer-events-none' : '', limited ? 'opacity-50' : '']"
+          :class="[isHidden ? 'pointer-events-none' : '', limited ? 'opacity-50' : '']"
           :while-press="limited ? undefined : { scale: 0.94 }"
           :transition="TRANSITION(DURATION.fast)"
           @click="press"
         >
-          <span v-if="flow.icon === 'add'" class="relative" data-testid="icon-add">
+          <span class="relative" data-testid="icon-add">
             <Toilet class="size-6" data-testid="icon-toilet" aria-hidden="true" />
             <Plus
               class="absolute -top-1.5 -right-2 size-3.5 rounded-full bg-background stroke-[3]"
@@ -103,13 +101,6 @@ watch(limited, (now) => {
               aria-hidden="true"
             />
           </span>
-          <X
-            v-else-if="flow.icon === 'cancel'"
-            class="size-6"
-            data-testid="icon-x"
-            aria-hidden="true"
-          />
-          <Check v-else class="size-6" data-testid="icon-check" aria-hidden="true" />
         </motion.button>
       </TooltipTrigger>
       <TooltipContent side="left" :side-offset="12" class="max-w-56 text-left">

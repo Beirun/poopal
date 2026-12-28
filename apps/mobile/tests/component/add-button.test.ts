@@ -51,10 +51,9 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('the icons (scenarios 1 and 2)', () => {
-  test('starts as a toilet with a small plus, in the bottom right', () => {
+describe('the button (scenario 1)', () => {
+  test('is a toilet with a small plus, in the bottom right', () => {
     setup()
-    expect(button().getAttribute('data-icon')).toBe('add')
     expect(button().getAttribute('aria-label')).toMatch(/add a toilet/i)
     expect(button().querySelector('[data-testid="icon-toilet"]')).not.toBeNull()
     expect(button().querySelector('[data-testid="icon-plus"]')).not.toBeNull()
@@ -62,34 +61,23 @@ describe('the icons (scenarios 1 and 2)', () => {
     expect(button().className).toMatch(/right-/)
   })
 
-  test('tapping starts the flow and the icon turns into an X (scenario 1)', async () => {
+  test('tapping starts the flow, and the button goes away with the other controls (FR-040)', async () => {
     const { flow } = setup()
     await tap()
     expect(flow.state).toBe('pinning')
-    expect(button().getAttribute('data-icon')).toBe('cancel')
-    expect(button().getAttribute('aria-label')).toMatch(/cancel/i)
-    expect(button().querySelector('[data-testid="icon-x"]')).not.toBeNull()
-    expect(button().querySelector('[data-testid="icon-plus"]')).toBeNull()
+    expect(button().getAttribute('data-hidden')).toBe('true')
+    expect(button().getAttribute('aria-hidden')).toBe('true')
+    expect(button().hasAttribute('inert')).toBe(true)
+    // It never turns into an X or a checkmark any more: Back and Pin Location do those jobs.
+    expect(button().querySelector('[data-testid="icon-x"], [data-testid="icon-check"]')).toBeNull()
   })
 
-  test('once a pin is placed it becomes a checkmark, and tapping that opens the form (scenario 2)', async () => {
+  test('it comes back when the flow ends', async () => {
     const { flow } = setup()
     await tap()
-    flow.placePin({ lat: 14.6, lng: 121 })
+    flow.cancel()
     await nextTick()
-    expect(button().getAttribute('data-icon')).toBe('confirm')
-    expect(button().getAttribute('aria-label')).toMatch(/confirm/i)
-    expect(button().querySelector('[data-testid="icon-check"]')).not.toBeNull()
-    await tap()
-    expect(flow.state).toBe('form')
-  })
-
-  test('the X cancels the flow and the icon goes back to the toilet (scenario 3)', async () => {
-    const { flow } = setup()
-    await tap()
-    await tap()
-    expect(flow.state).toBe('idle')
-    expect(button().getAttribute('data-icon')).toBe('add')
+    expect(button().getAttribute('data-hidden')).toBe('false')
   })
 
   test('is at least 44 px, so it is easy to tap', () => {
@@ -104,7 +92,7 @@ describe('signed out (scenario 9)', () => {
     await tap()
     expect(flow.state).toBe('idle')
     expect(wrapper.emitted('signInRequired')).toHaveLength(1)
-    expect(button().getAttribute('data-icon')).toBe('add')
+    expect(button().getAttribute('data-hidden')).toBe('false')
   })
 })
 
@@ -124,7 +112,7 @@ describe('the limit of 5 waiting for review (scenarios 12 to 15)', () => {
     expect(tooltipText()).toMatch(/5 suggestions/i)
     expect(tooltipText()).toMatch(/waiting/i)
     expect(tooltipText()).toMatch(/another once one is decided/i)
-    expect(button().getAttribute('data-icon')).toBe('add')
+    expect(button().getAttribute('data-hidden')).toBe('false')
   })
 
   test('the tooltip closes when the user taps elsewhere (scenario 13)', async () => {
@@ -183,15 +171,13 @@ describe('the limit of 5 waiting for review (scenarios 12 to 15)', () => {
     expect(button().getAttribute('aria-disabled')).toBe('false')
   })
 
-  test('while the flow is running the button is always usable, so the user can finish or cancel', async () => {
+  test('reaching the limit while the flow is running does not stop it, so the user can finish', async () => {
     const { flow, session } = setup({ pending: 4 })
     await tap()
     session.applyQuota({ pending: 5, limit: 5 })
     await nextTick()
     expect(flow.state).toBe('pinning')
     expect(button().getAttribute('aria-disabled')).toBe('false')
-    await tap()
-    expect(flow.state).toBe('idle')
   })
 })
 

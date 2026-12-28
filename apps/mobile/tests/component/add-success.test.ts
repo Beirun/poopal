@@ -184,7 +184,7 @@ describe('when it works (scenario 6)', () => {
     expect(flow.pin).toBeNull()
     expect(chrome.tabBarHidden).toBe(false)
     expect(q('[data-testid="search-bar"]')?.getAttribute('data-hidden')).toBe('false')
-    expect(q('[data-testid="add-button"]')?.getAttribute('data-icon')).toBe('add')
+    expect(q('[data-testid="add-button"]')?.getAttribute('data-hidden')).toBe('false')
     expect(q('[data-testid="pin-prompt"]')).toBeNull()
     expect(mapEvents.props?.pin).toBeNull()
   })

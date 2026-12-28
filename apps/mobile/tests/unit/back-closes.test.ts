@@ -113,3 +113,58 @@ describe('useBackCloses', () => {
     expect(listeners.size).toBe(0)
   })
 })
+
+describe('one step on top of another (the add form over the pinning step)', () => {
+  test('closing the upper one takes its own step off and leaves the lower one open', async () => {
+    const fake = fakeWindow()
+    const lower = ref(false)
+    const upper = ref(false)
+    const closeLower = vi.fn(() => void (lower.value = false))
+    const closeUpper = vi.fn(() => void (upper.value = false))
+    const scope = effectScope()
+    scope.run(() => {
+      useBackCloses(() => lower.value, closeLower, fake.win)
+      useBackCloses(() => upper.value, closeUpper, fake.win)
+    })
+    lower.value = true
+    await nextTick()
+    upper.value = true
+    await nextTick()
+    expect(fake.entries()).toHaveLength(3)
+
+    // Closed another way (Escape, a swipe): the upper step goes, and the lower one must not take that as its back.
+    upper.value = false
+    await nextTick()
+    expect(closeLower).not.toHaveBeenCalled()
+    expect(lower.value).toBe(true)
+    expect(fake.entries()).toHaveLength(2)
+
+    // Back now closes the lower one.
+    fake.win.history.back()
+    await nextTick()
+    expect(closeLower).toHaveBeenCalledOnce()
+    scope.stop()
+  })
+
+  test('back with both open closes only the upper one first', async () => {
+    const fake = fakeWindow()
+    const lower = ref(false)
+    const upper = ref(false)
+    const closeLower = vi.fn(() => void (lower.value = false))
+    const closeUpper = vi.fn(() => void (upper.value = false))
+    const scope = effectScope()
+    scope.run(() => {
+      useBackCloses(() => lower.value, closeLower, fake.win)
+      useBackCloses(() => upper.value, closeUpper, fake.win)
+    })
+    lower.value = true
+    await nextTick()
+    upper.value = true
+    await nextTick()
+    fake.win.history.back()
+    await nextTick()
+    expect(closeUpper).toHaveBeenCalledOnce()
+    expect(closeLower).not.toHaveBeenCalled()
+    scope.stop()
+  })
+})

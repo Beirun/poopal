@@ -42,6 +42,8 @@ async function openMap(page: Page) {
 }
 
 const add = (page: Page) => page.getByTestId('add-button')
+const back = (page: Page) => page.getByTestId('add-back')
+const pinLocation = (page: Page) => page.getByTestId('pin-location')
 // By label, not by role: a hidden tab bar is aria-hidden, and role queries skip those on purpose.
 const tabs = (page: Page) => page.locator('nav[aria-label="Main"]')
 const search = (page: Page) => page.getByTestId('search-bar')
@@ -75,13 +77,18 @@ test.describe('starting and cancelling (scenarios 1 and 3)', () => {
     await openMap(page)
   })
 
-  test('the add button starts the flow: it becomes an X, the controls slide away, and a prompt asks for a pin', async ({
+  test('the add button starts the flow: the controls slide away, Back shows at the top left, and a prompt asks for a pin', async ({
     page,
   }) => {
-    await expect(add(page)).toHaveAttribute('data-icon', 'add')
+    await expect(add(page)).toHaveAttribute('data-hidden', 'false')
     await expect(search(page)).toHaveAttribute('data-hidden', 'false')
     await add(page).click()
-    await expect(add(page)).toHaveAttribute('data-icon', 'cancel')
+    await expect(add(page)).toHaveAttribute('data-hidden', 'true')
+    await expect(back(page)).toBeVisible()
+    const box = (await back(page).boundingBox())!
+    expect(box.x).toBeLessThan(40)
+    expect(box.y).toBeLessThan(80)
+    await expect(pinLocation(page)).toHaveCount(0)
     await expect(search(page)).toHaveAttribute('data-hidden', 'true')
     await expect(tabs(page)).toHaveAttribute('data-hidden', 'true')
     await expect(page.getByTestId('pin-prompt')).toContainText(/pin a location/i)
@@ -103,23 +110,23 @@ test.describe('starting and cancelling (scenarios 1 and 3)', () => {
     const before = await quota(page)
     await add(page).click()
     await tapMap(page)
-    await add(page).click()
+    await pinLocation(page).click()
     await expect(form(page)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Close' })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(form(page)).toHaveCount(0)
-    // The pin is still there, so the checkmark is still offered, and the controls are still away.
-    await expect(add(page)).toHaveAttribute('data-icon', 'confirm')
+    // The pin is still there, so Pin Location is still offered, and the controls are still away.
+    await expect(pinLocation(page)).toBeVisible()
     await expect(search(page)).toHaveAttribute('data-hidden', 'true')
     expect(await quota(page)).toEqual(before)
   })
 
-  test('tapping the X before pinning ends the flow, with nothing saved', async ({ page }) => {
+  test('tapping Back before pinning ends the flow, with nothing saved', async ({ page }) => {
     const before = await quota(page)
     await add(page).click()
-    await expect(add(page)).toHaveAttribute('data-icon', 'cancel')
-    await add(page).click()
-    await expect(add(page)).toHaveAttribute('data-icon', 'add')
+    await back(page).click()
+    await expect(back(page)).toHaveCount(0)
+    await expect(add(page)).toHaveAttribute('data-hidden', 'false')
     await expect(search(page)).toHaveAttribute('data-hidden', 'false')
     await expect(tabs(page)).toHaveAttribute('data-hidden', 'false')
     await expect(page.getByTestId('pin-prompt')).toHaveCount(0)
@@ -131,11 +138,22 @@ test.describe('starting and cancelling (scenarios 1 and 3)', () => {
   }) => {
     await add(page).click()
     await expect(tabs(page)).toHaveAttribute('data-hidden', 'true')
-    await add(page).click()
+    await back(page).click()
     await expect(tabs(page)).toHaveAttribute('data-hidden', 'false')
     await page.getByRole('link', { name: 'Dashboard' }).click()
     await openMap(page)
-    await expect(add(page)).toHaveAttribute('data-icon', 'add')
+    await expect(add(page)).toHaveAttribute('data-hidden', 'false')
+    await expect(back(page)).toHaveCount(0)
+  })
+
+  test('the device back button ends the flow too', async ({ page }) => {
+    await add(page).click()
+    await tapMap(page)
+    await expect(pinLocation(page)).toBeVisible()
+    await page.goBack()
+    await expect(back(page)).toHaveCount(0)
+    await expect(add(page)).toHaveAttribute('data-hidden', 'false')
+    await expect(page).toHaveURL(/#\/map/)
   })
 })
 
@@ -145,15 +163,39 @@ test.describe('pinning (scenario 2)', () => {
     await openMap(page)
   })
 
-  test('a tap places a pin and the button becomes a checkmark, and another tap moves the pin', async ({
+  test('a tap places a pin and Pin Location slides up at the bottom center, and another tap moves the pin', async ({
     page,
   }) => {
     await add(page).click()
     await tapMap(page, 0, -60)
-    await expect(add(page)).toHaveAttribute('data-icon', 'confirm')
+    await expect(pinLocation(page)).toBeVisible()
+    const animation = await pinLocation(page).evaluate(
+      (el) => getComputedStyle(el.closest('[data-testid="pin-location-bar"]')!).animationName,
+    )
+    expect(animation).toMatch(/pin-location-in/)
+    const box = (await pinLocation(page).boundingBox())!
+    const width = page.viewportSize()!.width
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(4)
+    expect(box.y).toBeGreaterThan(page.viewportSize()!.height - 120)
     await expect(page.getByTestId('pin-prompt')).toHaveCount(0)
+    const first = await page.evaluate(() => window.__poopal!.map()!.pin())
     await tapMap(page, 80, 40)
-    await expect(add(page)).toHaveAttribute('data-icon', 'confirm')
+    await expect(pinLocation(page)).toBeVisible()
+    expect(await page.evaluate(() => window.__poopal!.map()!.pin())).not.toEqual(first)
+  })
+
+  test('the prompt goes as soon as the map is dragged, before any pin (scenario 16)', async ({
+    page,
+  }) => {
+    await add(page).click()
+    await expect(page.getByTestId('pin-prompt')).toHaveText('Tap the map to pin a location')
+    const box = (await page.locator('canvas').first().boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 100)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 160, { steps: 6 })
+    await page.mouse.up()
+    await expect(page.getByTestId('pin-prompt')).toHaveCount(0)
+    await expect(pinLocation(page)).toHaveCount(0)
   })
 
   test('tapping an existing toilet while pinning places the pin there, and does not open its details', async ({
@@ -170,7 +212,7 @@ test.describe('pinning (scenario 2)', () => {
     await add(page).click()
     const box = (await page.locator('canvas').first().boundingBox())!
     await page.mouse.click(box.x + at.x, box.y + at.y)
-    await expect(add(page)).toHaveAttribute('data-icon', 'confirm')
+    await expect(pinLocation(page)).toBeVisible()
     await expect(form(page)).toHaveCount(0)
   })
 })
@@ -184,11 +226,11 @@ test.describe('the form and submitting (scenarios 4, 5, 6, 7, 8, and 10)', () =>
   async function toForm(page: Page, dx = 0, dy = -60) {
     await add(page).click()
     await tapMap(page, dx, dy)
-    await add(page).click()
+    await pinLocation(page).click()
     await expect(form(page)).toBeVisible()
   }
 
-  test('the checkmark opens a full-screen form with every field and a full-width Add Location button', async ({
+  test('Pin Location opens a full-screen form with every field and a full-width Add Location button', async ({
     page,
   }) => {
     await toForm(page)
@@ -217,7 +259,7 @@ test.describe('the form and submitting (scenarios 4, 5, 6, 7, 8, and 10)', () =>
     expect(toastBox.y).toBeLessThan(page.viewportSize()!.height / 3)
 
     await expect(form(page)).toHaveCount(0)
-    await expect(add(page)).toHaveAttribute('data-icon', 'add')
+    await expect(add(page)).toHaveAttribute('data-hidden', 'false')
     await expect(search(page)).toHaveAttribute('data-hidden', 'false')
     await expect(tabs(page)).toHaveAttribute('data-hidden', 'false')
     await expect(page.getByTestId('pin-prompt')).toHaveCount(0)
@@ -337,7 +379,7 @@ test.describe('the limit of 5 waiting for review (scenarios 12 to 14)', () => {
     const tooltip = page.locator('[data-slot="tooltip-content"]').first()
     await expect(tooltip).toContainText(/5 suggestions waiting/i)
     await expect(tooltip).toContainText(/another once one is decided/i)
-    await expect(add(page)).toHaveAttribute('data-icon', 'add')
+    await expect(add(page)).toHaveAttribute('data-hidden', 'false')
     await expect(search(page)).toHaveAttribute('data-hidden', 'false')
     await expect(page.getByTestId('pin-prompt')).toHaveCount(0)
   })
@@ -393,7 +435,7 @@ test.describe('an admin is never limited (scenario 15)', () => {
     await openMap(page)
     await expect(add(page)).toHaveAttribute('aria-disabled', 'false')
     await add(page).click()
-    await expect(add(page)).toHaveAttribute('data-icon', 'cancel')
+    await expect(back(page)).toBeVisible()
   })
 
   test('an admin’s toilet is approved at once, with a toast that says it is on the map', async ({
@@ -403,7 +445,7 @@ test.describe('an admin is never limited (scenario 15)', () => {
     await openMap(page)
     await add(page).click()
     await tapMap(page, 100, 100)
-    await add(page).click()
+    await pinLocation(page).click()
     await page.getByRole('button', { name: 'Add Location' }).click()
     const toast = page.locator('[data-sonner-toast]').first()
     await expect(toast).toContainText(/on the map/i, { timeout: 15_000 })
@@ -418,7 +460,7 @@ test.describe('signed out (scenario 9)', () => {
     await add(page).click()
     const prompt = page.getByTestId('sign-in-prompt')
     await expect(prompt).toContainText(/sign in to add a toilet/i)
-    await expect(add(page)).toHaveAttribute('data-icon', 'add')
+    await expect(add(page)).toHaveAttribute('data-hidden', 'false')
     await expect(search(page)).toHaveAttribute('data-hidden', 'false')
     // At the top, under the search bar, with a countdown (FR-004a, FR-004b).
     const box = (await prompt.boundingBox())!
@@ -460,7 +502,7 @@ test.describe('from the Unpinned Location dialog (US2 scenarios 9 and 16)', () =
     await logUnpinned(page)
     await expect(page).toHaveURL(/#\/map/)
     await page.waitForFunction(() => window.__poopal?.map() != null)
-    await expect(add(page)).toHaveAttribute('data-icon', 'cancel')
+    await expect(back(page)).toBeVisible()
     await expect(page.getByTestId('pin-prompt')).toBeVisible()
     await expect(search(page)).toHaveAttribute('data-hidden', 'true')
   })
@@ -476,7 +518,7 @@ test.describe('from the Unpinned Location dialog (US2 scenarios 9 and 16)', () =
     await expect(page.locator('[data-slot="tooltip-content"]').first()).toContainText(
       /5 suggestions waiting/i,
     )
-    await expect(add(page)).toHaveAttribute('data-icon', 'add')
+    await expect(add(page)).toHaveAttribute('data-hidden', 'false')
     await expect(page.getByTestId('pin-prompt')).toHaveCount(0)
   })
 })

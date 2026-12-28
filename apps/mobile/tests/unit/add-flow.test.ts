@@ -85,26 +85,64 @@ describe('pinning (scenario 2)', () => {
   })
 })
 
-describe('the button, as the flow sees it (scenarios 1 and 2)', () => {
-  test('shows toilet-plus when idle, an X while pinning, and a checkmark once a pin exists', () => {
-    const flow = useAddFlow()
-    expect(flow.icon).toBe('add')
-    flow.start()
-    expect(flow.icon).toBe('cancel')
-    flow.placePin(spot)
-    expect(flow.icon).toBe('confirm')
-  })
-
-  test('tapping it acts as start, cancel, or confirm, depending on where the flow is', () => {
+describe('the steps of pinning (scenarios 1 to 4, 16; FR-040 to FR-042)', () => {
+  test('the add button only starts the flow; it is hidden with the other controls until the flow ends', () => {
     const flow = useAddFlow()
     flow.press()
     expect(flow.state).toBe('pinning')
     flow.press()
-    expect(flow.state).toBe('idle')
-    flow.press()
+    expect(flow.state).toBe('pinning')
+  })
+
+  test('the prompt shows until the user first touches the map, and stays away for the rest of the flow', () => {
+    const flow = useAddFlow()
+    flow.start()
+    expect(flow.prompt).toBe('Tap the map to pin a location')
+    flow.touchMap()
+    expect(flow.prompt).toBe('')
     flow.placePin(spot)
-    flow.press()
-    expect(flow.state).toBe('form')
+    expect(flow.prompt).toBe('')
+  })
+
+  test('the prompt comes back the next time the flow starts', () => {
+    const flow = useAddFlow()
+    flow.start()
+    flow.touchMap()
+    flow.cancel()
+    flow.start()
+    expect(flow.prompt).toBe('Tap the map to pin a location')
+  })
+
+  test('touching the map when the flow is not running changes nothing', () => {
+    const flow = useAddFlow()
+    flow.touchMap()
+    flow.start()
+    expect(flow.prompt).toBe('Tap the map to pin a location')
+  })
+
+  test('Pin Location is offered once a pin exists, and stays while the pin moves', () => {
+    const flow = useAddFlow()
+    flow.start()
+    expect(flow.offersPinLocation).toBe(false)
+    flow.placePin(spot)
+    expect(flow.offersPinLocation).toBe(true)
+    flow.placePin(elsewhere)
+    expect(flow.offersPinLocation).toBe(true)
+    flow.confirmPin()
+    expect(flow.offersPinLocation).toBe(false)
+    flow.backToPin()
+    expect(flow.offersPinLocation).toBe(true)
+  })
+
+  test('Back is offered for the whole flow, and goes away when it ends', () => {
+    const flow = useAddFlow()
+    expect(flow.offersBack).toBe(false)
+    flow.start()
+    expect(flow.offersBack).toBe(true)
+    flow.placePin(spot)
+    expect(flow.offersBack).toBe(true)
+    flow.cancel()
+    expect(flow.offersBack).toBe(false)
   })
 })
 

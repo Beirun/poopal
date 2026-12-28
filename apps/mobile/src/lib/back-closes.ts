@@ -35,6 +35,9 @@ export function useBackCloses(
 
   function onPop() {
     if (!token) return
+    // A step above this one went away (another drawer over it closed), so this one is still open.
+    const state = win.history.state as Record<string, unknown> | null
+    if (state?.[KEY] === token) return
     token = 0
     win.removeEventListener('popstate', onPop)
     // Back already took the step off. A cancelled close leaves the drawer open, so it needs a new one.

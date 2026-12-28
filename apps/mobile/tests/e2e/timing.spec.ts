@@ -64,7 +64,7 @@ test('a suggestion goes from the add button to saved in under 2 minutes (SC-006)
   await page.getByTestId('add-button').click()
   const box = (await page.locator('canvas').first().boundingBox())!
   await page.mouse.click(box.x + box.width / 2 + 80, box.y + box.height / 2 - 80)
-  await page.getByTestId('add-button').click()
+  await page.getByTestId('pin-location').click()
   await page.getByLabel('Nearby').fill('By the timing test fountain')
   await page.getByRole('button', { name: 'Add Location' }).click()
   await expect(page.locator('[data-sonner-toast]').first()).toContainText(
