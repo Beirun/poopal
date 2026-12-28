@@ -56,7 +56,7 @@ afterEach(() => {
   setClock(null)
 })
 
-describe('the count card and the history follow the period (scenario 2)', () => {
+describe('the period buttons sit inside the card and change only the count (scenario 2, FR-008)', () => {
   const entries = [
     { when: local(2026, 12, 24, 8) },
     { when: local(2026, 12, 24, 13) },
@@ -73,12 +73,12 @@ describe('the count card and the history follow the period (scenario 2)', () => 
     ['This week', 3],
     ['This month', 5],
     ['This year', 7],
-  ])('%s shows %i entries, and the history lists the same ones', async (label, expected) => {
+  ])('%s counts %i entries, and the history keeps all the latest ones', async (label, expected) => {
     await seed(entries)
     const wrapper = await mountDashboard()
     await choose(wrapper, label)
     expect(count(wrapper)).toBe(expected)
-    expect(rows(wrapper)).toHaveLength(expected)
+    expect(rows(wrapper)).toHaveLength(entries.length)
   })
 
   test('starts on Today', async () => {
@@ -86,9 +86,38 @@ describe('the count card and the history follow the period (scenario 2)', () => 
     const wrapper = await mountDashboard()
     expect(count(wrapper)).toBe(2)
   })
+
+  test('the buttons are inside the card, and Log new entry comes right after it (FR-005, FR-007)', async () => {
+    await seed(entries)
+    const wrapper = await mountDashboard()
+    const card = wrapper.get('[data-testid="summary-card"]')
+    expect(card.find('[role="group"][aria-label="Period"]').exists()).toBe(true)
+    const order = Array.from((wrapper.element as HTMLElement).children)
+      .map((el) => el.getAttribute('data-testid') ?? el.tagName.toLowerCase())
+      .filter((id) => ['summary-card', 'log-new-entry', 'history'].includes(id))
+    expect(order).toEqual(['summary-card', 'log-new-entry', 'history'])
+  })
 })
 
-describe('a specific range (scenario 3)', () => {
+/**
+ * Taps two days on the range calendar, by their day number in the month on show. A real tap moves the pointer
+ * onto the day before the click, which the calendar uses to mark the range, so the test does the same.
+ */
+async function pickRange(wrapper: ReturnType<typeof mount>, first: number, second: number) {
+  const day = (n: number) =>
+    wrapper
+      .findAll('[data-slot="range-calendar-trigger"]')
+      .find((b) => b.text() === String(n) && !b.attributes('data-outside-view'))!
+  for (const n of [first, second]) {
+    await day(n).trigger('mouseenter')
+    await day(n).trigger('click')
+  }
+  await flushPromises()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  await flushPromises()
+}
+
+describe('a specific range on a range calendar (scenario 3, FR-008)', () => {
   test('counts the start day and the end day, and nothing outside them', async () => {
     await seed([
       { when: local(2026, 12, 9, 23) },
@@ -98,24 +127,31 @@ describe('a specific range (scenario 3)', () => {
     ])
     const wrapper = await mountDashboard()
     await choose(wrapper, 'Specific range')
-    await wrapper.get('input[name="from"]').setValue('2026-12-10')
-    await wrapper.get('input[name="to"]').setValue('2026-12-12')
-    await flushPromises()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    await flushPromises()
+    expect(wrapper.find('[data-slot="range-calendar"]').exists()).toBe(true)
+    await pickRange(wrapper, 10, 12)
     expect(count(wrapper)).toBe(2)
-    expect(rows(wrapper)).toHaveLength(2)
+    expect(rows(wrapper)).toHaveLength(4)
   })
 
-  test('an end date before the start date asks for a valid range and leaves the card alone', async () => {
+  test('tapping the later day first still makes a valid range', async () => {
+    await seed([{ when: local(2026, 12, 11) }, { when: local(2026, 12, 24, 8) }])
+    const wrapper = await mountDashboard()
+    await choose(wrapper, 'Specific range')
+    await pickRange(wrapper, 12, 10)
+    expect(count(wrapper)).toBe(1)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  test('only a start day leaves the card as it was', async () => {
     await seed([{ when: local(2026, 12, 24, 8) }, { when: local(2026, 12, 11) }])
     const wrapper = await mountDashboard()
     expect(count(wrapper)).toBe(1)
     await choose(wrapper, 'Specific range')
-    await wrapper.get('input[name="from"]').setValue('2026-12-12')
-    await wrapper.get('input[name="to"]').setValue('2026-12-10')
+    const days = wrapper.findAll('[data-slot="range-calendar-trigger"]')
+    await days
+      .find((b) => b.text() === '10' && !b.attributes('data-outside-view'))!
+      .trigger('click')
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toMatch(/end date is before the start date/i)
     expect(count(wrapper)).toBe(1)
   })
 })
@@ -181,15 +217,14 @@ describe('the calendar and the chart sit under the history and agree with it (US
     expect(at('chart-title')).toBeGreaterThan(at('calendar-title'))
   })
 
-  test('the calendar marks the same days as the history lists', async () => {
+  test('the calendar marks the same days the card counts for the month (SC-010)', async () => {
     await seed(entries)
     const wrapper = await mountDashboard()
     await choose(wrapper, 'This month')
-    const historyDays = rows(wrapper).length
     const marked = wrapper.findAll('[data-testid="poop-icon"]')
     // December 2026 has entries on three days, one of which holds two.
     expect(marked.length).toBe(3)
-    expect(historyDays).toBe(4)
+    expect(count(wrapper)).toBe(4)
     const badges = wrapper.findAll('[data-testid="day-badge"]').map((b) => b.text())
     expect(badges).toEqual(['2'])
   })

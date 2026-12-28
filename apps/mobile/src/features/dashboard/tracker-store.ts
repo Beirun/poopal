@@ -4,6 +4,7 @@ import { useSessionStore } from '@/features/auth/session'
 import { clock } from '@/lib/clock-instance'
 import { openLocalDb } from '@/lib/local-db'
 import {
+  countEntries,
   deleteEntry,
   insertEntry,
   listEntries,
@@ -18,13 +19,22 @@ const RANGE_MESSAGES = {
   incomplete: '',
 } as const
 
-/** The tracker Dashboard's state: which period, and the entries inside it. */
+/** The history shows this many of the latest entries; more open the full history drawer (FR-009, FR-009b). */
+export const HISTORY_SIZE = 10
+
+/** The tracker Dashboard's state: the period and its count, and the latest entries. */
 export const useTrackerStore = defineStore('tracker', () => {
   const session = useSessionStore()
   const key = ref<PeriodInput['key']>('today')
   const from = ref('')
   const to = ref('')
-  const entries = ref<LocalEntry[]>([])
+  /** The latest entries for the history, whatever the period (FR-009). One more than shown, to know if there are more. */
+  const latest = ref<LocalEntry[]>([])
+  /** Every entry, for the full history drawer. Loaded only while it is open (FR-009b). */
+  const allEntries = ref<LocalEntry[]>([])
+  const fullHistoryOpen = ref(false)
+  /** The count of entries inside the period, for the card (FR-007, FR-008). */
+  const periodCount = ref(0)
   const loading = ref(false)
 
   const weekStartsOn = localeFirstDay(
@@ -41,12 +51,14 @@ export const useTrackerStore = defineStore('tracker', () => {
       ? 'Specific range'
       : (PRESETS.find((p) => p.key === key.value)?.label ?? ''),
   )
-  /** The card and the history come from the same list, so they cannot disagree. */
-  const count = computed(() => entries.value.length)
+  const count = computed(() => periodCount.value)
+  const entries = computed(() => latest.value.slice(0, HISTORY_SIZE))
+  /** More entries than the history shows, so it ends with View More (FR-009b). */
+  const hasMore = computed(() => latest.value.length > HISTORY_SIZE)
   const owner = computed(() => session.user?.id ?? null)
 
-  // The calendar and the chart read their own ranges, so they keep working when the period is Today.
-  // They read the same entries as the history, so the three always agree (SC-010).
+  // The calendar and the chart read their own ranges, so they keep working when the period is Today. They read
+  // the same entries as the card and the history, so they always agree (SC-010).
   const calendarMonth = ref(monthRange(clock().now()))
   const chartView = ref<ChartView>('week')
   const calendarEntries = ref<LocalEntry[]>([])
@@ -61,8 +73,11 @@ export const useTrackerStore = defineStore('tracker', () => {
     try {
       const db = await openLocalDb()
       const current = period.value
-      // A range that is not valid leaves the card and the history as they were.
-      if (current.ok) entries.value = await listEntries(db, { owner: owner.value, period: current })
+      // A range that is not finished leaves the card as it was. The history never follows the period.
+      if (current.ok)
+        periodCount.value = await countEntries(db, { owner: owner.value, period: current })
+      latest.value = await listEntries(db, { owner: owner.value }, { limit: HISTORY_SIZE + 1 })
+      if (fullHistoryOpen.value) allEntries.value = await listEntries(db, { owner: owner.value })
       calendarEntries.value = await listEntries(db, {
         owner: owner.value,
         period: calendarMonth.value,
@@ -103,6 +118,13 @@ export const useTrackerStore = defineStore('tracker', () => {
     await refresh()
   }
 
+  /** Opens or closes the full history drawer, loading every entry while it is open (FR-009b). */
+  async function setFullHistory(open: boolean) {
+    fullHistoryOpen.value = open
+    if (open) await refresh()
+    else allEntries.value = []
+  }
+
   async function remove(id: string) {
     await deleteEntry(await openLocalDb(), id, owner.value)
     await refresh()
@@ -113,6 +135,10 @@ export const useTrackerStore = defineStore('tracker', () => {
     from,
     to,
     entries,
+    hasMore,
+    allEntries,
+    fullHistoryOpen,
+    setFullHistory,
     count,
     label,
     loading,

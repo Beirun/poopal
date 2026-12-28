@@ -32,7 +32,9 @@ async function open(page: Page, entries: Seed[]) {
 const count = (page: Page) => page.getByTestId('count')
 const rows = (page: Page) => page.getByTestId('history-row')
 
-test('each period shows its count, and the history lists the same entries', async ({ page }) => {
+test('each period changes the count, and the history keeps the latest entries (FR-008, FR-009)', async ({
+  page,
+}) => {
   await open(page, ENTRIES)
   const expected: [string, number][] = [
     ['Today', 2],
@@ -43,19 +45,26 @@ test('each period shows its count, and the history lists the same entries', asyn
   for (const [label, n] of expected) {
     await page.getByRole('button', { name: label, exact: true }).click()
     await expect(count(page)).toHaveText(String(n))
-    await expect(rows(page)).toHaveCount(n)
+    await expect(rows(page)).toHaveCount(ENTRIES.length)
   }
 })
 
-test('a specific range includes its first and last day', async ({ page }) => {
+test('a specific range on the range calendar includes its first and last day (FR-008)', async ({
+  page,
+}) => {
   await open(page, ENTRIES)
   await page.getByRole('button', { name: 'Specific range' }).click()
-  await page.getByLabel('From', { exact: true }).fill('2026-12-01')
-  await page.getByLabel('To', { exact: true }).fill('2026-12-12')
+  const calendar = page.locator('[data-slot="range-calendar"]')
+  await expect(calendar).toBeVisible()
+  const day = (n: number) =>
+    calendar.locator('[data-slot="range-calendar-trigger"]:not([data-outside-view])', {
+      hasText: new RegExp(`^${n}$`),
+    })
+  // Tapped in reverse order, the calendar still makes 1 to 12 December.
+  await day(12).click()
+  await day(1).click()
   await expect(count(page)).toHaveText('2')
-  await page.getByLabel('To', { exact: true }).fill('2026-11-01')
-  await expect(page.getByRole('alert')).toContainText('end date is before the start date')
-  await expect(count(page)).toHaveText('2')
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
 test('entries survive a reload, and the screen keeps working with no network', async ({
@@ -72,12 +81,120 @@ test('entries survive a reload, and the screen keeps working with no network', a
   await expect(count(page)).toHaveText('5')
   await rows(page).first().getByRole('button', { name: 'Delete entry' }).click()
   await expect(count(page)).toHaveText('4')
-  await expect(rows(page)).toHaveCount(4)
+  // The history is not filtered by the period (FR-009), so it keeps every other entry.
+  await expect(rows(page)).toHaveCount(ENTRIES.length - 1)
 })
 
 test('an empty history points to Log new entry', async ({ page }) => {
   await open(page, [])
   await expect(count(page)).toHaveText('0')
-  await expect(page.getByText('No entries in this period yet')).toContainText('Log new entry')
+  await expect(page.getByText('No entries yet')).toContainText('Log new entry')
   await expect(page.getByRole('button', { name: 'Log new entry' })).toBeVisible()
+})
+
+// The history, its 5-row height, View More, and the full history drawer (FR-009 to FR-009d, US1 scenarios 8 to
+// 13). Fourteen entries on seven days, newest on 24 December.
+const MANY: Seed[] = [24, 24, 23, 22, 22, 21, 20, 19, 18, 17, 10, 10, 3, 1].map((day, i) => ({
+  when: manila(
+    `2026-12-${String(day).padStart(2, '0')}T${String(8 + (i % 10)).padStart(2, '0')}:00:00`,
+  ),
+  place: { kind: 'home' as const },
+}))
+
+test.describe('the history and the full history drawer', () => {
+  test('the history is 5 rows tall and scrolls, holds the 10 latest, and ends with View More', async ({
+    page,
+  }) => {
+    await open(page, MANY)
+    const list = page.getByTestId('history-list')
+    await expect(rows(page)).toHaveCount(10)
+    const rowHeight = (await rows(page).first().boundingBox())!.height
+    const box = (await list.boundingBox())!
+    expect(Math.abs(box.height - rowHeight * 5)).toBeLessThan(rowHeight / 2)
+    expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    // Scrolling the list to its end shows View More, and the page itself stays where it was.
+    const before = await page.evaluate(() => window.scrollY)
+    await list.evaluate((el) => (el.scrollTop = el.scrollHeight))
+    const more = page.getByRole('button', { name: 'View More' })
+    await expect(more).toBeInViewport()
+    expect(await page.evaluate(() => window.scrollY)).toBe(before)
+  })
+
+  test('with 10 entries or fewer there is no View More', async ({ page }) => {
+    await open(page, MANY.slice(0, 10))
+    await expect(rows(page)).toHaveCount(10)
+    await expect(page.getByRole('button', { name: 'View More' })).toHaveCount(0)
+  })
+
+  test('View More opens a full-screen drawer of every entry, by day, with the day pinned on top', async ({
+    page,
+  }) => {
+    await open(page, MANY)
+    await page.getByRole('button', { name: 'View More' }).click()
+    const drawer = page.getByTestId('full-history')
+    await expect(drawer).toBeVisible()
+    expect((await drawer.boundingBox())!.height).toBeGreaterThan(700)
+    await expect(drawer.getByTestId('full-history-row')).toHaveCount(MANY.length)
+    const labels = drawer.getByTestId('day-label')
+    await expect(labels.first()).toHaveText('Today')
+    await expect(labels.nth(1)).toHaveText('Yesterday')
+    await expect(labels.nth(2)).toHaveText('Tuesday, December 22')
+    // Scrolled into an earlier day, its label is pinned at the top of the list.
+    const scroller = drawer.getByTestId('full-history-scroll')
+    await scroller.evaluate((el) => {
+      const label = el.querySelector<HTMLElement>('[data-day="2026-12-10"]')!
+      el.scrollTop += label.getBoundingClientRect().top - el.getBoundingClientRect().top + 4
+    })
+    await expect(drawer.getByTestId('jump-to')).toHaveText(/Thursday, December 10/)
+  })
+
+  test('the pinned label opens a jump to menu, and its shortcuts and calendar scroll the list', async ({
+    page,
+  }) => {
+    await open(page, MANY)
+    await page.getByRole('button', { name: 'View More' }).click()
+    const drawer = page.getByTestId('full-history')
+    const jump = drawer.getByTestId('jump-to')
+    const pinned = () => jump.textContent()
+
+    await jump.click()
+    const menu = page.getByTestId('jump-menu')
+    await expect(menu.getByText('Jump to', { exact: true })).toBeVisible()
+    await expect(menu.getByText('Jump to a date')).toBeVisible()
+    // Today is highlighted, and later days cannot be picked.
+    await expect(menu.locator('[data-today]')).toHaveText('24')
+    await expect(menu.locator('[data-disabled]', { hasText: /^31$/ }).first()).toBeVisible()
+
+    // Last week: 17 December has an entry.
+    await menu.getByRole('button', { name: 'Last week' }).click()
+    await expect(menu).toHaveCount(0)
+    await expect.poll(pinned).toMatch(/Thursday, December 17/)
+
+    // First entry: 1 December, the oldest.
+    await jump.click()
+    await page.getByTestId('jump-menu').getByRole('button', { name: 'First entry' }).click()
+    await expect.poll(pinned).toMatch(/Tuesday, December 1/)
+
+    // A day with no entries lands on the nearest earlier day that has some: 15 December goes to 10.
+    await jump.click()
+    await page
+      .getByTestId('jump-menu')
+      .locator('[data-slot="calendar-cell-trigger"]:not([data-outside-view])', { hasText: /^15$/ })
+      .click()
+    await expect.poll(pinned).toMatch(/Thursday, December 10/)
+  })
+
+  test('deleting in the drawer removes the entry from both lists', async ({ page }) => {
+    await open(page, MANY)
+    await page.getByRole('button', { name: 'View More' }).click()
+    const drawer = page.getByTestId('full-history')
+    await drawer
+      .getByTestId('full-history-row')
+      .first()
+      .getByRole('button', { name: 'Delete entry' })
+      .click()
+    await expect(drawer.getByTestId('full-history-row')).toHaveCount(MANY.length - 1)
+    await page.keyboard.press('Escape')
+    await expect(count(page)).toHaveText('1')
+  })
 })
