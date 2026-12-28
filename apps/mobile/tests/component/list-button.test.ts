@@ -26,6 +26,9 @@ const listItem = (n: number, status = 'approved') => ({
   status,
   lat: 14.6,
   lng: 121,
+  voteCount: 0,
+  myVote: null,
+  isOwn: false,
 })
 const mounted: ReturnType<typeof mount>[] = []
 const one = (selector: string) => document.body.querySelector<HTMLElement>(selector)

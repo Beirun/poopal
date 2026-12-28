@@ -6,7 +6,7 @@ Phase 1 output for [plan.md](./plan.md). It covers the shared PostgreSQL databas
 
 ```text
 user ──< poop_entry >── toilet_location ──< photo
- │                          ▲
+ │                          ▲   └──< location_vote >── user
  ├──< activity_record       └── submitted_by / decided_by (user, nullable)
  └──< session, account, verification   (managed by Better Auth)
 ```
@@ -15,6 +15,7 @@ user ──< poop_entry >── toilet_location ──< photo
 - A poop entry points to at most one toilet location. Home and Unpinned Location entries point to none.
 - A toilet location has at most 5 photos and records who suggested it and who decided it.
 - "Entered here" figures are derived from poop entries, so there is no table for them.
+- A toilet location has at most one vote per regular user, and its vote count is the sum of them.
 
 ## PostgreSQL (shared data)
 
@@ -64,6 +65,22 @@ Indexes: a spatial index on `geom` for approved rows, `(status, created_at)` for
 - `approved` and `disapproved` are final in this version (spec assumption).
 - A decision applies only to a row that is still `pending`. The update checks the status inside the same statement, so the second of two concurrent admin decisions affects no row and the API answers `already_decided` (FR-057).
 - Creating a `pending` row runs under the per-user advisory lock and counts that user's pending rows first. Five or more means the API answers `suggestion_limit_reached` (FR-038).
+
+### location_vote
+
+One regular user's vote on one suggestion (FR-052a to FR-052d).
+
+| Field | Meaning and rules |
+|-------|-------------------|
+| location_id | The location voted on. Deleted with the location. |
+| user_id | The voter. Deleted with the user, which takes the vote off every count (FR-075). |
+| value | `1` for an upvote, `-1` for a downvote. Taking a vote back deletes the row. |
+| updated_at | When the vote was last set or switched. |
+
+The primary key is `(location_id, user_id)`, so a user has at most one vote per location, and an index on `user_id` serves account deletion. A vote count is the sum of `value` for a location, zero when it has none.
+
+- A vote is written only while the location is `pending`, never by an admin, and never by the location's own submitter. The API locks the location row first, the same row an admin's decision updates, so a vote and a decision cannot cross, and no vote lands after the decision (FR-052b).
+- After the decision the rows stay, so the count stays as it was when the location was decided.
 
 ### photo
 
@@ -130,6 +147,7 @@ Periods with no data return zero values, not gaps (spec scenario for admin analy
 - At most 5 photos per location, 5 MB each, in JPEG, PNG, or WebP.
 - A regular user has at most 5 pending locations. Admins have no limit and their locations are approved on creation (FR-038, FR-046).
 - Only an admin may decide a location, and only while it is pending (FR-053 to FR-057).
+- Only a regular user may vote, once per location, only while it is pending, and never on their own suggestion (FR-052a to FR-052d).
 - Passwords, reset links, and sessions follow Better Auth's rules, with a 1-hour reset link lifetime (FR-073).
 
 ## SQLite (on device)

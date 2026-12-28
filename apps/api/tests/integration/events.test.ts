@@ -136,6 +136,34 @@ describe('the event stream', () => {
     await Promise.all(Object.values(streams).map((s) => s.close()))
   })
 
+  test('an event for everyone signed in reaches regular users and admins, and not signed-out streams', async () => {
+    const admin = await signUp(app)
+    await sql`update "user" set role = 'admin' where id = ${admin.user!.id}`
+    const regular = await signUp(app)
+    const streams = {
+      admin: await open(admin.token),
+      regular: await open(regular.token),
+      signedOut: await open(),
+    }
+    await Promise.all(Object.values(streams).map((s) => s.waitFor('ready')))
+    await publishEvent(sql, {
+      type: 'location.voted',
+      data: { id: 'l1', voteCount: 3 },
+      to: { signedIn: true },
+    })
+    expect((await streams.admin.waitFor('location.voted'))?.data).toEqual({
+      id: 'l1',
+      voteCount: 3,
+    })
+    expect((await streams.regular.waitFor('location.voted'))?.data).toEqual({
+      id: 'l1',
+      voteCount: 3,
+    })
+    await sleep(150)
+    expect(streams.signedOut.types()).not.toContain('location.voted')
+    await Promise.all(Object.values(streams).map((s) => s.close()))
+  })
+
   test('an idle stream gets a ping (the interval is short in tests)', async () => {
     const stream = await open()
     expect(await stream.waitFor('ping', 1500)).toBeDefined()

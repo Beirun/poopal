@@ -10,6 +10,7 @@ const ADMIN = 'admin@poopal.test'
 /** Seeded suggestions: the first belongs to `user@`, the second to `user2@`. */
 const MINE_PENDING = { id: '00000000-0000-4000-8000-000000000201', text: 'Binondo Church Side' }
 const THEIRS_PENDING = 'Divisoria Market Restroom A'
+const THEIRS_PENDING_ID = '00000000-0000-4000-8000-000000000211'
 const LONG_APPROVED = 'Lucky Chinatown Mall, 3rd Floor, Binondo, Manila'
 
 test.beforeEach(async ({ request }) => {
@@ -81,7 +82,7 @@ test.describe('the button and the drawer (scenario 1)', () => {
 })
 
 test.describe('who sees what (scenarios 2, 3, and 9)', () => {
-  test('a signed-in user sees every approved location and their own suggestions, nobody else’s', async ({
+  test('a signed-in user sees every approved location and every suggestion waiting for review', async ({
     page,
   }) => {
     await signIn(page, USER)
@@ -90,8 +91,20 @@ test.describe('who sees what (scenarios 2, 3, and 9)', () => {
     await expect(rowFor(page, 'Plaza Lawton')).toHaveCount(1)
     await expect(rowFor(page, MINE_PENDING.text)).toContainText('Pending')
     await expect(rowFor(page, 'Fort Santiago')).toContainText('Pending')
-    await expect(rowFor(page, THEIRS_PENDING)).toHaveCount(0)
-    await expect(rows(page)).toHaveCount(8 + 2)
+    // Someone else's pending suggestion is listed too, so it can be voted on (FR-049).
+    await expect(rowFor(page, THEIRS_PENDING)).toContainText('Pending')
+    await expect(rows(page)).toHaveCount(8 + 7)
+  })
+
+  test('someone else’s suggestion drops out of the list once it is disapproved', async ({
+    page,
+  }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    await expect(rowFor(page, THEIRS_PENDING)).toHaveCount(1)
+    await decide(page, THEIRS_PENDING_ID, 'disapproved')
+    await expect(rowFor(page, THEIRS_PENDING)).toHaveCount(0, { timeout: 2000 })
   })
 
   test('each row reads icon, then text, then a status label', async ({ page }) => {
@@ -371,5 +384,95 @@ test.describe('the back button', () => {
     await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0)
     await page.goBack()
     await expect(page).toHaveURL(/#\/dashboard/)
+  })
+})
+
+/** A second, separate browser window for another person. */
+async function secondWindow(page: Page) {
+  const context = await page
+    .context()
+    .browser()!
+    .newContext({
+      baseURL: 'http://localhost:1420',
+      viewport: { width: 360, height: 740 },
+      isMobile: true,
+      hasTouch: true,
+    })
+  return { context, page: await context.newPage() }
+}
+
+test.describe('votes (scenarios 10 to 14)', () => {
+  test('an upvote counts at once, and another person’s open list shows it within two seconds', async ({
+    page,
+  }) => {
+    const other = await secondWindow(page)
+    await signIn(other.page, ADMIN)
+    await openMap(other.page)
+    await openList(other.page)
+    await expect(rowFor(other.page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('0')
+
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    const row = rowFor(page, THEIRS_PENDING)
+    await expect(row.getByTestId('vote-count')).toHaveText('0')
+    await row.getByTestId('upvote').click()
+    await expect(row.getByTestId('vote-count')).toHaveText('1')
+    await expect(row.getByTestId('upvote')).toHaveAttribute('aria-pressed', 'true')
+    await expect(rowFor(other.page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('1', {
+      timeout: 2000,
+    })
+
+    // Tapping it again takes the vote back, and a downvote switches it.
+    await row.getByTestId('upvote').click()
+    await expect(row.getByTestId('vote-count')).toHaveText('0')
+    await row.getByTestId('downvote').click()
+    await expect(row.getByTestId('vote-count')).toHaveText('-1')
+    await expect(rowFor(other.page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('-1', {
+      timeout: 2000,
+    })
+    await other.context.close()
+  })
+
+  test('a vote survives closing and opening the list again', async ({ page }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    await rowFor(page, THEIRS_PENDING).getByTestId('upvote').click()
+    await expect(rowFor(page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('1')
+    await page.keyboard.press('Escape')
+    await openList(page)
+    await expect(rowFor(page, THEIRS_PENDING).getByTestId('upvote')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  test('the user’s own suggestion and approved toilets have their vote buttons off', async ({
+    page,
+  }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    await expect(rowFor(page, MINE_PENDING.text).getByTestId('upvote')).toBeDisabled()
+    await expect(rowFor(page, 'Plaza Lawton').getByTestId('downvote')).toBeDisabled()
+  })
+
+  test('a signed-out visitor sees no vote buttons', async ({ page }) => {
+    await page.goto('/#/map')
+    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
+    await openList(page)
+    await expect(page.getByTestId('upvote')).toHaveCount(0)
+  })
+
+  test('the vote buttons fit a 360 pixel row with the text and status', async ({ page }) => {
+    await signIn(page, USER)
+    await openMap(page)
+    await openList(page)
+    const row = rowFor(page, THEIRS_PENDING)
+    const box = (await row.boundingBox())!
+    const down = (await row.getByTestId('downvote').boundingBox())!
+    expect(down.x + down.width).toBeLessThanOrEqual(box.x + box.width)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   })
 })

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LOCATION_STATUSES } from '../enums'
+import { LOCATION_STATUSES, VOTES } from '../enums'
 import { LIMITS } from '../limits'
 
 export const LatSchema = z.number().min(-90).max(90)
@@ -31,14 +31,34 @@ export type NearbyPoint = z.infer<typeof NearbyPointSchema>
 
 export const LocationStatusSchema = z.enum(LOCATION_STATUSES)
 
+/** The viewer's own vote on a location: up, down, or none yet. */
+export const MyVoteSchema = z.enum(['up', 'down']).nullable()
+export type MyVote = z.infer<typeof MyVoteSchema>
+
+/**
+ * A row of the list drawer. `voteCount` is upvotes minus downvotes (data-model.md location_vote),
+ * `myVote` is the viewer's own, and `isOwn` says the viewer suggested it, so they cannot vote on it.
+ */
 export const ListItemSchema = z.object({
   id: z.uuid(),
   addressText: z.string(),
   status: LocationStatusSchema,
   lat: LatSchema,
   lng: LngSchema,
+  voteCount: z.number().int(),
+  myVote: MyVoteSchema,
+  isOwn: z.boolean(),
 })
 export type ListItem = z.infer<typeof ListItemSchema>
+
+/** PUT /v1/locations/{id}/vote (FR-052a). */
+export const VoteRequestSchema = z.object({ vote: z.enum(VOTES) })
+export const VoteResultSchema = z.object({
+  id: z.uuid(),
+  voteCount: z.number().int(),
+  myVote: MyVoteSchema,
+})
+export type VoteResult = z.infer<typeof VoteResultSchema>
 
 export const PhotoSchema = z.object({ id: z.uuid(), url: z.url() })
 

@@ -8,6 +8,10 @@ export type PlaceKind = (typeof PLACE_KINDS)[number]
 export const LOCATION_STATUSES = ['pending', 'approved', 'disapproved'] as const
 export type LocationStatus = (typeof LOCATION_STATUSES)[number]
 
+/** A vote as it is sent: `none` takes the user's vote back (FR-052a). */
+export const VOTES = ['up', 'down', 'none'] as const
+export type VoteChoice = (typeof VOTES)[number]
+
 export const DECISIONS = ['approve', 'disapprove'] as const
 export type Decision = (typeof DECISIONS)[number]
 

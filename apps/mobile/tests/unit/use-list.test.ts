@@ -6,18 +6,27 @@ import { ApiError, NetworkError } from '../../src/lib/api-client'
 import {
   notifyListChanged,
   notifyLocationsChanged,
+  notifyVoteCount,
   resetLocationsSignal,
 } from '../../src/lib/locations-signal'
 import { setServices } from '../../src/lib/services'
 import { useLocationsList } from '../../src/features/map/use-list'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
-const item = (n: number, status: ListItem['status'] = 'approved'): ListItem => ({
+const item = (
+  n: number,
+  status: ListItem['status'] = 'approved',
+  over: Partial<ListItem> = {},
+): ListItem => ({
   id: id(n),
   addressText: `Toilet ${n}`,
   status,
   lat: 14.6,
   lng: 121,
+  voteCount: 0,
+  myVote: null,
+  isOwn: false,
+  ...over,
 })
 const details = (n: number, status: LocationDetails['status'] = 'approved'): LocationDetails => ({
   id: id(n),
@@ -41,7 +50,11 @@ const scopes: ReturnType<typeof effectScope>[] = []
 /** The list on a fake server. `pages` are handed out in order; the last one repeats. */
 function setup(
   pages: Page[],
-  options: { detail?: (n: string) => unknown; failList?: () => boolean } = {},
+  options: {
+    detail?: (n: string) => unknown
+    failList?: () => boolean
+    put?: (path: string, body: unknown) => Promise<unknown>
+  } = {},
 ) {
   let served = 0
   const get = vi.fn(async (path: string) => {
@@ -53,11 +66,12 @@ function setup(
     if (options.detail) return options.detail(last)
     return details(Number(last.slice(-12)))
   })
-  setServices({ api: { get } } as never)
+  const put = vi.fn(options.put ?? (async () => ({})))
+  setServices({ api: { get, put } } as never)
   const scope = effectScope()
   scopes.push(scope)
   const list = scope.run(() => useLocationsList())!
-  return { list, get }
+  return { list, get, put }
 }
 
 beforeEach(() => resetLocationsSignal())
@@ -322,5 +336,86 @@ describe('staying current while open (scenario 7; T121)', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(list.items.value).toHaveLength(1)
     expect(list.status.value).toBe('ready')
+  })
+})
+
+describe('voting (scenarios 10, 11, and 14; FR-052a)', () => {
+  const pendingRow = (over: Partial<ListItem> = {}) => item(1, 'pending', over)
+
+  test('a vote shows on the row at once, then takes the server’s count', async () => {
+    let answer!: (value: unknown) => void
+    const { list, put } = setup([{ items: [pendingRow({ voteCount: 2 })], nextCursor: null }], {
+      put: () => new Promise((resolve) => (answer = resolve)),
+    })
+    await list.open()
+    const sent = list.vote(id(1), 'up')
+    expect(list.items.value[0]).toMatchObject({ voteCount: 3, myVote: 'up' })
+    expect(put).toHaveBeenCalledWith(`/v1/locations/${id(1)}/vote`, { vote: 'up' })
+    answer({ id: id(1), voteCount: 5, myVote: 'up' })
+    await sent
+    expect(list.items.value[0]).toMatchObject({ voteCount: 5, myVote: 'up' })
+    expect(list.voteError.value).toBe(false)
+  })
+
+  test('tapping the chosen button again sends none and takes the vote off the row', async () => {
+    const { list, put } = setup(
+      [{ items: [pendingRow({ voteCount: 1, myVote: 'up' })], nextCursor: null }],
+      { put: async () => ({ id: id(1), voteCount: 0, myVote: null }) },
+    )
+    await list.open()
+    await list.vote(id(1), 'none')
+    expect(put).toHaveBeenCalledWith(`/v1/locations/${id(1)}/vote`, { vote: 'none' })
+    expect(list.items.value[0]).toMatchObject({ voteCount: 0, myVote: null })
+  })
+
+  test('a vote that cannot be sent goes back to what it was, and says so', async () => {
+    const { list } = setup([{ items: [pendingRow({ voteCount: 2 })], nextCursor: null }], {
+      put: async () => {
+        throw new NetworkError()
+      },
+    })
+    await list.open()
+    await list.vote(id(1), 'down')
+    expect(list.items.value[0]).toMatchObject({ voteCount: 2, myVote: null })
+    expect(list.voteError.value).toBe(true)
+    list.dismissVoteError()
+    expect(list.voteError.value).toBe(false)
+  })
+
+  test('a vote on a suggestion that was just decided is undone, and the list is read again', async () => {
+    const { list, get } = setup(
+      [
+        { items: [pendingRow({ voteCount: 2 })], nextCursor: null },
+        { items: [item(1, 'approved', { voteCount: 2 })], nextCursor: null },
+      ],
+      {
+        put: async () => {
+          throw new ApiError('already_decided', 409, 'Decided')
+        },
+      },
+    )
+    await list.open()
+    await list.vote(id(1), 'up')
+    await vi.waitFor(() => expect(list.items.value[0]?.status).toBe('approved'))
+    expect(list.items.value[0]).toMatchObject({ voteCount: 2, myVote: null })
+    expect(get).toHaveBeenCalledTimes(2)
+  })
+
+  test('another person’s vote changes the count and leaves this user’s own vote alone', async () => {
+    const { list } = setup([
+      { items: [pendingRow({ voteCount: 1, myVote: 'up' }), item(2)], nextCursor: null },
+    ])
+    await list.open()
+    notifyVoteCount(id(1), 4)
+    await nextTick()
+    expect(list.items.value[0]).toMatchObject({ voteCount: 4, myVote: 'up' })
+    expect(list.items.value[1]).toMatchObject({ voteCount: 0 })
+  })
+
+  test('a vote on a row that is not in the list sends nothing', async () => {
+    const { list, put } = setup([{ items: [pendingRow()], nextCursor: null }])
+    await list.open()
+    await list.vote(id(9), 'up')
+    expect(put).not.toHaveBeenCalled()
   })
 })

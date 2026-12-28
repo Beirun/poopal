@@ -50,6 +50,9 @@ describe('icon buttons have a name', () => {
       id: '00000000-0000-4000-8000-000000000001',
       addressText: 'A',
       status: 'pending' as const,
+      voteCount: 0,
+      myVote: null,
+      isOwn: false,
       lat: 1,
       lng: 1,
     }
@@ -81,6 +84,9 @@ describe('icon buttons have a name', () => {
       id: '00000000-0000-4000-8000-000000000001',
       addressText: 'City Mall',
       status: 'pending' as const,
+      voteCount: 0,
+      myVote: null,
+      isOwn: false,
       lat: 1,
       lng: 1,
     }

@@ -41,6 +41,16 @@ describe('POST /dev/reset-suggestions', () => {
     expect(seeded[0]?.n).toBe(SEED_PENDING.length)
   })
 
+  test('takes back the votes tests cast on the seeded suggestions (FR-052a)', async () => {
+    const { user } = await signUp(app)
+    const target = SEED_PENDING[0]!.id
+    await sql`insert into location_vote (location_id, user_id, value) values (${target}, ${user!.id}, 1)`
+    expect((await reset()).status).toBe(200)
+    const left =
+      await sql`select count(*)::int as n from location_vote where location_id in ${sql(SEED_PENDING.map((p) => p.id))}`
+    expect(left[0]?.n).toBe(0)
+  })
+
   test('leaves approved seed toilets and entries alone', async () => {
     const approvedBefore =
       await sql`select count(*)::int as n from toilet_location where status = 'approved' and id::text like '00000000-0000-4000-8000-0000000001%'`

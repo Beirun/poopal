@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import type { ListItem, LocationDetails } from '@poopal/shared'
-import { ArrowLeft, Check, Toilet, X } from '@lucide/vue'
+import type { ListItem, LocationDetails, VoteChoice } from '@poopal/shared'
+import { ArrowBigDown, ArrowBigUp, ArrowLeft, Check, Toilet, X } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
+import TimedBanner from '@/components/TimedBanner.vue'
 import { Badge } from '@/components/ui/badge'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import ListDetailsView from './ListDetailsView.vue'
 import { statusBadge } from './list-labels'
 import type { ListDetailsProblem, ListStatus } from './use-list'
+import { canVote, nextVote } from './votes'
 
 const props = defineProps<{
   open: boolean
@@ -23,6 +25,10 @@ const props = defineProps<{
   isAdmin?: boolean
   /** The row whose decision is being sent, so its buttons are off. */
   deciding?: string | null
+  /** Someone is signed in: rows show their vote count, and a regular user gets vote buttons (FR-050). */
+  signedIn?: boolean
+  /** The last vote could not be saved (FR-052d). */
+  voteError?: boolean
 }>()
 const emit = defineEmits<{
   'update:open': [open: boolean]
@@ -31,7 +37,16 @@ const emit = defineEmits<{
   retry: []
   loadMore: []
   review: [id: string, action: 'approve' | 'disapprove']
+  vote: [id: string, choice: VoteChoice]
+  dismissVoteError: []
 }>()
+
+const viewer = computed(() => ({
+  signedIn: props.signedIn === true,
+  admin: props.isAdmin === true,
+}))
+const tapVote = (item: ListItem, tapped: 'up' | 'down') =>
+  emit('vote', item.id, nextVote(item.myVote, tapped))
 
 const scroller = ref<HTMLElement | null>(null)
 let savedTop = 0
@@ -68,7 +83,19 @@ const selectedTitle = computed(
     <DrawerContent
       class="data-[swipe-direction=down]:mt-0 data-[swipe-direction=down]:h-dvh data-[swipe-direction=down]:max-h-none data-[swipe-direction=down]:rounded-none"
     >
-      <div class="flex h-full min-h-0 flex-col pt-safe pb-safe">
+      <div class="relative flex h-full min-h-0 flex-col pt-safe pb-safe">
+        <!-- A banner inside the drawer, since the drawer covers the map's own banners (FR-004a). -->
+        <div
+          class="pointer-events-none absolute inset-x-4 top-[calc(4.5rem+var(--safe-top))] z-10 *:pointer-events-auto"
+        >
+          <TimedBanner
+            data-testid="vote-error"
+            :open="voteError === true"
+            @close="emit('dismissVoteError')"
+          >
+            Couldn't save your vote. You may be offline.
+          </TimedBanner>
+        </div>
         <!-- No X button (FR-004c): the drawer closes with a swipe down, the back button, or Escape. -->
         <header class="flex min-h-17 items-center gap-2 px-4 py-3">
           <button
@@ -87,7 +114,7 @@ const selectedTitle = computed(
             <DrawerDescription class="sr-only">{{
               selectedId
                 ? 'Everything known about this toilet'
-                : 'Approved toilets and your own suggestions'
+                : 'Approved toilets and suggestions waiting for review'
             }}</DrawerDescription>
           </div>
         </header>
@@ -128,7 +155,7 @@ const selectedTitle = computed(
               role="status"
               class="px-4 py-3 text-sm text-muted-foreground"
             >
-              No locations to show yet. Approved toilets and your own suggestions appear here.
+              No locations to show yet. Approved toilets and suggestions appear here.
             </p>
 
             <ul v-if="items.length" class="divide-y">
@@ -144,17 +171,32 @@ const selectedTitle = computed(
                     data-testid="row-open"
                     :aria-label="`${item.addressText}, ${statusBadge(item.status).label}`"
                     class="touch-target flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left"
+                    :class="signedIn || isAdmin ? '' : 'pr-4'"
                     @click="emit('select', item.id)"
                   >
                     <Toilet class="size-5 shrink-0" aria-hidden="true" />
                     <span data-testid="row-text" class="min-w-0 flex-1 truncate text-sm">{{
                       item.addressText
                     }}</span>
+                    <!-- The status is part of the row's tap area, so a tap on it opens the details too. -->
+                    <Badge
+                      v-if="!(isAdmin && item.status === 'pending')"
+                      data-testid="row-status"
+                      :variant="statusBadge(item.status).variant"
+                      class="shrink-0"
+                      >{{ statusBadge(item.status).label }}</Badge
+                    >
                   </button>
                   <div
                     v-if="isAdmin && item.status === 'pending'"
-                    class="flex shrink-0 gap-2 py-2 pr-4 pl-3"
+                    class="flex shrink-0 items-center gap-2 py-2 pr-4 pl-3"
                   >
+                    <span
+                      data-testid="vote-count"
+                      :aria-label="`${item.voteCount} votes`"
+                      class="min-w-6 text-center text-sm tabular-nums text-muted-foreground"
+                      >{{ item.voteCount }}</span
+                    >
                     <button
                       type="button"
                       data-testid="approve-button"
@@ -176,13 +218,53 @@ const selectedTitle = computed(
                       <X class="size-5" aria-hidden="true" />
                     </button>
                   </div>
-                  <div v-else class="flex shrink-0 py-3 pr-4 pl-3">
-                    <Badge
-                      data-testid="row-status"
-                      :variant="statusBadge(item.status).variant"
-                      class="shrink-0"
-                      >{{ statusBadge(item.status).label }}</Badge
+                  <div
+                    v-else-if="signedIn || isAdmin"
+                    class="flex shrink-0 items-center py-2 pl-2"
+                    :class="isAdmin ? 'pr-4' : 'pr-2'"
+                  >
+                    <!-- The count, then an upvote and a downvote button, as the request put it (FR-050).
+                         Admins see the count only (FR-052c), and signed-out visitors neither. -->
+                    <span
+                      v-if="signedIn || isAdmin"
+                      data-testid="vote-count"
+                      :aria-label="`${item.voteCount} votes`"
+                      class="min-w-6 text-center text-sm tabular-nums"
+                      :class="isAdmin ? 'text-muted-foreground' : ''"
+                      >{{ item.voteCount }}</span
                     >
+                    <template v-if="signedIn && !isAdmin">
+                      <button
+                        type="button"
+                        data-testid="upvote"
+                        :aria-label="`Upvote ${item.addressText}`"
+                        :aria-pressed="item.myVote === 'up' ? 'true' : 'false'"
+                        :disabled="!canVote(item, viewer)"
+                        class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
+                        @click="tapVote(item, 'up')"
+                      >
+                        <ArrowBigUp
+                          class="size-5"
+                          :class="item.myVote === 'up' ? 'fill-current' : ''"
+                          aria-hidden="true"
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="downvote"
+                        :aria-label="`Downvote ${item.addressText}`"
+                        :aria-pressed="item.myVote === 'down' ? 'true' : 'false'"
+                        :disabled="!canVote(item, viewer)"
+                        class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
+                        @click="tapVote(item, 'down')"
+                      >
+                        <ArrowBigDown
+                          class="size-5"
+                          :class="item.myVote === 'down' ? 'fill-current' : ''"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </template>
                   </div>
                 </div>
               </li>

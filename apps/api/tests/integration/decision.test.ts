@@ -188,7 +188,7 @@ describe('only a pending suggestion changes (scenario 11)', () => {
 })
 
 describe('what is announced, and to whom', () => {
-  test('approval tells admins and the submitter it was decided, everyone that it is on the map, and the submitter their new count', async () => {
+  test('approval tells signed-in viewers it was decided, everyone that it is on the map, and the submitter their new count', async () => {
     const maker = await signUp(app)
     const bystander = await signUp(app)
     const boss = await admin()
@@ -202,7 +202,8 @@ describe('what is announced, and to whom', () => {
     await decide(id, 'approve', boss.token)
     await settle()
 
-    for (const l of [forMaker, forAdmin])
+    // Every signed-in list shows pending suggestions, so every signed-in viewer hears the decision.
+    for (const l of [forMaker, forAdmin, forBystander])
       expect(l.of('location.decided')[0]?.data).toMatchObject({ id, status: 'approved' })
     for (const l of [signedOut, forMaker, forBystander, forAdmin])
       expect(l.of('location.approved')[0]?.data).toMatchObject({
@@ -214,7 +215,6 @@ describe('what is announced, and to whom', () => {
     expect(forMaker.of('quota.changed')[0]?.data).toEqual({ pending: 0, limit: 5 })
     // Private events stay private.
     expect(signedOut.of('location.decided')).toHaveLength(0)
-    expect(forBystander.of('location.decided')).toHaveLength(0)
     expect(forBystander.of('quota.changed')).toHaveLength(0)
     expect(forAdmin.of('quota.changed')).toHaveLength(0)
     for (const l of [signedOut, forMaker, forBystander, forAdmin]) l.stop()

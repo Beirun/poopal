@@ -4,6 +4,7 @@ import {
   type LocationDetails,
   type LocationStatus,
   type MapPoint,
+  type MyVote,
   type NearbyPoint,
   type Role,
 } from '@poopal/shared'
@@ -117,8 +118,8 @@ type DetailsRow = {
 }
 
 /**
- * Everything the details drawer shows. A location that is pending or disapproved is visible only to the
- * person who suggested it and to admins. `viewer` is null for a signed-out caller. Admins have no personal
+ * Everything the details drawer shows. A pending location is visible to every signed-in user, and a
+ * disapproved one only to the person who suggested it and to admins. `viewer` is null for a signed-out caller. Admins have no personal
  * tracking, so `viewerHasEntered` is never true for them (FR-035).
  */
 export async function locationDetails(
@@ -142,9 +143,12 @@ export async function locationDetails(
   `)) as unknown as DetailsRow[]
   const row = rows[0]
   if (!row) return null
+  // Any signed-in user may open a pending suggestion, since they can vote on it (FR-049). A disapproved
+  // one stays with its submitter and admins.
   const visible =
     row.status === 'approved' ||
     viewer?.role === 'admin' ||
+    (viewer !== null && row.status === 'pending') ||
     (viewer !== null && row.submitted_by === viewer.id)
   if (!visible) return null
 
@@ -238,11 +242,19 @@ type ListRow = {
   lng: number
   rank: number
   created: string
+  vote_count: number
+  my_vote: number | null
+  is_own: boolean
 }
 
+/** The stored vote (1 or -1) as the app shows it. */
+export const voteName = (value: number | null | undefined): MyVote =>
+  value === 1 ? 'up' : value === -1 ? 'down' : null
+
 /**
- * What the list drawer shows (FR-049). Signed out: approved only. A regular user: approved plus their own
- * in any status. An admin: everything, pending first. Newest first inside each group, and the cursor is a
+ * What the list drawer shows (FR-049). Signed out: approved only. A regular user: approved, every pending
+ * suggestion (so they can vote on it), and their own disapproved ones. An admin: everything, pending first.
+ * Each row carries its vote count, the viewer's own vote, and whether the viewer suggested it. Newest first inside each group, and the cursor is a
  * position, not an offset, so rows added while the user pages do not repeat or hide a row.
  */
 export async function listLocations(
@@ -258,16 +270,21 @@ export async function listLocations(
           or (created_at = ${page.cursor.createdAt}::timestamptz and id < ${page.cursor.id}::uuid)))`
     : sql``
   const rows = (await db.execute(sql`
-    select id, address_text, status, lat, lng, rank, created_at::text as created
+    select visible.id, address_text, status, lat, lng, rank, created_at::text as created, is_own,
+           coalesce((select sum(v.value) from location_vote v where v.location_id = visible.id), 0)::int
+             as vote_count,
+           (select v.value from location_vote v
+             where v.location_id = visible.id and v.user_id = ${viewerId}::text) as my_vote
     from (
       select l.id, l.address_text, l.status, l.created_at,
              ST_Y(l.geom::geometry) as lat,
              ST_X(l.geom::geometry) as lng,
-             case when ${isAdmin}::boolean and l.status = 'pending' then 0 else 1 end as rank
+             case when ${isAdmin}::boolean and l.status = 'pending' then 0 else 1 end as rank,
+             (${viewerId}::text is not null and l.submitted_by is not distinct from ${viewerId}::text) as is_own
       from toilet_location l
       where l.status = 'approved'
          or ${isAdmin}::boolean
-         or (${viewerId}::text is not null and l.submitted_by = ${viewerId}::text)
+         or (${viewerId}::text is not null and (l.status = 'pending' or l.submitted_by = ${viewerId}::text))
     ) visible
     ${after}
     order by rank, created_at desc, id desc
@@ -283,6 +300,9 @@ export async function listLocations(
       status: row.status,
       lat: Number(row.lat),
       lng: Number(row.lng),
+      voteCount: Number(row.vote_count),
+      myVote: voteName(row.my_vote === null ? null : Number(row.my_vote)),
+      isOwn: row.is_own === true,
     })),
     nextCursor:
       rows.length > page.limit && last

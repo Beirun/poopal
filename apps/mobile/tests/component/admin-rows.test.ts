@@ -10,11 +10,19 @@ const find = (selector: string) =>
 const one = (selector: string) => document.body.querySelector<HTMLElement>(selector)
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const votes = { voteCount: 2, myVote: null, isOwn: false }
 const items: ListItem[] = [
-  { id: id(1), addressText: 'Waiting one', status: 'pending', lat: 1, lng: 1 },
-  { id: id(2), addressText: 'Already approved', status: 'approved', lat: 1, lng: 1 },
-  { id: id(3), addressText: 'Already disapproved', status: 'disapproved', lat: 1, lng: 1 },
-  { id: id(4), addressText: 'Waiting two', status: 'pending', lat: 1, lng: 1 },
+  { id: id(1), addressText: 'Waiting one', status: 'pending', lat: 1, lng: 1, ...votes },
+  { id: id(2), addressText: 'Already approved', status: 'approved', lat: 1, lng: 1, ...votes },
+  {
+    id: id(3),
+    addressText: 'Already disapproved',
+    status: 'disapproved',
+    lat: 1,
+    lng: 1,
+    ...votes,
+  },
+  { id: id(4), addressText: 'Waiting two', status: 'pending', lat: 1, lng: 1, ...votes },
 ]
 
 async function open(props: Record<string, unknown> = {}) {
@@ -141,5 +149,20 @@ describe('everyone else (scenario 3)', () => {
     expect(find('[data-testid="disapprove-button"]')).toHaveLength(0)
     // A person's own pending suggestion shows a label instead.
     expect(row(1).querySelector('[data-testid="row-status"]')!.textContent).toBe('Pending')
+  })
+})
+
+describe('votes in an admin’s list (FR-052c)', () => {
+  test('every row shows its vote count, and no vote buttons', async () => {
+    await open()
+    expect(find('[data-testid="vote-count"]').map((c) => c.text())).toEqual(['2', '2', '2', '2'])
+    expect(find('[data-testid="upvote"]')).toHaveLength(0)
+    expect(find('[data-testid="downvote"]')).toHaveLength(0)
+  })
+
+  test('the count sits beside the check and X on a pending row', async () => {
+    await open()
+    expect(row(1).querySelector('[data-testid="vote-count"]')).not.toBeNull()
+    expect(approve(1)).not.toBeNull()
   })
 })

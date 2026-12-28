@@ -11,11 +11,20 @@ export type EventType =
   | 'location.approved'
   | 'location.submitted'
   | 'location.decided'
+  | 'location.voted'
   | 'quota.changed'
   | 'entries.changed'
 
-/** Who may receive an event. Events never carry personal details, only ids, statuses, and counts. */
-export type Recipients = { public?: boolean; admins?: boolean; userIds?: string[] }
+/**
+ * Who may receive an event: everyone, every signed-in account (admins included), admins, or named users.
+ * Events never carry personal details, only ids, statuses, and counts.
+ */
+export type Recipients = {
+  public?: boolean
+  signedIn?: boolean
+  admins?: boolean
+  userIds?: string[]
+}
 
 export type RealtimeEvent = { type: EventType; data: unknown; to: Recipients }
 
@@ -55,6 +64,7 @@ export interface Hub {
 
 const wants = (subscriber: Subscriber, to: Recipients) =>
   to.public === true ||
+  (to.signedIn === true && subscriber.userId !== undefined) ||
   (to.admins === true && subscriber.isAdmin) ||
   (subscriber.userId !== undefined && (to.userIds?.includes(subscriber.userId) ?? false))
 

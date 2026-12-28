@@ -169,11 +169,12 @@ async function announce(
     await publishEvent(tx, { type: 'location.approved', data: point, to: { public: true } })
     return
   }
-  // Admins see the new suggestion in their review list, and so does the person who made it.
+  // Every signed-in list shows suggestions waiting for review, so every signed-in viewer hears of it
+  // (FR-049). Signed-out lists show approved toilets only.
   await publishEvent(tx, {
     type: 'location.submitted',
     data: { ...point, status: 'pending' },
-    to: { admins: true, userIds: [userId] },
+    to: { signedIn: true },
   })
   await publishEvent(tx, {
     type: 'quota.changed',

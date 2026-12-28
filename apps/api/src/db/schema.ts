@@ -142,3 +142,27 @@ export const activityRecord = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] }), index('activity_record_day_idx').on(t.day)],
 )
+
+/**
+ * data-model.md location_vote: one regular user's upvote (1) or downvote (-1) on one suggestion. The
+ * primary key keeps it to one vote per user per location (FR-052a). Votes go with the account and with the
+ * location.
+ */
+export const locationVote = pgTable(
+  'location_vote',
+  {
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => toiletLocation.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    value: smallint('value').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.locationId, t.userId] }),
+    check('location_vote_value_check', sql`${t.value} in (-1, 1)`),
+    index('location_vote_user_idx').on(t.userId),
+  ],
+)
