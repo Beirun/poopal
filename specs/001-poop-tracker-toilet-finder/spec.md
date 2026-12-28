@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries); 2026-12-25 (one command starts the whole development stack, the app included); 2026-12-26 (map interactions, control placement and colors, search zoom, and the Settings sign-in buttons; then banners at the top that close by themselves)
+**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries); 2026-12-25 (one command starts the whole development stack, the app included); 2026-12-26 (map interactions, control placement and colors, search zoom, and the Settings sign-in buttons; then banners at the top that close by themselves); 2026-12-28 (the Dashboard card, history, full history drawer, and range calendar)
 
 **Status**: Draft
 
@@ -22,6 +22,8 @@
 
 **Update 6**: "modify the spec to move the banners in the ui from the bottom to the top" and "also, dont make the banners permanent. make them disappear for about 5 seconds. add a progressbar countdown to the banner"
 
+**Update 7**: "modify the history in the dashboard to have a preferred height of 5 entries. make the history scrollable after 5 entries 2. move the log new entry button below the count card. 3. move the today, this week, this month, this year, specific range button to be inside the card itself. dont include the history for their filters, make the history not part of the filtering. 4. limit the history to be 10 entries only, and add a "View More" button at the last entry(the eleventh). this will open a drawer from the bottom that covers the whole screen showing the list of entries of the user. include a jump to date button in the drawer. see latest video recording for reference. 5. for the specific date range button, use the range calendar component of shadcn-vue." The reference recording shows a chat-style list grouped by day, where each day starts with a centered date pill ("Today", "Wednesday, December 23") that has a small down arrow; the pill of the day being read stays pinned at the top while scrolling.
+
 ## Clarifications
 
 ### Session 2026-12-23
@@ -36,21 +38,25 @@
 
 ### User Story 1 - Log poops and see how many I have had (Priority: P1)
 
-A person opens the app on their phone and lands on the Dashboard. They tap the Log new entry button to record a poop (User Story 2 covers choosing where), then see a summary card with how many times they have pooped in a chosen period, and a history list of their entries. This works without an account. (Admin accounts see a different Dashboard, described in User Story 8.)
+A person opens the app on their phone and lands on the Dashboard. They see a summary card with how many times they have pooped in a chosen period, with the period buttons inside the card, then the Log new entry button to record a poop (User Story 2 covers choosing where), then a history of their latest entries. This works without an account. (Admin accounts see a different Dashboard, described in User Story 8.)
 
 **Why this priority**: Tracking is the core of the product and the only part that needs no account, no network, and no other users. On its own it is a usable app.
 
-**Independent Test**: Install the app fresh, log three entries, switch the date range through each option, and check the count and history match. Close and reopen the app and confirm the entries are still there.
+**Independent Test**: Install the app fresh, log three entries, switch the date range through each option, and check the count changes while the history keeps showing the latest entries. Log more than ten entries and open View More. Close and reopen the app and confirm the entries are still there.
 
 **Acceptance Scenarios**:
 
 1. **Given** a user on the Dashboard, **When** they tap Log new entry, choose a place, and tap Save entry, **Then** a new entry with the current date and time appears at the top of the history and the count on the summary card goes up by one.
-2. **Given** entries exist across several days, **When** the user picks "Today", "This week", "This month", or "This year", **Then** the card shows only the number of entries inside that period, and the history shows the same entries.
-3. **Given** the user picks "Specific date range", **When** they choose a start date and an end date, **Then** the card and history cover only entries from the start date through the end date, both days included.
+2. **Given** entries exist across several days, **When** the user picks "Today", "This week", "This month", or "This year" inside the card, **Then** the card shows only the number of entries inside that period, and the history is unchanged: it always shows the latest entries, whatever the period.
+3. **Given** the user picks "Specific range" inside the card, **When** they choose a start date and an end date on a range calendar (one calendar where the first tap sets the start, the second sets the end, and the days between are highlighted), **Then** the card counts only entries from the start date through the end date, both days included. The history is unchanged.
 4. **Given** a user who is not signed in, **When** they log entries and close the app, **Then** the entries are still there on the next launch, with no network connection needed.
 5. **Given** a user who has never logged anything, **When** they open the Dashboard, **Then** the card shows zero and the history shows an empty message that points to the Log new entry button.
-6. **Given** an entry the user logged by mistake, **When** they delete it from the history, **Then** it disappears and the card count goes down by one.
+6. **Given** an entry the user logged by mistake, **When** they delete it from the history or from the full history drawer, **Then** it disappears from both and the card count goes down by one if it was inside the period.
 7. **Given** entries with different places, **When** the user views the history, **Then** each row shows the date and time and where the entry happened: Home, Unpinned Location, or the name of the pinned toilet location.
+8. **Given** more than 5 entries, **When** the user views the history, **Then** the list is as tall as 5 rows and scrolls inside itself to show the rest, while the page around it stays put.
+9. **Given** more than 10 entries, **When** the user scrolls to the end of the history, **Then** it shows the 10 latest entries and, as the eleventh row, a View More button. With 10 entries or fewer there is no View More button.
+10. **Given** the user taps View More, **When** the drawer opens, **Then** it rises from the bottom, covers the whole screen, and lists all of the user's entries, newest first, grouped by day. Each day starts with a date label ("Today", "Yesterday", or the date such as "Wednesday, December 23"), and the label of the day being read stays pinned at the top while the user scrolls.
+11. **Given** the full history drawer is open, **When** the user taps the jump to date button (the pinned date label, which shows a small down arrow) and picks a date on the calendar it opens, **Then** the list scrolls to that day, or to the nearest earlier day with entries if that day has none.
 
 ---
 
@@ -264,7 +270,8 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - No network for an admin: the analytics and the review list cannot load. The admin sees a clear message and a retry action, and no decision is applied.
 - Location permission is denied: the map opens on a default area and the user can still search and browse.
 - A pin lands on or beside an existing location: the existing location is shown and the user may still add the new one.
-- A user selects a specific date range where the end date is before the start date: the app asks for a valid range and does not change the card.
+- A user picks a specific range by tapping a later date first and an earlier one second: the range calendar takes the earlier date as the start, so the range is always valid. Picking only a start date leaves the card unchanged until an end date is picked.
+- The full history drawer is opened while the user has entries on hundreds of days: the list still scrolls smoothly and jump to date lands on the chosen day.
 - A user selects a date range that includes future dates: the future part simply holds no entries.
 - Day boundaries: entries and activity belong to the day in the device's local time zone for tracking, and to one fixed time zone for admin analytics so that every admin sees the same numbers.
 - A very large photo or too many photos are chosen: the user is told about the limit and can pick again, and the rest of the form stays filled.
@@ -301,11 +308,14 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 
 **Dashboard for regular and signed-out users: tracking**
 
-- **FR-005**: The Dashboard MUST show a Log new entry button. Saving an entry through it MUST store the current date and time and the chosen place.
-- **FR-006**: Users MUST be able to delete an entry from their history.
-- **FR-007**: The Dashboard MUST show a card with the number of entries inside the selected period.
-- **FR-008**: The period MUST be selectable as This year, This month, This week, Today, or a custom start and end date.
-- **FR-009**: The Dashboard MUST show a history list of entries in the selected period, newest first, below the card. Each row MUST show the date and time and the place: Home, Unpinned Location, or the name of the pinned toilet location.
+- **FR-005**: The Dashboard MUST show a Log new entry button directly below the summary card. Saving an entry through it MUST store the current date and time and the chosen place.
+- **FR-006**: Users MUST be able to delete an entry from the history and from the full history drawer.
+- **FR-007**: The Dashboard MUST show a card, first on the screen, with the number of entries inside the selected period.
+- **FR-008**: The period MUST be selectable inside the card as Today, This week, This month, This year, or Specific range. The period MUST change only the card's count. Specific range MUST use a range calendar: one month view where the first tap sets the start date, the second sets the end date, and the days between are highlighted.
+- **FR-009**: The Dashboard MUST show a history of the user's 10 latest entries, newest first, below the Log new entry button, whatever period the card shows. Each row MUST show the date and time and the place: Home, Unpinned Location, or the name of the pinned toilet location.
+- **FR-009a**: The history MUST be as tall as 5 rows. With more than 5 rows it MUST scroll inside itself, and with fewer it MUST be only as tall as its rows.
+- **FR-009b**: When the user has more than 10 entries, the history MUST end with a View More button as its eleventh row. Tapping it MUST open a drawer from the bottom covering the whole screen that lists all of the user's entries, newest first, grouped by day, with the same row content and delete action as the history.
+- **FR-009c**: In the full history drawer, each day MUST start with a date label: "Today", "Yesterday", or the weekday and date. The label of the day at the top of the list MUST stay pinned while scrolling, and MUST work as a jump to date button: tapping it opens a calendar, and picking a date scrolls the list to that day, or to the nearest earlier day with entries.
 - **FR-010**: The Dashboard MUST show a calendar below the history. A day with at least one entry MUST show a poop icon, and a day with more than one entry MUST also show a badge with the count.
 - **FR-011**: Users MUST be able to move the calendar between months.
 - **FR-012**: The Dashboard MUST show a line chart below the calendar with days on the horizontal axis and the number of poops per day on the vertical axis.
@@ -435,7 +445,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - **SC-007**: When an admin decides a suggestion, the new status shows on the submitter's open list, and an approved toilet shows on other users' maps, within 2 seconds.
 - **SC-008**: The map keeps at least 30 frames per second while panning and zooming with 5,000 saved locations in the loaded area, and shows markers within 1 second of becoming visible.
 - **SC-009**: Every screen is fully usable on a 360 pixel wide phone display without sideways scrolling.
-- **SC-010**: The calendar and chart match the history exactly for the same period, with zero mismatched counts.
+- **SC-010**: The calendar and chart match the user's entries exactly for the same days, with zero mismatched counts.
 - **SC-011**: A developer who has only Docker installed can go from a fresh checkout to the app open in a browser, signed in with a sample account and showing the sample data, in under 10 minutes, not counting the time to download images, by running one command.
 - **SC-012**: An admin can review and decide a pending suggestion in under 30 seconds from opening the locations list, including the confirmation step.
 - **SC-013**: 100% of approvals and disapprovals require a confirmation, and 0 decisions are applied when the dialog is cancelled or its 10 second countdown runs out.
@@ -473,7 +483,7 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 - The Add button in the Unpinned Location dialog leads to the sign-in prompt for signed-out users, since adding a location needs an account.
 - When an account is deleted, its entries stop counting toward any toilet's "entered here" number, and the analytics count only accounts that still exist. Admin accounts are removed by the project team, not in the app.
 - A location added after an Unpinned Location entry stays pending until an admin approves it, so it cannot be linked to the earlier entry.
-- The history list follows the same period as the summary card.
+- The history list is not filtered by the summary card's period. It always shows the latest entries (Update 7).
 - The tracking chart shows one point per day for each period. A yearly chart therefore has a point for each day of the year.
 - Weeks start on the first day used by the device's locale. Days in tracking views follow the device's local time zone.
 - Anything that changes shared data (suggesting a location, deciding a suggestion) needs a signed-in user. Reading approved shared data does not.
