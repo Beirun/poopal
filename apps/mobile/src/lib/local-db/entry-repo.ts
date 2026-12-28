@@ -98,11 +98,17 @@ export async function insertEntry(db: SqlExecutor, input: NewLocalEntry): Promis
   return toEntry(row)
 }
 
-/** Entries that are not deleted, newest first. */
-export async function listEntries(db: SqlExecutor, filter: EntryFilter): Promise<LocalEntry[]> {
+/** Entries that are not deleted, newest first. With `limit`, only that many. */
+export async function listEntries(
+  db: SqlExecutor,
+  filter: EntryFilter,
+  options: { limit?: number } = {},
+): Promise<LocalEntry[]> {
   const { sql, params } = where(filter)
+  const limit =
+    options.limit === undefined ? '' : ` limit ${Math.max(0, Math.floor(options.limit))}`
   const rows = await db.select<Row>(
-    `select ${COLUMNS} from local_entry where ${sql} order by logged_at desc, created_at desc`,
+    `select ${COLUMNS} from local_entry where ${sql} order by logged_at desc, created_at desc${limit}`,
     params,
   )
   return rows.map(toEntry)

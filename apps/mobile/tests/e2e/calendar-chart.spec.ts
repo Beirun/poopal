@@ -100,17 +100,17 @@ test.describe('the chart', () => {
   })
 })
 
-test.describe('the calendar, the chart, and the history agree (SC-010)', () => {
+// The history no longer follows the period (FR-009), so the card's count is what they agree with (SC-010).
+test.describe('the calendar, the chart, and the card agree (SC-010)', () => {
   test('for this month: the same total and the same days', async ({ page }) => {
     await open(page, ENTRIES)
     await page.getByRole('button', { name: 'This month', exact: true }).click()
-    const historyCount = Number(await page.getByTestId('count').innerText())
-    await expect(page.getByTestId('history-row')).toHaveCount(historyCount)
+    const cardCount = Number(await page.getByTestId('count').innerText())
 
     await page.getByRole('button', { name: 'Monthly' }).click()
     await expect.poll(async () => (await points(page)).length).toBe(31)
     const monthTotal = (await points(page)).reduce((sum, p) => sum + p.count, 0)
-    expect(monthTotal).toBe(historyCount)
+    expect(monthTotal).toBe(cardCount)
 
     let calendarTotal = 0
     for (const p of await points(page)) {
@@ -124,16 +124,16 @@ test.describe('the calendar, the chart, and the history agree (SC-010)', () => {
       expect(shown, `calendar for ${p.day}`).toBe(p.count)
       calendarTotal += shown
     }
-    expect(calendarTotal).toBe(historyCount)
+    expect(calendarTotal).toBe(cardCount)
   })
 
   test('for this year: the yearly chart total equals the history count', async ({ page }) => {
     await open(page, ENTRIES)
     await page.getByRole('button', { name: 'This year', exact: true }).click()
-    const historyCount = Number(await page.getByTestId('count').innerText())
+    const cardCount = Number(await page.getByTestId('count').innerText())
     await page.getByRole('button', { name: 'Yearly' }).click()
     await expect.poll(async () => (await points(page)).length).toBe(365)
-    expect((await points(page)).reduce((sum, p) => sum + p.count, 0)).toBe(historyCount)
+    expect((await points(page)).reduce((sum, p) => sum + p.count, 0)).toBe(cardCount)
   })
 
   test('deleting an entry changes all three', async ({ page }) => {

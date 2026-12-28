@@ -81,13 +81,14 @@ test('entries survive a reload, and the screen keeps working with no network', a
   await expect(count(page)).toHaveText('5')
   await rows(page).first().getByRole('button', { name: 'Delete entry' }).click()
   await expect(count(page)).toHaveText('4')
-  await expect(rows(page)).toHaveCount(4)
+  // The history is not filtered by the period (FR-009), so it keeps every other entry.
+  await expect(rows(page)).toHaveCount(ENTRIES.length - 1)
 })
 
 test('an empty history points to Log new entry', async ({ page }) => {
   await open(page, [])
   await expect(count(page)).toHaveText('0')
-  await expect(page.getByText('No entries in this period yet')).toContainText('Log new entry')
+  await expect(page.getByText('No entries yet')).toContainText('Log new entry')
   await expect(page.getByRole('button', { name: 'Log new entry' })).toBeVisible()
 })
 
@@ -111,11 +112,12 @@ test.describe('the history and the full history drawer', () => {
     const box = (await list.boundingBox())!
     expect(Math.abs(box.height - rowHeight * 5)).toBeLessThan(rowHeight / 2)
     expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    // Scrolling the list to its end shows View More, and the page itself stays where it was.
+    const before = await page.evaluate(() => window.scrollY)
+    await list.evaluate((el) => (el.scrollTop = el.scrollHeight))
     const more = page.getByRole('button', { name: 'View More' })
-    await more.scrollIntoViewIfNeeded()
-    await expect(more).toBeVisible()
-    // The page itself does not move while the list scrolls.
-    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    await expect(more).toBeInViewport()
+    expect(await page.evaluate(() => window.scrollY)).toBe(before)
   })
 
   test('with 10 entries or fewer there is no View More', async ({ page }) => {
@@ -139,8 +141,10 @@ test.describe('the history and the full history drawer', () => {
     await expect(labels.nth(2)).toHaveText('Tuesday, December 22')
     // Scrolled into an earlier day, its label is pinned at the top of the list.
     const scroller = drawer.getByTestId('full-history-scroll')
-    await drawer.getByText('Thursday, December 10').scrollIntoViewIfNeeded()
-    await scroller.evaluate((el) => (el.scrollTop += 4))
+    await scroller.evaluate((el) => {
+      const label = el.querySelector<HTMLElement>('[data-day="2026-12-10"]')!
+      el.scrollTop += label.getBoundingClientRect().top - el.getBoundingClientRect().top + 4
+    })
     await expect(drawer.getByTestId('jump-to')).toHaveText(/Thursday, December 10/)
   })
 

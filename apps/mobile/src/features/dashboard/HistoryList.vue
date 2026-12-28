@@ -2,34 +2,37 @@
 import { Trash2 } from '@lucide/vue'
 import { format } from 'date-fns'
 import type { LocalEntry } from '@/lib/local-db/entry-repo'
+import { placeLabel } from './history'
 
-defineProps<{ entries: LocalEntry[] }>()
-const emit = defineEmits<{ delete: [id: string] }>()
-
-/** Home, Unpinned Location, or the toilet's name copied when the entry was saved (FR-009). */
-const placeLabel = (entry: LocalEntry) =>
-  entry.placeKind === 'home'
-    ? 'Home'
-    : entry.placeKind === 'unpinned'
-      ? 'Unpinned Location'
-      : (entry.locationLabel ?? 'Toilet')
+defineProps<{
+  /** The latest entries, newest first. The period does not filter them (FR-009). */
+  entries: LocalEntry[]
+  /** There are more entries than shown, so the list ends with View More (FR-009b). */
+  hasMore: boolean
+}>()
+const emit = defineEmits<{ delete: [id: string]; more: [] }>()
 </script>
 
 <template>
-  <section aria-labelledby="history-title" class="flex flex-col gap-2">
+  <section data-testid="history" aria-labelledby="history-title" class="flex flex-col gap-2">
     <h2 id="history-title" class="text-base font-semibold">History</h2>
     <p
       v-if="entries.length === 0"
       class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
     >
-      No entries in this period yet. Tap Log new entry to add one.
+      No entries yet. Tap Log new entry to add one.
     </p>
-    <ul v-else class="flex flex-col divide-y rounded-xl border">
+    <!-- As tall as 5 rows; the rest scrolls inside the list, not the page (FR-009a). Each row is 3.75rem. -->
+    <ul
+      v-else
+      data-testid="history-list"
+      class="flex max-h-[18.75rem] flex-col divide-y overflow-y-auto overscroll-contain rounded-xl border"
+    >
       <li
         v-for="entry in entries"
         :key="entry.id"
         data-testid="history-row"
-        class="flex items-center gap-3 p-3"
+        class="flex h-15 shrink-0 items-center gap-3 px-3"
       >
         <div class="min-w-0 flex-1">
           <p class="truncate text-sm font-medium">{{ placeLabel(entry) }}</p>
@@ -44,6 +47,15 @@ const placeLabel = (entry: LocalEntry) =>
           @click="emit('delete', entry.id)"
         >
           <Trash2 class="size-4" aria-hidden="true" />
+        </button>
+      </li>
+      <li v-if="hasMore" class="flex h-15 shrink-0 items-center justify-center px-3">
+        <button
+          type="button"
+          class="touch-target w-full rounded-full text-sm font-medium"
+          @click="emit('more')"
+        >
+          View More
         </button>
       </li>
     </ul>

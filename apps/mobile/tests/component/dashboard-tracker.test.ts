@@ -92,21 +92,26 @@ describe('the period buttons sit inside the card and change only the count (scen
     const wrapper = await mountDashboard()
     const card = wrapper.get('[data-testid="summary-card"]')
     expect(card.find('[role="group"][aria-label="Period"]').exists()).toBe(true)
-    const order = Array.from(wrapper.element.children)
+    const order = Array.from((wrapper.element as HTMLElement).children)
       .map((el) => el.getAttribute('data-testid') ?? el.tagName.toLowerCase())
       .filter((id) => ['summary-card', 'log-new-entry', 'history'].includes(id))
     expect(order).toEqual(['summary-card', 'log-new-entry', 'history'])
   })
 })
 
-/** Taps two days on the range calendar, by their day number in the month on show. */
+/**
+ * Taps two days on the range calendar, by their day number in the month on show. A real tap moves the pointer
+ * onto the day before the click, which the calendar uses to mark the range, so the test does the same.
+ */
 async function pickRange(wrapper: ReturnType<typeof mount>, first: number, second: number) {
   const day = (n: number) =>
     wrapper
       .findAll('[data-slot="range-calendar-trigger"]')
       .find((b) => b.text() === String(n) && !b.attributes('data-outside-view'))!
-  await day(first).trigger('click')
-  await day(second).trigger('click')
+  for (const n of [first, second]) {
+    await day(n).trigger('mouseenter')
+    await day(n).trigger('click')
+  }
   await flushPromises()
   await new Promise((resolve) => setTimeout(resolve, 0))
   await flushPromises()
@@ -212,15 +217,14 @@ describe('the calendar and the chart sit under the history and agree with it (US
     expect(at('chart-title')).toBeGreaterThan(at('calendar-title'))
   })
 
-  test('the calendar marks the same days as the history lists', async () => {
+  test('the calendar marks the same days the card counts for the month (SC-010)', async () => {
     await seed(entries)
     const wrapper = await mountDashboard()
     await choose(wrapper, 'This month')
-    const historyDays = rows(wrapper).length
     const marked = wrapper.findAll('[data-testid="poop-icon"]')
     // December 2026 has entries on three days, one of which holds two.
     expect(marked.length).toBe(3)
-    expect(historyDays).toBe(4)
+    expect(count(wrapper)).toBe(4)
     const badges = wrapper.findAll('[data-testid="day-badge"]').map((b) => b.text())
     expect(badges).toEqual(['2'])
   })
