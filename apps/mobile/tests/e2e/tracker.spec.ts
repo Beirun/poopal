@@ -38,9 +38,9 @@ test('each period changes the count, and the history keeps the latest entries (F
   await open(page, ENTRIES)
   const expected: [string, number][] = [
     ['Today', 2],
-    ['This week', 3],
-    ['This month', 5],
-    ['This year', 7],
+    ['Week', 3],
+    ['Month', 5],
+    ['Year', 7],
   ]
   for (const [label, n] of expected) {
     await page.getByRole('button', { name: label, exact: true }).click()
@@ -49,22 +49,65 @@ test('each period changes the count, and the history keeps the latest entries (F
   }
 })
 
-test('a specific range on the range calendar includes its first and last day (FR-008)', async ({
+test('Range opens a floating range calendar that applies the range and closes (FR-008a, FR-008b)', async ({
   page,
 }) => {
   await open(page, ENTRIES)
-  await page.getByRole('button', { name: 'Specific range' }).click()
+  const range = page.getByRole('button', { name: 'Range', exact: true })
+  await range.click()
   const calendar = page.locator('[data-slot="range-calendar"]')
   await expect(calendar).toBeVisible()
+  // It floats below the bar, over the content, not inside the card.
+  const card = page.getByTestId('summary-card')
+  expect(await card.locator('[data-slot="range-calendar"]').count()).toBe(0)
+  const bar = (await page.getByRole('group', { name: 'Period' }).boundingBox())!
+  const box = (await calendar.boundingBox())!
+  expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1)
+  expect(
+    await calendar.evaluate(
+      (el) => getComputedStyle(el.closest('[data-testid="range-popover"]')!).position,
+    ),
+  ).toMatch(/fixed|absolute/)
   const day = (n: number) =>
     calendar.locator('[data-slot="range-calendar-trigger"]:not([data-outside-view])', {
       hasText: new RegExp(`^${n}$`),
     })
-  // Tapped in reverse order, the calendar still makes 1 to 12 December.
+  // Tapped in reverse order, the calendar still makes 1 to 12 December, then closes.
   await day(12).click()
   await day(1).click()
+  await expect(calendar).toHaveCount(0)
   await expect(count(page)).toHaveText('2')
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(card).toContainText(/Dec 1/)
+
+  // Reopening shows the chosen range; Escape closes it and keeps the range.
+  await range.click()
+  await expect(calendar.locator('[data-selection-start]')).toHaveText('1')
+  await page.keyboard.press('Escape')
+  await expect(calendar).toHaveCount(0)
+  await expect(count(page)).toHaveText('2')
+})
+
+test('the range calendar and the jump to menu animate in and out (FR-008b)', async ({ page }) => {
+  await open(page, ENTRIES)
+  await page.getByRole('button', { name: 'Range', exact: true }).click()
+  const popover = page.getByTestId('range-popover')
+  await expect(popover).toBeVisible()
+  const opening = await popover.evaluate((el) => getComputedStyle(el).animationName)
+  expect(opening).not.toBe('none')
+  const duration = await popover.evaluate((el) =>
+    parseFloat(getComputedStyle(el).animationDuration),
+  )
+  expect(duration * 1000).toBeGreaterThanOrEqual(150)
+  expect(duration * 1000).toBeLessThanOrEqual(300)
+  await page.keyboard.press('Escape')
+  // On the way out it stays briefly with a closing animation.
+  const closing = await popover.evaluate((el) => [
+    el.getAttribute('data-state'),
+    getComputedStyle(el).animationName,
+  ])
+  expect(closing[0]).toBe('closed')
+  expect(closing[1]).not.toBe('none')
+  await expect(popover).toHaveCount(0)
 })
 
 test('entries survive a reload, and the screen keeps working with no network', async ({
@@ -77,7 +120,7 @@ test('entries survive a reload, and the screen keeps working with no network', a
   await expect(count(page)).toHaveText('2')
 
   await context.setOffline(true)
-  await page.getByRole('button', { name: 'This month', exact: true }).click()
+  await page.getByRole('button', { name: 'Month', exact: true }).click()
   await expect(count(page)).toHaveText('5')
   await rows(page).first().getByRole('button', { name: 'Delete entry' }).click()
   await expect(count(page)).toHaveText('4')
@@ -160,6 +203,8 @@ test.describe('the history and the full history drawer', () => {
     await jump.click()
     const menu = page.getByTestId('jump-menu')
     await expect(menu.getByText('Jump to', { exact: true })).toBeVisible()
+    // It opens with an animation (FR-008b).
+    expect(await menu.evaluate((el) => getComputedStyle(el).animationName)).not.toBe('none')
     await expect(menu.getByText('Jump to a date')).toBeVisible()
     // Today is highlighted, and later days cannot be picked.
     await expect(menu.locator('[data-today]')).toHaveText('24')

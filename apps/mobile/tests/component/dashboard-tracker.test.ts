@@ -56,7 +56,7 @@ afterEach(() => {
   setClock(null)
 })
 
-describe('the period buttons sit inside the card and change only the count (scenario 2, FR-008)', () => {
+describe('the period bar sits at the top of the card and changes only the count (scenario 2, FR-008)', () => {
   const entries = [
     { when: local(2026, 12, 24, 8) },
     { when: local(2026, 12, 24, 13) },
@@ -70,9 +70,9 @@ describe('the period buttons sit inside the card and change only the count (scen
 
   test.each([
     ['Today', 2],
-    ['This week', 3],
-    ['This month', 5],
-    ['This year', 7],
+    ['Week', 3],
+    ['Month', 5],
+    ['Year', 7],
   ])('%s counts %i entries, and the history keeps all the latest ones', async (label, expected) => {
     await seed(entries)
     const wrapper = await mountDashboard()
@@ -87,11 +87,25 @@ describe('the period buttons sit inside the card and change only the count (scen
     expect(count(wrapper)).toBe(2)
   })
 
-  test('the buttons are inside the card, and Log new entry comes right after it (FR-005, FR-007)', async () => {
+  test('the period bar is a joined row above the count, and Log new entry comes right after the card (FR-005, FR-007, FR-008)', async () => {
     await seed(entries)
     const wrapper = await mountDashboard()
     const card = wrapper.get('[data-testid="summary-card"]')
-    expect(card.find('[role="group"][aria-label="Period"]').exists()).toBe(true)
+    const bar = card.get('[role="group"][aria-label="Period"]')
+    expect(bar.findAll('button').map((b) => b.text())).toEqual([
+      'Today',
+      'Week',
+      'Month',
+      'Year',
+      'Range',
+    ])
+    // The bar comes before the count inside the card.
+    const html = card.html()
+    expect(html.indexOf('aria-label="Period"')).toBeLessThan(html.indexOf('data-testid="count"'))
+    // The selected segment is marked, and the label above the count names the period in full.
+    expect(bar.get('[aria-pressed="true"]').text()).toBe('Today')
+    await choose(wrapper, 'Month')
+    expect(card.text()).toContain('This month')
     const order = Array.from((wrapper.element as HTMLElement).children)
       .map((el) => el.getAttribute('data-testid') ?? el.tagName.toLowerCase())
       .filter((id) => ['summary-card', 'log-new-entry', 'history'].includes(id))
@@ -126,7 +140,7 @@ describe('a specific range on a range calendar (scenario 3, FR-008)', () => {
       { when: local(2026, 12, 13, 0) },
     ])
     const wrapper = await mountDashboard()
-    await choose(wrapper, 'Specific range')
+    await choose(wrapper, 'Range')
     expect(wrapper.find('[data-slot="range-calendar"]').exists()).toBe(true)
     await pickRange(wrapper, 10, 12)
     expect(count(wrapper)).toBe(2)
@@ -136,7 +150,7 @@ describe('a specific range on a range calendar (scenario 3, FR-008)', () => {
   test('tapping the later day first still makes a valid range', async () => {
     await seed([{ when: local(2026, 12, 11) }, { when: local(2026, 12, 24, 8) }])
     const wrapper = await mountDashboard()
-    await choose(wrapper, 'Specific range')
+    await choose(wrapper, 'Range')
     await pickRange(wrapper, 12, 10)
     expect(count(wrapper)).toBe(1)
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
@@ -146,7 +160,7 @@ describe('a specific range on a range calendar (scenario 3, FR-008)', () => {
     await seed([{ when: local(2026, 12, 24, 8) }, { when: local(2026, 12, 11) }])
     const wrapper = await mountDashboard()
     expect(count(wrapper)).toBe(1)
-    await choose(wrapper, 'Specific range')
+    await choose(wrapper, 'Range')
     const days = wrapper.findAll('[data-slot="range-calendar-trigger"]')
     await days
       .find((b) => b.text() === '10' && !b.attributes('data-outside-view'))!
@@ -220,7 +234,7 @@ describe('the calendar and the chart sit under the history and agree with it (US
   test('the calendar marks the same days the card counts for the month (SC-010)', async () => {
     await seed(entries)
     const wrapper = await mountDashboard()
-    await choose(wrapper, 'This month')
+    await choose(wrapper, 'Month')
     const marked = wrapper.findAll('[data-testid="poop-icon"]')
     // December 2026 has entries on three days, one of which holds two.
     expect(marked.length).toBe(3)
@@ -239,7 +253,7 @@ describe('the calendar and the chart sit under the history and agree with it (US
   test('the weekly chart total matches the entries this week, whatever the period is', async () => {
     await seed(entries)
     const wrapper = await mountDashboard()
-    await choose(wrapper, 'This year')
+    await choose(wrapper, 'Year')
     expect(wrapper.get('[data-testid="chart-summary"]').text()).toMatch(/^3 poops/)
   })
 

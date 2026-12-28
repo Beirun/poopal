@@ -104,7 +104,7 @@ test.describe('the chart', () => {
 test.describe('the calendar, the chart, and the card agree (SC-010)', () => {
   test('for this month: the same total and the same days', async ({ page }) => {
     await open(page, ENTRIES)
-    await page.getByRole('button', { name: 'This month', exact: true }).click()
+    await page.getByRole('button', { name: 'Month', exact: true }).click()
     const cardCount = Number(await page.getByTestId('count').innerText())
 
     await page.getByRole('button', { name: 'Monthly' }).click()
@@ -129,7 +129,7 @@ test.describe('the calendar, the chart, and the card agree (SC-010)', () => {
 
   test('for this year: the yearly chart total equals the history count', async ({ page }) => {
     await open(page, ENTRIES)
-    await page.getByRole('button', { name: 'This year', exact: true }).click()
+    await page.getByRole('button', { name: 'Year', exact: true }).click()
     const cardCount = Number(await page.getByTestId('count').innerText())
     await page.getByRole('button', { name: 'Yearly' }).click()
     await expect.poll(async () => (await points(page)).length).toBe(365)
@@ -138,7 +138,7 @@ test.describe('the calendar, the chart, and the card agree (SC-010)', () => {
 
   test('deleting an entry changes all three', async ({ page }) => {
     await open(page, ENTRIES)
-    await page.getByRole('button', { name: 'This month', exact: true }).click()
+    await page.getByRole('button', { name: 'Month', exact: true }).click()
     const before = Number(await page.getByTestId('count').innerText())
     await page
       .getByTestId('history-row')

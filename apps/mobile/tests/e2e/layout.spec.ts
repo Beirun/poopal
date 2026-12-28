@@ -284,3 +284,16 @@ test('Sign in and Sign up are stacked, each the full width of the list', async (
   expect(signUp.y).toBeGreaterThanOrEqual(signIn.y + signIn.height)
   for (const box of [signIn, signUp]) expect(Math.abs(box.width - list.width)).toBeLessThan(2)
 })
+
+// The period bar fits the smallest phone on one row (FR-008, T201).
+test('the period bar fits one row at 360 px', async ({ page }) => {
+  await page.goto('/#/dashboard')
+  const bar = page.getByRole('group', { name: 'Period' })
+  await expect(bar).toBeVisible()
+  const tops = await bar
+    .getByRole('button')
+    .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+  expect(new Set(tops).size).toBe(1)
+  const box = (await bar.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(360)
+})
