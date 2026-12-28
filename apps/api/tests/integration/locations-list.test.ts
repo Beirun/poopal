@@ -74,25 +74,20 @@ describe('GET /v1/locations/list', () => {
     expect(labels(items).sort()).toEqual(['approved-by-other', 'approved-by-owner'])
   })
 
-  test('a regular user sees approved ones and their own in any status, and nobody else’s (scenario 2)', async () => {
+  test('a regular user sees approved ones, everyone’s pending ones, and only their own disapproved ones (scenario 2)', async () => {
     const items = await everything(owner.token)
     expect(labels(items).sort()).toEqual([
       'approved-by-other',
       'approved-by-owner',
       'disapproved-by-owner',
+      'pending-by-other',
       'pending-by-owner',
     ])
-    expect(
-      mine(items)
-        .filter((i) => i.status !== 'approved')
-        .map((i) => i.status)
-        .sort(),
-    ).toEqual(['disapproved', 'pending'])
   })
 
-  test('another user gets the mirror image, not the first user’s suggestions', async () => {
+  test('another user gets the mirror image: both pending ones, but only their own disapproved one', async () => {
     const items = await everything(other.token)
-    expect(labels(items)).not.toContain('pending-by-owner')
+    expect(labels(items)).toContain('pending-by-owner')
     expect(labels(items)).not.toContain('disapproved-by-owner')
     expect(labels(items)).toContain('pending-by-other')
     expect(labels(items)).toContain('disapproved-by-other')
@@ -115,8 +110,10 @@ describe('GET /v1/locations/list', () => {
 
   test('newest first within a status group', async () => {
     const items = mine(await everything(owner.token))
-    // Created in this order: approved-by-owner, approved-by-other, pending-by-owner, disapproved-by-owner.
+    // Created in this order: approved-by-owner, approved-by-other, pending-by-owner, disapproved-by-owner,
+    // pending-by-other.
     expect(items.map((i) => i.addressText.replace(`${TAG} `, ''))).toEqual([
+      'pending-by-other',
       'disapproved-by-owner',
       'pending-by-owner',
       'approved-by-other',
@@ -141,12 +138,19 @@ describe('GET /v1/locations/list', () => {
     if (body.items.length < 100) expect(body.nextCursor).toBeNull()
   })
 
-  test('each row has the id, text, status, and pin position, and matches the contract', async () => {
+  test('each row has the id, text, status, pin position, and votes, and matches the contract', async () => {
     const res = await get('?limit=100', owner.token)
     const body = await res.json()
     expect(violations('GET', '/v1/locations/list', 200, body)).toBeNull()
     const row = mine((body as Page).items).find((i) => i.addressText.endsWith('pending-by-owner'))
-    expect(row).toMatchObject({ status: 'pending', lat: -31.5, lng: -151.5 })
+    expect(row).toMatchObject({
+      status: 'pending',
+      lat: -31.5,
+      lng: -151.5,
+      voteCount: 0,
+      myVote: null,
+      isOwn: true,
+    })
   })
 
   test('a limit outside 1 to 100 or a garbled cursor is refused with a validation error', async () => {

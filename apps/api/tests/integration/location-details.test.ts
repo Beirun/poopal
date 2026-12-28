@@ -118,15 +118,22 @@ describe('who may see a location', () => {
   })
 
   test.each([['pending'], ['disapproved']])(
-    'a %s location is hidden from signed-out callers and strangers (404)',
+    'a %s location is hidden from signed-out callers (404)',
     async (status) => {
       const id = status === 'pending' ? pending : disapproved
       expect((await get(id)).status).toBe(404)
-      expect((await get(id, stranger.token)).status).toBe(404)
       const error = await (await get(id)).json()
       expect(violations('GET', `/v1/locations/${id}`, 404, error)).toBeNull()
     },
   )
+
+  test('a pending suggestion is open to any signed-in user, so they can vote on it (FR-049)', async () => {
+    expect((await details(pending, stranger.token)).status).toBe('pending')
+  })
+
+  test('someone else’s disapproved suggestion stays hidden from a signed-in stranger (404)', async () => {
+    expect((await get(disapproved, stranger.token)).status).toBe(404)
+  })
 
   test.each([['pending'], ['disapproved']])(
     'a %s location is visible to its submitter and to admins (scenario 11)',
