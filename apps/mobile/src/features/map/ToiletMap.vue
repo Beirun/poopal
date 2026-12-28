@@ -21,6 +21,7 @@ const emit = defineEmits<{
   select: [id: string]
   move: [bounds: Bounds]
   tap: [point: { lat: number; lng: number }]
+  interact: []
 }>()
 
 // Before any map is created.
@@ -43,6 +44,7 @@ configureMapWorker(MapLibre)
       @select="emit('select', $event)"
       @move="emit('move', $event)"
       @tap="emit('tap', $event)"
+      @interact="emit('interact')"
     />
   </Map>
 </template>

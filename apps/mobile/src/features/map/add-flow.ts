@@ -2,6 +2,9 @@
 // functions, and none of them decide what is allowed. Every rule about "can this happen now" lives here.
 //
 //   idle -> pinning -> pinned -> form -> submitting -> idle (saved)
+//
+// The add button starts it and hides with the other controls. Back at the top left cancels, and Pin Location
+// at the bottom center opens the form once there is a pin.
 //                                   ^          |
 //                                   +-- failed-+
 //
@@ -12,8 +15,6 @@ import { computed, ref } from 'vue'
 import { useAddFlowRequest } from '@/stores/add-flow-request'
 
 export type AddFlowState = 'idle' | 'pinning' | 'pinned' | 'form' | 'submitting'
-/** What the floating button shows: toilet-plus, an X, or a checkmark. */
-export type AddFlowIcon = 'add' | 'cancel' | 'confirm'
 
 export interface Pin {
   lat: number
@@ -29,25 +30,35 @@ const onGlobe = (pin: Pin) =>
 export const useAddFlow = defineStore('add-flow', () => {
   const state = ref<AddFlowState>('idle')
   const pin = ref<Pin | null>(null)
+  /** The user has touched the map during this flow, so the prompt has done its job (FR-040a). */
+  const touched = ref(false)
 
   const active = computed(() => state.value !== 'idle')
-  /** The search bar, the list button, the add button's neighbours, and the tab bar slide away while this is true. */
+  /** The search bar, the list button, the add button, and the tab bar slide away while this is true. */
   const hidesFloatingUi = computed(() => active.value)
-  const prompt = computed(() => (state.value === 'pinning' ? 'Tap the map to pin a location' : ''))
-  const icon = computed<AddFlowIcon>(() => {
-    if (state.value === 'pinned') return 'confirm'
-    if (state.value === 'idle') return 'add'
-    return 'cancel'
-  })
+  const prompt = computed(() =>
+    state.value === 'pinning' && !touched.value ? 'Tap the map to pin a location' : '',
+  )
+  /** The Back button at the top left, which cancels (FR-042). */
+  const offersBack = computed(() => active.value)
+  /** The Pin Location button at the bottom center, once there is a pin (FR-041, FR-043). */
+  const offersPinLocation = computed(() => state.value === 'pinned' && pin.value !== null)
 
   function start() {
     if (state.value !== 'idle') return
     pin.value = null
+    touched.value = false
     state.value = 'pinning'
+  }
+
+  /** The user dragged, zoomed, or tapped the map: the prompt fades out for the rest of the flow. */
+  function touchMap() {
+    if (state.value === 'pinning' || state.value === 'pinned') touched.value = true
   }
 
   function placePin(next: Pin) {
     if ((state.value !== 'pinning' && state.value !== 'pinned') || !onGlobe(next)) return
+    touched.value = true
     pin.value = { lat: next.lat, lng: next.lng }
     state.value = 'pinned'
   }
@@ -86,11 +97,9 @@ export const useAddFlow = defineStore('add-flow', () => {
     state.value = 'idle'
   }
 
-  /** What tapping the floating button does, depending on where the flow is. */
+  /** What tapping the floating add button does. It is hidden while the flow runs, so it only starts it. */
   function press() {
     if (state.value === 'idle') start()
-    else if (state.value === 'pinning') cancel()
-    else if (state.value === 'pinned') confirmPin()
   }
 
   /** Starts the flow if the Unpinned Location dialog asked for it. The request is used once (FR-022). */
@@ -106,8 +115,10 @@ export const useAddFlow = defineStore('add-flow', () => {
     active,
     hidesFloatingUi,
     prompt,
-    icon,
+    offersBack,
+    offersPinLocation,
     start,
+    touchMap,
     placePin,
     confirmPin,
     backToPin,

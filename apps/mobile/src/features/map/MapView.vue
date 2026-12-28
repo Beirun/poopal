@@ -111,6 +111,16 @@ function setListOpen(open: boolean) {
   }
 }
 
+// The device's back button cancels the flow, like the Back button (FR-042). The form drawer adds its own step,
+// so back from the form returns to the pin first.
+useBackCloses(
+  () => flow.active,
+  () => {
+    if (flow.state === 'submitting') return false
+    flow.cancel()
+  },
+)
+
 /** The location View in Map is showing, while the list drawer is put away (FR-051a). */
 const viewing = ref<{ id: string; lat: number; lng: number } | null>(null)
 /** True once the drawer's own back step is gone and View in Map has taken its own. */
@@ -313,6 +323,7 @@ async function onSubmit() {
       :selected-id="selectedId"
       @tap="flow.placePin"
       @select="onToiletTap"
+      @interact="flow.touchMap()"
       @move="onMove"
     />
 
@@ -353,14 +364,46 @@ async function onSubmit() {
       Search isn't available right now.
     </p>
 
-    <p
-      v-if="flow.prompt"
-      data-testid="pin-prompt"
-      role="status"
-      class="pointer-events-none absolute top-1/2 left-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full border bg-background/95 px-5 py-3 text-center text-sm font-medium shadow-lg"
+    <!-- Fades out the first time the user touches the map during the flow (FR-040a). -->
+    <Transition name="pin-prompt">
+      <p
+        v-if="flow.prompt"
+        data-testid="pin-prompt"
+        role="status"
+        class="pointer-events-none absolute top-1/2 left-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full border bg-background/95 px-5 py-3 text-center text-sm font-medium shadow-lg"
+      >
+        {{ flow.prompt }}
+      </p>
+    </Transition>
+
+    <!-- While pinning: Back at the top left cancels (FR-042), and Pin Location slides up at the bottom center
+         once there is a pin (FR-041, FR-043). -->
+    <button
+      v-if="flow.offersBack"
+      type="button"
+      data-testid="add-back"
+      aria-label="Back"
+      class="touch-target fixed top-[calc(1rem+var(--safe-top))] left-4 z-40 flex size-12 items-center justify-center rounded-full border bg-background text-foreground shadow-lg"
+      @click="flow.cancel()"
     >
-      {{ flow.prompt }}
-    </p>
+      <ArrowLeft class="size-5" aria-hidden="true" />
+    </button>
+    <Transition name="pin-location">
+      <div
+        v-if="flow.offersPinLocation"
+        data-testid="pin-location-bar"
+        class="pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+var(--safe-bottom))] z-40 flex justify-center"
+      >
+        <button
+          type="button"
+          data-testid="pin-location"
+          class="touch-target pointer-events-auto h-12 rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground shadow-lg"
+          @click="flow.confirmPin()"
+        >
+          Pin Location
+        </button>
+      </div>
+    </Transition>
 
     <AddLocationButton :hidden="viewing !== null" @sign-in-required="showSignInPrompt" />
 
@@ -485,3 +528,29 @@ async function onSubmit() {
     />
   </section>
 </template>
+
+<style scoped>
+.pin-prompt-leave-active {
+  transition: opacity 200ms ease-out;
+}
+.pin-prompt-leave-to {
+  opacity: 0;
+}
+/* Pin Location slides up from the bottom (FR-041, FR-004). */
+.pin-location-enter-active {
+  animation: pin-location-in 250ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.pin-location-leave-active {
+  animation: pin-location-in 200ms ease-in reverse;
+}
+@keyframes pin-location-in {
+  from {
+    transform: translateY(calc(100% + 2rem));
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+</style>
