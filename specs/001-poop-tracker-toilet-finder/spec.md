@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries); 2026-12-25 (one command starts the whole development stack, the app included); 2026-12-26 (map interactions, control placement and colors, search zoom, and the Settings sign-in buttons; then banners at the top that close by themselves); 2026-12-28 (the Dashboard card, history, full history drawer, and range calendar)
+**Updated**: 2026-12-23 (added Docker for development, an admin role with location approval and an admin analytics dashboard, then a place-choosing drawer for logging entries); 2026-12-25 (one command starts the whole development stack, the app included); 2026-12-26 (map interactions, control placement and colors, search zoom, and the Settings sign-in buttons; then banners at the top that close by themselves); 2026-12-28 (the Dashboard card, history, full history drawer, and range calendar; then a period bar at the top of the card, a floating range calendar, and animated menus)
 
 **Status**: Draft
 
@@ -24,6 +24,8 @@
 
 **Update 7**: "modify the history in the dashboard to have a preferred height of 5 entries. make the history scrollable after 5 entries 2. move the log new entry button below the count card. 3. move the today, this week, this month, this year, specific range button to be inside the card itself. dont include the history for their filters, make the history not part of the filtering. 4. limit the history to be 10 entries only, and add a "View More" button at the last entry(the eleventh). this will open a drawer from the bottom that covers the whole screen showing the list of entries of the user. include a jump to date button in the drawer. see latest video recording for reference. 5. for the specific date range button, use the range calendar component of shadcn-vue." The reference recording shows a chat-style list grouped by day, where each day starts with a centered date pill ("Today", "Wednesday, December 23") that has a small down arrow; the pill of the day being read stays pinned at the top while scrolling. A second recording shows the pill's menu: tapping it opens a dropdown under it with a "Jump to" list (Last week, Last month, Start of the chat) and a "Jump to specific date" month calendar with arrows to change month, today highlighted, and later days grayed out.
 
+**Update 8**: "modify the specs again. 1. make the specific range button's calendar range picker to be a floating component 2. move the today, this week, this month, this year, specific range buttons to the top of the counter. also, dont make them a pill button, make them like a header-like, similar to a button group. 3. add entrance and exit animations to the range calendar animation and the Jump To button of the history"
+
 ## Clarifications
 
 ### Session 2026-12-23
@@ -38,7 +40,7 @@
 
 ### User Story 1 - Log poops and see how many I have had (Priority: P1)
 
-A person opens the app on their phone and lands on the Dashboard. They see a summary card with how many times they have pooped in a chosen period, with the period buttons inside the card, then the Log new entry button to record a poop (User Story 2 covers choosing where), then a history of their latest entries. This works without an account. (Admin accounts see a different Dashboard, described in User Story 8.)
+A person opens the app on their phone and lands on the Dashboard. They see a summary card with how many times they have pooped in a chosen period, with a bar of period choices across its top, then the Log new entry button to record a poop (User Story 2 covers choosing where), then a history of their latest entries. This works without an account. (Admin accounts see a different Dashboard, described in User Story 8.)
 
 **Why this priority**: Tracking is the core of the product and the only part that needs no account, no network, and no other users. On its own it is a usable app.
 
@@ -47,8 +49,8 @@ A person opens the app on their phone and lands on the Dashboard. They see a sum
 **Acceptance Scenarios**:
 
 1. **Given** a user on the Dashboard, **When** they tap Log new entry, choose a place, and tap Save entry, **Then** a new entry with the current date and time appears at the top of the history and the count on the summary card goes up by one.
-2. **Given** entries exist across several days, **When** the user picks "Today", "This week", "This month", or "This year" inside the card, **Then** the card shows only the number of entries inside that period, and the history is unchanged: it always shows the latest entries, whatever the period.
-3. **Given** the user picks "Specific range" inside the card, **When** they choose a start date and an end date on a range calendar (one calendar where the first tap sets the start, the second sets the end, and the days between are highlighted), **Then** the card counts only entries from the start date through the end date, both days included. The history is unchanged.
+2. **Given** entries exist across several days, **When** the user picks "Today", "Week", "Month", or "Year" in the period bar at the top of the card, **Then** the card shows only the number of entries inside that period, and the history is unchanged: it always shows the latest entries, whatever the period.
+3. **Given** the user picks "Range" in the period bar, **When** a range calendar floats open over the screen just below the bar and they choose a start date and an end date on it (the first tap sets the start, the second sets the end, and the days between are highlighted), **Then** the calendar closes, and the card counts only entries from the start date through the end date, both days included. The history is unchanged. Tapping Range again reopens the calendar with the chosen range shown; tapping outside it or pressing Escape closes it without changing the range.
 4. **Given** a user who is not signed in, **When** they log entries and close the app, **Then** the entries are still there on the next launch, with no network connection needed.
 5. **Given** a user who has never logged anything, **When** they open the Dashboard, **Then** the card shows zero and the history shows an empty message that points to the Log new entry button.
 6. **Given** an entry the user logged by mistake, **When** they delete it from the history or from the full history drawer, **Then** it disappears from both and the card count goes down by one if it was inside the period.
@@ -312,13 +314,15 @@ The Settings tab holds account settings, a dark mode switch, and either a logout
 
 - **FR-005**: The Dashboard MUST show a Log new entry button directly below the summary card. Saving an entry through it MUST store the current date and time and the chosen place.
 - **FR-006**: Users MUST be able to delete an entry from the history and from the full history drawer.
-- **FR-007**: The Dashboard MUST show a card, first on the screen, with the number of entries inside the selected period.
-- **FR-008**: The period MUST be selectable inside the card as Today, This week, This month, This year, or Specific range. The period MUST change only the card's count. Specific range MUST use a range calendar: one month view where the first tap sets the start date, the second sets the end date, and the days between are highlighted.
+- **FR-007**: The Dashboard MUST show a card, first on the screen, with the number of entries inside the selected period. The card's label above the number MUST name the period in full ("Today", "This week", "This month", "This year", or the chosen dates for a range).
+- **FR-008**: The period MUST be selectable from a period bar across the top of the card, above the count: one row of joined segments, like a button group or tabs (not separate pill buttons), reading Today, Week, Month, Year, and Range, with the selected segment highlighted. The bar MUST fit the width of the smallest supported phone on one row. The period MUST change only the card's count.
+- **FR-008a**: Range MUST open a floating range calendar anchored just below the period bar, over the content beneath it, instead of inside the card: one month view where the first tap sets the start date, the second sets the end date, and the days between are highlighted. Picking both dates MUST close it and apply the range. Tapping outside it, or Escape, MUST close it and keep the previous range. Reopening it MUST show the current range.
+- **FR-008b**: The floating range calendar and the history's jump to menu (FR-009d) MUST animate in and out: they fade and grow slightly from their anchor when opening, and fade and shrink back when closing, within 150 to 300 milliseconds (FR-004). With the device's reduced motion setting on, they appear and disappear without motion.
 - **FR-009**: The Dashboard MUST show a history of the user's 10 latest entries, newest first, below the Log new entry button, whatever period the card shows. Each row MUST show the date and time and the place: Home, Unpinned Location, or the name of the pinned toilet location.
 - **FR-009a**: The history MUST be as tall as 5 rows. With more than 5 rows it MUST scroll inside itself, and with fewer it MUST be only as tall as its rows.
 - **FR-009b**: When the user has more than 10 entries, the history MUST end with a View More button as its eleventh row. Tapping it MUST open a drawer from the bottom covering the whole screen that lists all of the user's entries, newest first, grouped by day, with the same row content and delete action as the history.
 - **FR-009c**: In the full history drawer, each day MUST start with a date label: "Today", "Yesterday", or the weekday and date. The label of the day at the top of the list MUST stay pinned while scrolling, and MUST show a small down arrow.
-- **FR-009d**: Tapping the pinned date label MUST open a jump to menu below it, with a "Jump to" section listing "Last week", "Last month", and "First entry", and a "Jump to a date" section with a month calendar that can move between months, highlights today, and does not allow later days. Choosing a shortcut or a day MUST close the menu and scroll the list to that day, or to the nearest earlier day with entries; "First entry" MUST scroll to the oldest entry.
+- **FR-009d**: Tapping the pinned date label MUST open a jump to menu below it, animated as in FR-008b, with a "Jump to" section listing "Last week", "Last month", and "First entry", and a "Jump to a date" section with a month calendar that can move between months, highlights today, and does not allow later days. Choosing a shortcut or a day MUST close the menu and scroll the list to that day, or to the nearest earlier day with entries; "First entry" MUST scroll to the oldest entry.
 - **FR-010**: The Dashboard MUST show a calendar below the history. A day with at least one entry MUST show a poop icon, and a day with more than one entry MUST also show a badge with the count.
 - **FR-011**: Users MUST be able to move the calendar between months.
 - **FR-012**: The Dashboard MUST show a line chart below the calendar with days on the horizontal axis and the number of poops per day on the vertical axis.
