@@ -66,4 +66,8 @@
   - The jump to button is the pinned date label, as in the recordings. Its menu copies the second recording, with "Start of the chat" renamed "First entry" to fit a history. A day, or a shortcut, with no entries jumps to the nearest earlier day that has some.
   - The calendar and chart below the history keep their own controls and are not tied to the card's period either (SC-010 now compares them with the user's entries).
   - A range picked in reverse order is swapped rather than refused, since the range calendar orders the two taps itself.
+- The card changes in Update 8 (2026-12-28) were specified by the user. Defaults added around them, to review:
+  - The period bar uses short labels, Today, Week, Month, Year, and Range, because five joined segments with the full labels ("This month", "Specific range") do not fit one row on a 360 px phone. The label above the count still names the period in full, and a range shows its dates there.
+  - The floating calendar is anchored below the period bar and floats over what is under it. Tapping outside or Escape keeps the previous range.
+  - The animation is a fade with a slight grow from the anchor, within FR-004's 150 to 300 ms, and none with reduced motion.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
