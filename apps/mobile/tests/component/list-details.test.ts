@@ -176,3 +176,36 @@ describe('going back (scenario 6)', () => {
     expect(wrapper.emitted('update:open')?.[0]).toEqual([false])
   })
 })
+
+describe('View in Map (FR-051a)', () => {
+  test('the small map is covered by an overlay with a View in Map button in the middle', async () => {
+    await open({ selectedId: id(2), details: details() })
+    const overlay = one('[data-testid="details-map-overlay"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay!.className).toMatch(/absolute/)
+    expect(overlay!.className).toMatch(/inset-0/)
+    const button = overlay!.querySelector('button')
+    expect(button?.textContent?.trim()).toBe('View in Map')
+  })
+
+  test('tapping it asks to show that location on the map', async () => {
+    const wrapper = await open({ selectedId: id(2), details: details() })
+    ;(one('[data-testid="view-in-map"]') as HTMLElement).click()
+    expect(wrapper.emitted('viewInMap')?.[0]).toEqual([
+      { id: id(2), lat: 14.61234, lng: 121.04321 },
+    ])
+  })
+
+  test('there is no View in Map while the details are still loading', async () => {
+    await open({ selectedId: id(2), details: null, detailsProblem: 'loading' })
+    expect(one('[data-testid="view-in-map"]')).toBeNull()
+  })
+})
+
+describe('sliding in and out (FR-051)', () => {
+  test('the details sit in a slide transition over the list', async () => {
+    await open({ selectedId: id(2), details: details() })
+    const view = one('[data-testid="list-details"]')!
+    expect(view.closest('[data-testid="details-slide"]')).not.toBeNull()
+  })
+})
