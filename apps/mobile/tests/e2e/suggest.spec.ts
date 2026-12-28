@@ -105,7 +105,8 @@ test.describe('starting and cancelling (scenarios 1 and 3)', () => {
     await tapMap(page)
     await add(page).click()
     await expect(form(page)).toBeVisible()
-    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('button', { name: 'Close' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
     await expect(form(page)).toHaveCount(0)
     // The pin is still there, so the checkmark is still offered, and the controls are still away.
     await expect(add(page)).toHaveAttribute('data-icon', 'confirm')

@@ -124,7 +124,9 @@ describe('the list button (scenario 1)', () => {
     one('button[aria-label="Back"]')!.click()
     await flushPromises()
     expect(one('[data-testid="list-row"]')).not.toBeNull()
-    one('button[aria-label="Close"]')!.click()
+    document
+      .querySelector('[data-slot="drawer-content"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(one('[data-slot="drawer-content"]')).toBeNull()

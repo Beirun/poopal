@@ -167,7 +167,9 @@ describe('going back (scenario 6)', () => {
 
   test('closing the drawer from the details closes it, not just the details', async () => {
     const wrapper = await open({ selectedId: id(2), details: details() })
-    one('button[aria-label="Close"]')!.click()
+    document
+      .querySelector('[data-slot="drawer-content"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(wrapper.emitted('update:open')?.[0]).toEqual([false])
   })
 })

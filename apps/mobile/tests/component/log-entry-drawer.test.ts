@@ -61,13 +61,13 @@ afterEach(() => {
 })
 
 describe('the drawer', () => {
-  test('covers the whole screen, asks where you are, and has a close control and a full-width Save entry button (scenario 1)', async () => {
+  test('covers the whole screen, asks where you are, and has no X button but a full-width Save entry button (scenario 1, FR-004c)', async () => {
     services()
     const wrapper = await open()
     const content = find('[data-slot="drawer-content"]')[0]!
     expect(content.classes().join(' ')).toMatch(/h-dvh|inset-0/)
     expect(document.body.textContent).toMatch(/where/i)
-    expect(find('button[aria-label="Close"]')).toHaveLength(1)
+    expect(find('button[aria-label="Close"]')).toHaveLength(0)
     expect(save(wrapper).classes()).toContain('w-full')
   })
 
@@ -168,7 +168,10 @@ describe('saving and closing', () => {
     services()
     const wrapper = await open()
     await rows(wrapper)[0]!.trigger('click')
-    await find('button[aria-label="Close"]')[0]!.trigger('click')
+    document
+      .querySelector('[data-slot="drawer-content"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
     expect(wrapper.emitted('save')).toBeUndefined()
     expect((wrapper.emitted('update:open') as unknown[][] | undefined)?.at(-1)).toEqual([false])
   })

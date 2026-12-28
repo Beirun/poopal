@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { NewLocationSchema, LIMITS } from '@poopal/shared'
-import { X } from '@lucide/vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -94,21 +93,12 @@ function submit() {
       class="data-[swipe-direction=down]:mt-0 data-[swipe-direction=down]:h-dvh data-[swipe-direction=down]:max-h-none data-[swipe-direction=down]:rounded-none"
     >
       <form class="flex h-full flex-col pt-safe pb-safe" novalidate @submit.prevent="submit">
-        <header class="flex items-start justify-between gap-4 px-4 py-3">
-          <div>
-            <DrawerTitle class="text-lg font-semibold">Add a toilet</DrawerTitle>
-            <DrawerDescription class="text-sm text-muted-foreground"
-              >Pinned at {{ pinText }}. Everything below is optional.</DrawerDescription
-            >
-          </div>
-          <button
-            type="button"
-            class="touch-target flex items-center justify-center rounded-full"
-            aria-label="Close"
-            @click="emit('update:open', false)"
+        <!-- No X button (FR-004c): the form closes with a swipe down, the back button, or Escape. -->
+        <header class="px-4 py-3">
+          <DrawerTitle class="text-lg font-semibold">Add a toilet</DrawerTitle>
+          <DrawerDescription class="text-sm text-muted-foreground"
+            >Pinned at {{ pinText }}. Everything below is optional.</DrawerDescription
           >
-            <X class="size-5" aria-hidden="true" />
-          </button>
         </header>
 
         <div class="flex flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">

@@ -309,11 +309,26 @@ test.describe('nothing to show (scenario 8)', () => {
 })
 
 test.describe('closing', () => {
-  test('the close button returns to the map with its controls', async ({ page }) => {
+  test('there is no X button, and a swipe down by the handle returns to the map with its controls (FR-004c)', async ({
+    page,
+  }) => {
     await page.goto('/#/map')
     await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
     await openList(page)
-    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('button', { name: 'Close' })).toHaveCount(0)
+    const handle = await page.getByTestId('drawer-handle').boundingBox()
+    const x = handle!.x + handle!.width / 2
+    const y = handle!.y + handle!.height / 2
+    // A finger drag, sent the way a phone sends it.
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dy: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }],
+      })
+    await touch('touchStart', 0)
+    for (let dy = 25; dy <= 500; dy += 25) await touch('touchMove', dy)
+    await touch('touchEnd', 500)
     await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0)
     await expect(page.getByTestId('list-button')).toBeVisible()
     await expect(page.getByTestId('search-bar')).toBeVisible()
@@ -343,7 +358,7 @@ test.describe('the back button', () => {
     await expect(page).toHaveURL(/#\/dashboard/)
   })
 
-  test('a drawer closed with its own button leaves no extra step behind', async ({ page }) => {
+  test('a drawer closed another way leaves no extra step behind', async ({ page }) => {
     await page.goto('/#/dashboard')
     // The app's first navigation replaces the entry it starts on, so wait for it before moving on.
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
@@ -352,7 +367,7 @@ test.describe('the back button', () => {
     await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
 
     await openList(page)
-    await page.getByRole('button', { name: 'Close' }).click()
+    await page.keyboard.press('Escape')
     await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0)
     await page.goBack()
     await expect(page).toHaveURL(/#\/dashboard/)

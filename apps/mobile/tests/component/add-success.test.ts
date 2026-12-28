@@ -146,7 +146,9 @@ describe('opening the form (scenario 4)', () => {
   test('closing the form goes back to the pin, keeping it, with the controls still hidden', async () => {
     const { flow, chrome } = setup(async () => created)
     await toForm(flow)
-    q('button[aria-label="Close"]')!.click()
+    document
+      .querySelector('[data-slot="drawer-content"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await settle()
     expect(flow.state).toBe('pinned')
     expect(flow.pin).toEqual({ lat: 14.6, lng: 121 })

@@ -69,7 +69,8 @@ test.describe('signed out', () => {
     expect(labels.length).toBeLessThanOrEqual(12)
     const box = await page.locator('[data-slot="drawer-content"]').boundingBox()
     expect(box!.height).toBeGreaterThan(700)
-    await expect(page.getByRole('button', { name: 'Close' })).toBeVisible()
+    // No X button (FR-004c): the drawer closes with a swipe, the back button, or Escape.
+    await expect(page.getByRole('button', { name: 'Close' })).toHaveCount(0)
   })
 
   test('Save entry waits for a choice, then logs Home', async ({ page }) => {
@@ -94,7 +95,8 @@ test.describe('signed out', () => {
   }) => {
     await open(page)
     await radios(page).nth(0).click()
-    await page.getByRole('button', { name: 'Close' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0)
     await expect(count(page)).toHaveText('0')
 
     await open(page)
