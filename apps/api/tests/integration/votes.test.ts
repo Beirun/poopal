@@ -139,12 +139,12 @@ describe('who may vote, and on what (FR-052b to FR-052d)', () => {
     expect(res.status).toBe(401)
   })
 
-  test('the person who made the suggestion cannot vote on it (403)', async () => {
+  test('the person who made the suggestion can vote on it like anyone (Update 10)', async () => {
     const maker = await signUp(app)
     const id = await location(maker.user!.id)
-    const res = await vote(id, 'up', maker.token)
-    expect(res.status).toBe(403)
-    expect(violations('PUT', `/v1/locations/${id}/vote`, 403, await res.json())).toBeNull()
+    expect(await voted(id, 'up', maker.token)).toMatchObject({ voteCount: 1, myVote: 'up' })
+    expect(await voted(id, 'down', maker.token)).toMatchObject({ voteCount: -1, myVote: 'down' })
+    expect(await voted(id, 'none', maker.token)).toMatchObject({ voteCount: 0, myVote: null })
   })
 
   test('an admin cannot vote (403)', async () => {
@@ -187,8 +187,11 @@ describe('who may vote, and on what (FR-052b to FR-052d)', () => {
     })
     expect((await vote(id, 'down', late.token)).status).toBe(409)
     expect((await vote(id, 'none', voter.token)).status).toBe(409)
-    expect(await listRow(id, late.token)).toMatchObject({ voteCount: 1, myVote: null })
-    expect(await listRow(id, voter.token)).toMatchObject({ voteCount: 1, myVote: 'up' })
+    const [count] =
+      await sql`select coalesce(sum(value), 0)::int as n from location_vote where location_id = ${id}`
+    expect(count!.n).toBe(1)
+    // A decided suggestion leaves the list (FR-049).
+    expect(await listRow(id, voter.token)).toBeUndefined()
   })
 })
 
@@ -230,13 +233,13 @@ describe('what the list shows (FR-050, FR-052c)', () => {
 
   test('a location nobody voted on counts zero', async () => {
     const m = await signUp(app)
-    const fresh = await location(m.user!.id, 'approved', 'fresh')
+    const fresh = await location(m.user!.id, 'pending', 'fresh')
     expect(await listRow(fresh)).toMatchObject({ voteCount: 0, myVote: null, isOwn: false })
   })
 })
 
 describe('what is announced (FR-052, SC-023)', () => {
-  test('a vote tells every signed-in viewer the new count, and nobody signed out', async () => {
+  test('a vote tells every open list the new count, signed out included, since they all show it', async () => {
     const maker = await signUp(app)
     const voter = await signUp(app)
     const bystander = await signUp(app)
@@ -249,15 +252,14 @@ describe('what is announced (FR-052, SC-023)', () => {
     await voted(id, 'up', voter.token)
     await settle()
 
-    for (const l of [forBystander, forAdmin])
+    for (const l of [forBystander, forAdmin, signedOut])
       expect(l.of('location.voted')[0]?.data).toEqual({ id, voteCount: 1 })
-    expect(signedOut.seen).toHaveLength(0)
     for (const l of [signedOut, forBystander, forAdmin]) l.stop()
   })
 
   test('a refused vote announces nothing', async () => {
     const maker = await signUp(app)
-    const id = await location(maker.user!.id)
+    const id = await location(maker.user!.id, 'approved')
     const forMaker = listen({ userId: maker.user!.id })
     await vote(id, 'up', maker.token)
     await settle()

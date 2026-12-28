@@ -74,6 +74,16 @@ describe('seeded suggestions waiting for review (FR-078; data-model.md toilet_lo
     expect(rows.every((r) => Number(r.meters) < 3000)).toBe(true)
   })
 
+  test('each starts with its submitter’s own upvote, like a real suggestion (FR-045)', async () => {
+    await runSeed()
+    await runSeed()
+    const votes = await sql`select v.value, v.user_id = l.submitted_by as own
+      from location_vote v join toilet_location l on l.id = v.location_id
+      where l.id in ${sql(SEED_PENDING.map((p) => p.id))}`
+    expect(votes).toHaveLength(SEED_PENDING.length)
+    expect(votes.every((v) => v.own === true && v.value === 1)).toBe(true)
+  })
+
   test('one user has exactly 5 waiting, so the add button can be seen grayed out', async () => {
     await runSeed()
     const rows =

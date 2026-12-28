@@ -66,6 +66,14 @@ describe('a regular user’s suggestion', () => {
     })
   })
 
+  test('starts with its submitter’s own upvote, so it counts 1 (FR-045, FR-052a)', async () => {
+    const app = appWith(provider().impl)
+    const { token, user } = await signUp(app)
+    const body = (await (await suggest(app, token, pin(3))).json()) as { id: string }
+    const votes = await sql`select user_id, value from location_vote where location_id = ${body.id}`
+    expect(votes).toEqual([{ user_id: user!.id, value: 1 }])
+  })
+
   test('keeps the optional details it was given (data-model.md toilet_location.floor_number, nearby, other_details)', async () => {
     const app = appWith(provider().impl)
     const { token } = await signUp(app)
@@ -117,6 +125,15 @@ describe('an admin’s suggestion', () => {
       await sql`select status, submitted_by, decided_by, decided_at from toilet_location where id = ${body.id}`
     expect(row).toMatchObject({ status: 'approved', submitted_by: user!.id, decided_by: user!.id })
     expect(row!.decided_at).not.toBeNull()
+  })
+
+  test('an admin’s toilet, approved at once, has no vote from them (FR-052c)', async () => {
+    const app = appWith(provider().impl)
+    const a = await signUp(app)
+    await sql`update "user" set role = 'admin' where id = ${a.user!.id}`
+    const body = (await (await suggest(app, a.token, pin(4))).json()) as { id: string }
+    const votes = await sql`select 1 from location_vote where location_id = ${body.id}`
+    expect(votes).toHaveLength(0)
   })
 
   test('is never limited, however many they add (scenario 15)', async () => {
