@@ -63,7 +63,7 @@
   - The countdown does not pause while the banner is touched, and the user can close a banner early.
 - The Dashboard changes in Update 7 (2026-12-28) were specified by the user, with a screen recording of a chat-style list grouped by day for the full history drawer. Defaults added around them, to review:
   - "Preferred height of 5 entries" with "limit the history to 10 entries": the list is 5 rows tall and scrolls; it holds the 10 latest entries plus the View More row. With fewer than 5 entries it is only as tall as its rows.
-  - The jump to date button is the pinned date label at the top of the drawer, as in the recording, and it opens a calendar. A date with no entries jumps to the nearest earlier day that has some.
+  - The jump to button is the pinned date label, as in the recordings. Its menu copies the second recording, with "Start of the chat" renamed "First entry" to fit a history. A day, or a shortcut, with no entries jumps to the nearest earlier day that has some.
   - The calendar and chart below the history keep their own controls and are not tied to the card's period either (SC-010 now compares them with the user's entries).
   - A range picked in reverse order is swapped rather than refused, since the range calendar orders the two taps itself.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
