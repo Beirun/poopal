@@ -20,7 +20,7 @@ const emit = defineEmits<{ submit: [] }>()
     :animate="{ y: hidden ? -120 : 0, opacity: hidden ? 0 : 1 }"
     :initial="false"
     :transition="TRANSITION(DURATION.base)"
-    class="absolute top-[calc(1rem+var(--safe-top))] right-4 left-4 z-30 flex items-center gap-2 rounded-full border bg-background/95 px-4 shadow-lg backdrop-blur"
+    class="absolute top-[calc(1rem+var(--safe-top))] right-4 left-4 z-30 flex items-center gap-2 rounded-full border bg-background px-4 shadow-lg"
     :class="hidden ? 'pointer-events-none' : ''"
     role="search"
     @submit.prevent="emit('submit')"
@@ -34,7 +34,7 @@ const emit = defineEmits<{ submit: [] }>()
       autocomplete="off"
       enterkeyhint="search"
       :tabindex="hidden ? -1 : undefined"
-      class="h-11 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+      class="h-11 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
     />
     <button
       data-testid="search-submit"

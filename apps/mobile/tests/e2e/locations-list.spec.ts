@@ -316,14 +316,19 @@ test.describe('closing', () => {
     await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
     await openList(page)
     await expect(page.getByRole('button', { name: 'Close' })).toHaveCount(0)
-    const handle = await page.locator('[data-slot="drawer-content"] > div').first().boundingBox()
+    const handle = await page.getByTestId('drawer-handle').boundingBox()
     const x = handle!.x + handle!.width / 2
     const y = handle!.y + handle!.height / 2
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    await page.mouse.move(x, y + 200, { steps: 8 })
-    await page.mouse.move(x, y + 500, { steps: 8 })
-    await page.mouse.up()
+    // A finger drag, sent the way a phone sends it.
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dy: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }],
+      })
+    await touch('touchStart', 0)
+    for (let dy = 25; dy <= 500; dy += 25) await touch('touchMove', dy)
+    await touch('touchEnd', 500)
     await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0)
     await expect(page.getByTestId('list-button')).toBeVisible()
     await expect(page.getByTestId('search-bar')).toBeVisible()

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CalendarDate } from '@internationalized/date'
-import { ChevronDown, ChevronLeft, ChevronRight, Trash2, X } from '@lucide/vue'
+import { ChevronDown, ChevronLeft, ChevronRight, Trash2 } from '@lucide/vue'
 import { format, subMonths, subWeeks } from 'date-fns'
 import { CalendarRoot } from 'reka-ui'
 import type { DateValue } from 'reka-ui'
@@ -136,19 +136,12 @@ const dayAria = (day: DateValue) =>
       data-testid="full-history"
       class="data-[swipe-direction=down]:mt-0 data-[swipe-direction=down]:h-dvh data-[swipe-direction=down]:max-h-dvh"
     >
-      <div class="flex items-center gap-3 px-4 pt-safe pb-2">
-        <div class="min-w-0 flex-1 pt-3">
+      <!-- No X button (FR-004c): the drawer closes with a swipe down, the back button, or Escape. -->
+      <div class="px-4 pt-safe pb-2">
+        <div class="min-h-11 pt-3">
           <DrawerTitle class="text-base font-semibold">All entries</DrawerTitle>
           <DrawerDescription class="sr-only">Every entry, newest first, by day.</DrawerDescription>
         </div>
-        <button
-          type="button"
-          aria-label="Close"
-          class="touch-target mt-3 flex items-center justify-center rounded-full"
-          @click="emit('update:open', false)"
-        >
-          <X class="size-5" aria-hidden="true" />
-        </button>
       </div>
 
       <div class="relative min-h-0 flex-1">

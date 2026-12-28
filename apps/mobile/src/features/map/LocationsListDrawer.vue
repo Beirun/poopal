@@ -69,7 +69,8 @@ const selectedTitle = computed(
       class="data-[swipe-direction=down]:mt-0 data-[swipe-direction=down]:h-dvh data-[swipe-direction=down]:max-h-none data-[swipe-direction=down]:rounded-none"
     >
       <div class="flex h-full min-h-0 flex-col pt-safe pb-safe">
-        <header class="flex items-center gap-2 px-4 py-3">
+        <!-- No X button (FR-004c): the drawer closes with a swipe down, the back button, or Escape. -->
+        <header class="flex min-h-17 items-center gap-2 px-4 py-3">
           <button
             v-if="selectedId"
             type="button"
@@ -89,14 +90,6 @@ const selectedTitle = computed(
                 : 'Approved toilets and your own suggestions'
             }}</DrawerDescription>
           </div>
-          <button
-            type="button"
-            class="touch-target flex items-center justify-center rounded-full"
-            aria-label="Close"
-            @click="emit('update:open', false)"
-          >
-            <X class="size-5" aria-hidden="true" />
-          </button>
         </header>
 
         <div

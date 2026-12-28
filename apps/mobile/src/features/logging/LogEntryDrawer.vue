@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { House, MapPinOff, Toilet, X } from '@lucide/vue'
+import { House, MapPinOff, Toilet } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
@@ -68,21 +68,12 @@ function save() {
       class="data-[swipe-direction=down]:mt-0 data-[swipe-direction=down]:h-dvh data-[swipe-direction=down]:max-h-none data-[swipe-direction=down]:rounded-none"
     >
       <div class="flex h-full flex-col pt-safe pb-safe">
-        <header class="flex items-start justify-between gap-4 px-4 py-3">
-          <div>
-            <DrawerTitle class="text-lg font-semibold">Where are you?</DrawerTitle>
-            <DrawerDescription class="text-sm text-muted-foreground"
-              >Pick the place for this entry.</DrawerDescription
-            >
-          </div>
-          <button
-            type="button"
-            class="touch-target flex items-center justify-center rounded-full"
-            aria-label="Close"
-            @click="emit('update:open', false)"
+        <!-- No X button (FR-004c): the drawer closes with a swipe down, the back button, or Escape. -->
+        <header class="px-4 py-3">
+          <DrawerTitle class="text-lg font-semibold">Where are you?</DrawerTitle>
+          <DrawerDescription class="text-sm text-muted-foreground"
+            >Pick the place for this entry.</DrawerDescription
           >
-            <X class="size-5" aria-hidden="true" />
-          </button>
         </header>
 
         <div class="flex-1 overflow-y-auto px-4">
