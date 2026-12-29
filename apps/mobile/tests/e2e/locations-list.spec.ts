@@ -482,20 +482,33 @@ test.describe('sliding details (scenarios 5 and 6; FR-051)', () => {
     await signIn(page, USER)
     await openMap(page)
     await openList(page)
+    // Each animation is noted as it starts, since on a slow machine it can be over before a check could see it.
+    await page.evaluate(() => {
+      const seen: { name: string; ms: number }[] = []
+      ;(window as unknown as { slides: typeof seen }).slides = seen
+      document.addEventListener('animationstart', (event) => {
+        const el = event.target as HTMLElement
+        if (el.dataset.testid !== 'details-slide') return
+        seen.push({
+          // Scoped styles add a hash to the keyframes' name.
+          name: event.animationName.replace(/-[0-9a-f]{6,}$/, ''),
+          ms: parseFloat(getComputedStyle(el).animationDuration) * 1000,
+        })
+      })
+    })
+    const slides = () =>
+      page.evaluate(() => (window as unknown as { slides: { name: string; ms: number }[] }).slides)
     await rowFor(page, 'Riverside Cafe').click()
     const details = page.getByTestId('details-slide')
     await expect(details).toBeVisible()
-    const opening = await details.evaluate((el) => ({
-      name: getComputedStyle(el).animationName,
-      ms: parseFloat(getComputedStyle(el).animationDuration) * 1000,
-    }))
-    expect(opening.name).toMatch(/details-slide-in/)
+    await expect.poll(async () => (await slides()).map((a) => a.name)).toContain('details-slide-in')
+    const opening = (await slides()).find((a) => a.name === 'details-slide-in')!
     expect(opening.ms).toBeGreaterThanOrEqual(150)
     expect(opening.ms).toBeLessThanOrEqual(300)
     await page.getByRole('button', { name: 'Back' }).click()
-    expect(await details.evaluate((el) => getComputedStyle(el).animationName)).toMatch(
-      /details-slide-out/,
-    )
+    await expect
+      .poll(async () => (await slides()).map((a) => a.name))
+      .toContain('details-slide-out')
     await expect(details).toHaveCount(0)
     await expect(rowFor(page, 'Riverside Cafe')).toBeVisible()
   })
