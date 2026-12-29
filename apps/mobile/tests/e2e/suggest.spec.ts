@@ -167,12 +167,22 @@ test.describe('pinning (scenario 2)', () => {
     page,
   }) => {
     await add(page).click()
+    // The slide is noted as it starts, since on a slow machine it can be over before a check could see it.
+    await page.evaluate(() => {
+      const seen: string[] = []
+      ;(window as unknown as { slides: string[] }).slides = seen
+      document.addEventListener('animationstart', (event) => {
+        if ((event.target as HTMLElement).dataset.testid === 'pin-location-bar')
+          seen.push(event.animationName)
+      })
+    })
     await tapMap(page, 0, -60)
     await expect(pinLocation(page)).toBeVisible()
-    const animation = await pinLocation(page).evaluate(
-      (el) => getComputedStyle(el.closest('[data-testid="pin-location-bar"]')!).animationName,
-    )
-    expect(animation).toMatch(/pin-location-in/)
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { slides: string[] }).slides.join()))
+      .toMatch(/pin-location-in/)
+    // Measured once the slide is over.
+    await page.waitForTimeout(400)
     const box = (await pinLocation(page).boundingBox())!
     const width = page.viewportSize()!.width
     expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(4)

@@ -77,4 +77,13 @@
   - Removing X buttons covers buttons that close a drawer. The admin's disapprove X, the photo remove X, and the banner's close X keep their jobs (FR-004c).
   - While viewing a location with View in Map, the other map controls stay hidden and toilet icons do nothing, so the Back button and the bottom handle are the only ways out besides the device's back button.
   - Closing the add form without submitting returns to the pinning step with the pin kept (FR-043).
+- The changes in Update 10 (2026-12-29) were specified by the user, with a screenshot of grouped settings rows, and eight answers (Clarifications, Session 2026-12-29). Defaults added around them, to review:
+  - Signed-out visitors now see the pending suggestions too (read only), so pending suggestions are public, without a submitter name.
+  - The Prefer not to say icon is an eye crossed out, read as "kept private". Male and Female use restroom sign figures drawn for the app.
+  - Delete account moves into the Security section, below Change Password.
+  - Names are 1 to 50 characters. A birthdate must give an age of at least 13 and not be before 1900.
+  - Display name may be left empty at sign-up and then becomes the first and last name together.
+  - The 60-day lock counts from the exact time of the change, and accounts made before this update set gender and birthdate once without a lock.
+  - Suggestion History groups suggestions by the day they were made, and its jump to menu says "First suggestion".
+  - View in Map from Suggestion History opens the Map tab, and coming back returns to Suggestion History on the same details.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
