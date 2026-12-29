@@ -86,4 +86,7 @@
   - The 60-day lock counts from the exact time of the change, and accounts made before this update set gender and birthdate once without a lock.
   - Suggestion History groups suggestions by the day they were made, and its jump to menu says "First suggestion".
   - View in Map from Suggestion History opens the Map tab, and coming back returns to Suggestion History on the same details.
+- The changes in Update 11 (2026-12-29) were specified by the user, who answered two questions (Clarifications, Session 2026-12-29). Defaults added around them, to review:
+  - The grayed-out arrows still answer a tap so the tooltip can show, like the add button at the suggestion limit, and they are marked disabled for screen readers.
+  - Tapping the other arrow while the tooltip is open moves it to that arrow.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
