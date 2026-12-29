@@ -284,6 +284,26 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/LocationDetails' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /v1/me/suggestions:
+    get:
+      tags: [Locations]
+      summary: The caller's own suggestions, for Suggestion History
+      description: |
+        Every suggestion the caller made, in any status, newest first (FR-052e). The app groups
+        them by the day of `createdAt` in the device's local time.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/SuggestionItem' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
   /v1/locations/{id}/vote:
     put:
       tags: [Locations]
@@ -711,6 +731,17 @@ components:
         voteCount: { type: integer, description: Upvotes minus downvotes. }
         myVote: { type: [string, 'null'], enum: [up, down, null] }
         isOwn: { type: boolean, description: The caller suggested it, so cannot vote on it. }
+
+    SuggestionItem:
+      type: object
+      required: [id, addressText, status, lat, lng, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        addressText: { type: string }
+        status: { $ref: '#/components/schemas/Status' }
+        lat: { type: number }
+        lng: { type: number }
+        createdAt: { type: string, format: date-time }
 
     VoteResult:
       type: object

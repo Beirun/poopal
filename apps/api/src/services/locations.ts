@@ -6,6 +6,7 @@ import {
   type MapPoint,
   type MyVote,
   type NearbyPoint,
+  type SuggestionItem,
   type Role,
 } from '@poopal/shared'
 import { asc, eq, sql } from 'drizzle-orm'
@@ -305,4 +306,32 @@ export async function listLocations(
         ? encodeListCursor({ rank: last.rank, createdAt: last.created, id: last.id })
         : null,
   }
+}
+
+type SuggestionRow = {
+  id: string
+  address_text: string
+  status: LocationStatus
+  lat: number
+  lng: number
+  created_at: Date | string
+}
+
+/** Every suggestion this user made, in any status, newest first, for Suggestion History (FR-052e). */
+export async function mySuggestions(db: Db, userId: string): Promise<SuggestionItem[]> {
+  const rows = (await db.execute(sql`
+    select id, address_text, status, ST_Y(geom::geometry) as lat, ST_X(geom::geometry) as lng, created_at
+    from toilet_location
+    where submitted_by = ${userId}
+    order by created_at desc, id desc
+    limit 1000
+  `)) as unknown as SuggestionRow[]
+  return rows.map((row) => ({
+    id: row.id,
+    addressText: row.address_text,
+    status: row.status,
+    lat: Number(row.lat),
+    lng: Number(row.lng),
+    createdAt: new Date(row.created_at).toISOString(),
+  }))
 }

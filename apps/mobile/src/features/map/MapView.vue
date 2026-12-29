@@ -3,7 +3,7 @@ import { ArrowLeft } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { preparePhoto, realUploadDeps, uploadPhoto } from '@/lib/photos'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/session'
 import { getPosition } from '@/lib/geolocation'
 import { locationsVersion } from '@/lib/locations-signal'
@@ -121,8 +121,13 @@ useBackCloses(
   },
 )
 
-/** The location View in Map is showing, while the list drawer is put away (FR-051a). */
-const viewing = ref<{ id: string; lat: number; lng: number } | null>(null)
+/**
+ * The location View in Map is showing, while the list drawer is put away (FR-051a). `from` is set when it was
+ * opened from another screen, Suggestion History, which coming back returns to (FR-052g).
+ */
+const viewing = ref<{ id: string; lat: number; lng: number; from?: string } | null>(null)
+const route = useRoute()
+const router = useRouter()
 /** True once the drawer's own back step is gone and View in Map has taken its own. */
 const viewStep = ref(false)
 const controlsHidden = computed(() => flow.hidesFloatingUi || viewing.value !== null)
@@ -141,6 +146,11 @@ async function viewInMap(place: { id: string; lat: number; lng: number }) {
 /** Brings the drawer back on the same details. `popped` says the back button already took the step. */
 async function returnFromMap(popped = false) {
   if (!viewing.value) return
+  // Opened from Suggestion History: going back in the history returns there, on the same details.
+  if (viewing.value.from) {
+    router.back()
+    return
+  }
   viewing.value = null
   if (!popped && viewStep.value) {
     viewStep.value = false
@@ -228,7 +238,20 @@ onBeforeUnmount(() => {
   chrome.showTabBar('add-flow')
 })
 
+/** Suggestion History asked for a pin with `?view=<id>&lat=..&lng=..&from=suggestions` (FR-052g). */
+function viewFromRoute(): boolean {
+  const { view, lat, lng, from } = route.query
+  const place = { lat: Number(lat), lng: Number(lng) }
+  if (typeof view !== 'string' || !Number.isFinite(place.lat) || !Number.isFinite(place.lng))
+    return false
+  viewing.value = { id: view, ...place, from: typeof from === 'string' ? from : 'elsewhere' }
+  center.value = place
+  target.value = { ...place, zoom: STREET_ZOOM }
+  return true
+}
+
 onMounted(async () => {
+  if (viewFromRoute()) return
   // The Unpinned Location dialog may have asked for the flow to start (FR-022).
   flow.startFromRequest()
   const position = await getPosition()

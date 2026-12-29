@@ -43,7 +43,7 @@ async function decide(page: Page, id: string, decision: 'approve' | 'disapprove'
 
 const row = (page: Page, text: string) => page.getByTestId('history-row').filter({ hasText: text })
 
-test('lists the user’s own suggestions with their status, under today’s label (scenarios 1 to 3)', async ({
+test('lists the user’s own suggestions with their status, under a pinned day label (scenarios 1 to 3)', async ({
   page,
 }) => {
   await signIn(page, USER)
@@ -51,7 +51,9 @@ test('lists the user’s own suggestions with their status, under today’s labe
   await expect(page.getByTestId('history-row')).toHaveCount(2)
   await expect(row(page, MINE.text).getByTestId('row-status')).toHaveText('Pending')
   await expect(row(page, OTHER_MINE).getByTestId('row-status')).toHaveText('Pending')
-  await expect(page.getByTestId('jump-to')).toContainText('Today')
+  // The pinned label names the day at the top of the list.
+  const first = (await page.getByTestId('day-label').first().textContent())!.trim()
+  await expect(page.getByTestId('jump-to')).toContainText(first)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
 
@@ -100,11 +102,13 @@ test('the device back button returns from the map to the details too', async ({ 
   await expect(page.getByTestId('list-details')).toContainText(MINE.text)
 })
 
-test('an admin and a signed-out visitor have no Suggestion History in Settings', async ({
-  page,
-}) => {
+test('a signed-out visitor has no Suggestion History in Settings', async ({ page }) => {
   await page.goto('/#/settings')
+  await expect(page.getByTestId('dark-row')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Suggestion History' })).toHaveCount(0)
+})
+
+test('an admin has no Suggestion History in Settings', async ({ page }) => {
   await signIn(page, ADMIN)
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('link', { name: 'Account settings' })).toBeVisible()

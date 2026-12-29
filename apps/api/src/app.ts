@@ -29,6 +29,8 @@ import {
   decisionRoute,
   voteHandler,
   voteRoute,
+  mySuggestionsHandler,
+  mySuggestionsRoute,
   detailsHandler,
   detailsRoute,
   listHandler,
@@ -117,6 +119,7 @@ export function buildApp(options: AppOptions = {}) {
     .openapi(geocodeRoute, geocodeHandler(options.geocoder ?? defaultGeocoder()))
     .openapi(decisionRoute, decisionHandler)
     .openapi(voteRoute, voteHandler)
+    .openapi(mySuggestionsRoute, mySuggestionsHandler)
     .openapi(suggestRoute, suggestHandler(options.geocoder ?? defaultGeocoder()))
     .openapi(uploadRoute, uploadHandler)
     .openapi(activityRoute, activityHandler)
