@@ -111,6 +111,6 @@ test('a signed-out visitor has no Suggestion History in Settings', async ({ page
 test('an admin has no Suggestion History in Settings', async ({ page }) => {
   await signIn(page, ADMIN)
   await page.getByRole('link', { name: 'Settings' }).click()
-  await expect(page.getByRole('link', { name: 'Account settings' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Account Settings' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Suggestion History' })).toHaveCount(0)
 })
