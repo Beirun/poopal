@@ -51,6 +51,17 @@ export const ListItemSchema = z.object({
 })
 export type ListItem = z.infer<typeof ListItemSchema>
 
+/** A row of Suggestion History: one of the caller's own suggestions, in any status (FR-052e). */
+export const SuggestionItemSchema = z.object({
+  id: z.uuid(),
+  addressText: z.string(),
+  status: LocationStatusSchema,
+  lat: LatSchema,
+  lng: LngSchema,
+  createdAt: z.iso.datetime(),
+})
+export type SuggestionItem = z.infer<typeof SuggestionItemSchema>
+
 /** PUT /v1/locations/{id}/vote (FR-052a). */
 export const VoteRequestSchema = z.object({ vote: z.enum(VOTES) })
 export const VoteResultSchema = z.object({

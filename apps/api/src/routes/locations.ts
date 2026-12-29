@@ -8,6 +8,7 @@ import {
   MapPointSchema,
   NearbyPointSchema,
   NewLocationSchema,
+  SuggestionItemSchema,
   VoteRequestSchema,
   VoteResultSchema,
 } from '@poopal/shared'
@@ -29,6 +30,7 @@ import {
   decodeListCursor,
   listLocations,
   locationDetails,
+  mySuggestions,
   nearestApproved,
   parseBoundingBox,
 } from '../services/locations'
@@ -253,3 +255,21 @@ export const voteHandler: RouteHandler<typeof voteRoute, AuthedEnv> = async (c) 
   )
   return c.json(result, 200)
 }
+
+/** GET /v1/me/suggestions: the caller's own suggestions, in any status, newest first (FR-052e). */
+export const mySuggestionsRoute = createRoute({
+  method: 'get',
+  path: '/v1/me/suggestions',
+  middleware: [requireUser] as const,
+  responses: {
+    200: {
+      description: "The caller's suggestions",
+      content: {
+        'application/json': { schema: z.object({ items: z.array(SuggestionItemSchema) }) },
+      },
+    },
+  },
+})
+
+export const mySuggestionsHandler: RouteHandler<typeof mySuggestionsRoute, AuthedEnv> = async (c) =>
+  c.json({ items: await mySuggestions(db, c.get('user').id) }, 200)

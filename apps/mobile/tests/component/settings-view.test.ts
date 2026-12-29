@@ -74,18 +74,25 @@ describe('a signed-in user (scenario 3)', () => {
     expect(one('[data-testid="auth-row"]')).toBeNull()
   })
 
-  test('the list reads Account settings, then dark mode, then Logout', async () => {
+  test('the list reads Account settings, then Suggestion History, then dark mode (FR-069)', async () => {
     await open('user')
     const order = Array.from(
       document.body.querySelectorAll('[data-testid="settings-list"] > *'),
     ).map((el) => el.getAttribute('data-testid'))
-    expect(order.slice(0, 3)).toEqual(['account-row', 'dark-row', 'logout-row'])
+    expect(order.slice(0, 3)).toEqual(['account-row', 'suggestions-row', 'dark-row'])
+    expect(order.at(-1)).toBe('logout-row')
   })
 
-  test('an admin gets the same list', async () => {
+  test('Suggestion History opens its own screen (US10 scenario 1)', async () => {
+    await open('user')
+    expect(button('Suggestion History')!.getAttribute('href')).toBe('/settings/suggestions')
+  })
+
+  test('an admin gets the same list without Suggestion History', async () => {
     await open('admin')
     expect(button('Account settings')).toBeTruthy()
     expect(button('Logout')).toBeTruthy()
+    expect(button('Suggestion History')).toBeUndefined()
   })
 
   test('still shows the About section with the map credit', async () => {
@@ -106,9 +113,10 @@ describe('someone who is not signed in (scenario 4)', () => {
     expect(button('Sign up')!.getAttribute('href')).toBe('/sign-up')
   })
 
-  test('has no Account settings, since there is no account', async () => {
+  test('has no Account settings or Suggestion History, since there is no account', async () => {
     await open(null)
     expect(button('Account settings')).toBeUndefined()
+    expect(button('Suggestion History')).toBeUndefined()
   })
 
   test('can still use dark mode', async () => {

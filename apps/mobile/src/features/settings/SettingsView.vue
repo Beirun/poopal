@@ -36,6 +36,17 @@ const signOut = useSignOut()
         <ChevronRight class="size-5 text-muted-foreground" aria-hidden="true" />
       </RouterLink>
 
+      <!-- A regular user's own suggestions with their status. Admins' are approved at once (FR-069). -->
+      <RouterLink
+        v-if="session.isSignedIn && !session.isAdmin"
+        to="/settings/suggestions"
+        data-testid="suggestions-row"
+        class="touch-target flex items-center justify-between rounded-xl border px-4 py-3"
+      >
+        <span>Suggestion History</span>
+        <ChevronRight class="size-5 text-muted-foreground" aria-hidden="true" />
+      </RouterLink>
+
       <div
         data-testid="dark-row"
         class="touch-target flex items-center justify-between rounded-xl border px-4 py-3"
