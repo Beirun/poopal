@@ -2,6 +2,7 @@
 import type { ListItem, LocationDetails, VoteChoice } from '@poopal/shared'
 import { ArrowBigDown, ArrowBigUp, ArrowLeft, Check, Toilet, X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import EmptyMascot from '@/components/EmptyMascot.vue'
 import TimedBanner from '@/components/TimedBanner.vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
@@ -184,14 +185,15 @@ const selectedTitle = computed(
               >
                 Loading...
               </p>
-              <p
+              <div
                 v-else-if="status === 'ready' && items.length === 0"
                 data-testid="list-empty"
                 role="status"
-                class="px-4 py-3 text-sm text-muted-foreground"
+                class="flex flex-col items-center gap-3 px-4 pt-12 pb-6 text-center text-sm text-muted-foreground"
               >
-                No suggestions are waiting for review.
-              </p>
+                <EmptyMascot class="h-32 w-auto" />
+                <p>No suggestions are waiting for review.</p>
+              </div>
 
               <TooltipProvider :delay-duration="0">
                 <ul v-if="items.length" class="divide-y">

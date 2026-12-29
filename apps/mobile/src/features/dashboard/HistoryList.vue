@@ -2,6 +2,7 @@
 import { Trash2 } from '@lucide/vue'
 import { format } from 'date-fns'
 import type { LocalEntry } from '@/lib/local-db/entry-repo'
+import EmptyMascot from '@/components/EmptyMascot.vue'
 import { placeLabel } from './history'
 
 defineProps<{
@@ -21,8 +22,9 @@ const emit = defineEmits<{ delete: [id: string]; more: [] }>()
     <div
       v-if="entries.length === 0"
       data-testid="history-list"
-      class="flex h-[18.75rem] items-center justify-center rounded-xl border border-dashed p-4"
+      class="flex h-[18.75rem] flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-4"
     >
+      <EmptyMascot class="h-28 w-auto text-muted-foreground" />
       <p class="text-center text-sm text-muted-foreground">
         No entries yet. Tap Log new entry to add one.
       </p>
