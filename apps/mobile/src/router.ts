@@ -1,9 +1,12 @@
 import {
   createRouter,
   createWebHashHistory,
+  type Router,
   type RouteRecordRaw,
   type RouterHistory,
 } from 'vue-router'
+// Bundled in the main chunk, so the policies open with no network, even where chunks load over the network.
+import PolicyView from './features/settings/PolicyView.vue'
 
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/dashboard' },
@@ -31,6 +34,18 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/settings/privacy',
+    name: 'privacy',
+    component: PolicyView,
+    meta: { policy: 'privacy' },
+  },
+  {
+    path: '/settings/terms',
+    name: 'terms',
+    component: PolicyView,
+    meta: { policy: 'terms' },
+  },
+  {
     path: '/forgot-password',
     name: 'forgot-password',
     component: () => import('./features/auth/ForgotPasswordView.vue'),
@@ -50,6 +65,16 @@ export const routes: RouteRecordRaw[] = [
   },
 ]
 
+const previous = new WeakMap<Router, string | null>()
+
+/** Where the current screen was opened from, or null when it was the first screen. */
+export const previousPath = (router: Router) => previous.get(router) ?? null
+
 /** Hash history avoids server routing in the Tauri webview. Tests pass a memory history. */
-export const createAppRouter = (history: RouterHistory = createWebHashHistory()) =>
-  createRouter({ history, routes })
+export function createAppRouter(history: RouterHistory = createWebHashHistory()) {
+  const router = createRouter({ history, routes })
+  router.afterEach((_to, from) => {
+    previous.set(router, from.matched.length ? from.fullPath : null)
+  })
+  return router
+}
