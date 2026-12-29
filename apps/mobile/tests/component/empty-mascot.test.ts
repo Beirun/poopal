@@ -22,6 +22,13 @@ describe('EmptyMascot', () => {
     expect(colors).toEqual([])
   })
 
+  test('has an unsure face: one brow raised, the other tilted, and a wavy mouth, drawn in the same color', () => {
+    const face = mount(EmptyMascot).get('[data-part="face"]')
+    expect(face.findAll('path')).toHaveLength(3)
+    expect(face.attributes('fill')).toBe('none')
+    expect(face.attributes('stroke')).toBe('currentColor')
+  })
+
   test('is decoration only, since the message next to it says the same', () => {
     const svg = mount(EmptyMascot).get('svg')
     expect(svg.attributes('aria-hidden')).toBe('true')
