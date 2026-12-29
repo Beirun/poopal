@@ -140,8 +140,14 @@ test('an empty history points to Log new entry, centered in a box as tall as 5 r
   const box = (await page.getByTestId('history-list').boundingBox())!
   expect(box.height).toBeGreaterThan(296)
   expect(box.height).toBeLessThan(306)
+  // The outline mascot and the message sit together in the middle of the box (FR-004d).
+  const mascot = page.getByTestId('history-list').getByTestId('empty-mascot')
+  await expect(mascot).toBeVisible()
+  const art = (await mascot.boundingBox())!
   const text = (await message.boundingBox())!
-  expect(Math.abs(text.y + text.height / 2 - (box.y + box.height / 2))).toBeLessThan(4)
+  expect(art.y + art.height).toBeLessThanOrEqual(text.y + 1)
+  const middle = (art.y + text.y + text.height) / 2
+  expect(Math.abs(middle - (box.y + box.height / 2))).toBeLessThan(6)
 })
 
 test('with fewer than 5 entries the history is still as tall as 5 rows, with the rows at the top (FR-009a)', async ({

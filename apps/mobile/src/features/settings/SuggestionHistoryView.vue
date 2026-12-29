@@ -3,6 +3,7 @@ import { ArrowLeft, Toilet } from '@lucide/vue'
 import { computed, onMounted } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import DayList from '@/components/DayList.vue'
+import EmptyMascot from '@/components/EmptyMascot.vue'
 import { Badge } from '@/components/ui/badge'
 import { groupByDay } from '@/lib/day-groups'
 import ListDetailsView from '@/features/map/ListDetailsView.vue'
@@ -87,15 +88,18 @@ onMounted(() => {
         >
           Loading...
         </p>
-        <p
+        <div
           v-else-if="history.status.value === 'ready' && history.items.value.length === 0"
           data-testid="history-empty"
           role="status"
-          class="px-4 py-3 text-sm text-muted-foreground"
+          class="flex flex-col items-center gap-3 px-4 pt-12 pb-6 text-center text-sm text-muted-foreground"
         >
-          You have no suggestions yet. Add one with the add button on the
-          <RouterLink to="/map" class="underline">Map tab</RouterLink>.
-        </p>
+          <EmptyMascot class="h-32 w-auto" />
+          <p>
+            You have no suggestions yet. Add one with the add button on the
+            <RouterLink to="/map" class="underline">Map tab</RouterLink>.
+          </p>
+        </div>
 
         <DayList
           v-if="history.items.value.length"

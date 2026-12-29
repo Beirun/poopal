@@ -183,6 +183,7 @@ describe('nothing yet (scenario 9)', () => {
     await open([])
     const empty = one('[data-testid="history-empty"]')!
     expect(empty.textContent).toMatch(/no suggestions yet/i)
+    expect(empty.querySelector('[data-testid="empty-mascot"]')).not.toBeNull()
     expect(empty.querySelector('a')!.getAttribute('href')).toBe('/map')
   })
 })
