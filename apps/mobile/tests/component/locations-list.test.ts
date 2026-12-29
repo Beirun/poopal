@@ -231,16 +231,52 @@ describe('votes for a signed-in regular user (scenarios 10 to 13; FR-050, FR-052
   })
 })
 
-describe('votes for a signed-out visitor (scenario 9)', () => {
-  test('the counts show, with a Sign in to vote note and no vote buttons', async () => {
+describe('votes for a signed-out visitor (scenario 9; FR-050)', () => {
+  const inRow = (n: number, testId: string) =>
+    one(`[data-id="${id(n)}"] [data-testid="${testId}"]`) as HTMLButtonElement | null
+  const tooltip = () => one('[data-testid="vote-tooltip"]')
+
+  test('the counts show with both arrows grayed out, and there is no sign-in note', async () => {
     await open({ items: [row(1, { voteCount: 4 })] })
-    expect(find('[data-testid="upvote"]')).toHaveLength(0)
     expect(find('[data-testid="vote-count"]').map((c) => c.text())).toEqual(['4'])
-    expect(one('[data-testid="sign-in-to-vote"]')!.textContent).toMatch(/sign in to vote/i)
+    for (const testId of ['upvote', 'downvote']) {
+      expect(inRow(1, testId)!.getAttribute('aria-disabled'), testId).toBe('true')
+      expect(inRow(1, testId)!.className, testId).toMatch(/opacity-/)
+    }
+    expect(one('[data-testid="sign-in-to-vote"]')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/sign in to vote on these/i)
   })
 
-  test('a signed-in user does not get the note', async () => {
-    await open({ signedIn: true })
-    expect(one('[data-testid="sign-in-to-vote"]')).toBeNull()
+  test('tapping an arrow says Sign in to vote and sends nothing', async () => {
+    const wrapper = await open({ items: [row(1)] })
+    expect(tooltip()).toBeNull()
+    inRow(1, 'upvote')!.click()
+    await flushPromises()
+    expect(tooltip()!.textContent?.trim()).toBe('Sign in to vote')
+    expect(wrapper.emitted('vote')).toBeUndefined()
+  })
+
+  test('the tooltip closes on a tap anywhere else', async () => {
+    await open({ items: [row(1)] })
+    inRow(1, 'downvote')!.click()
+    await flushPromises()
+    expect(tooltip()).not.toBeNull()
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await flushPromises()
+    expect(tooltip()).toBeNull()
+  })
+
+  test('a signed-in user gets working arrows and no tooltip', async () => {
+    const wrapper = await open({ items: [row(1)], signedIn: true })
+    expect(inRow(1, 'upvote')!.getAttribute('aria-disabled')).not.toBe('true')
+    inRow(1, 'upvote')!.click()
+    await flushPromises()
+    expect(tooltip()).toBeNull()
+    expect(wrapper.emitted('vote')?.[0]).toEqual([id(1), 'up'])
+  })
+
+  test('an admin still gets no arrows', async () => {
+    await open({ items: [row(1)], signedIn: true, isAdmin: true })
+    expect(find('[data-testid="upvote"]')).toHaveLength(0)
   })
 })

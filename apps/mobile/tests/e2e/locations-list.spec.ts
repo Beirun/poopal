@@ -111,16 +111,24 @@ test.describe('who sees what (scenarios 1, 2, 3, and 9)', () => {
     await expect(page.getByTestId('row-status')).toHaveCount(0)
   })
 
-  test('someone who is not signed in reads the pending suggestions and their details, with a note to sign in to vote (scenario 9)', async ({
+  test('someone who is not signed in reads the pending suggestions and their details, and the grayed-out arrows say Sign in to vote (scenario 9)', async ({
     page,
   }) => {
     await page.goto('/#/map')
     await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
     await openList(page)
     await expect(rows(page)).toHaveCount(7)
-    await expect(page.getByTestId('sign-in-to-vote')).toContainText('Sign in to vote')
-    await expect(rowFor(page, THEIRS_PENDING).getByTestId('vote-count')).toHaveText('1')
-    await expect(page.getByTestId('upvote')).toHaveCount(0)
+    await expect(page.getByTestId('sign-in-to-vote')).toHaveCount(0)
+    const row = rowFor(page, THEIRS_PENDING)
+    await expect(row.getByTestId('vote-count')).toHaveText('1')
+    await expect(row.getByTestId('upvote')).toHaveAttribute('aria-disabled', 'true')
+    // A finger can tap a grayed-out arrow; Playwright needs to be told to.
+    await row.getByTestId('upvote').click({ force: true })
+    await expect(page.getByTestId('vote-tooltip')).toHaveText('Sign in to vote')
+    await expect(row.getByTestId('vote-count')).toHaveText('1')
+    // A tap anywhere else closes it.
+    await page.mouse.click(180, 100)
+    await expect(page.getByTestId('vote-tooltip')).toHaveCount(0)
     await rowFor(page, 'Escolta Arcade').click()
     await expect(page.getByTestId('list-details')).toContainText('Inside the arcade')
   })
@@ -423,13 +431,6 @@ test.describe('votes (scenarios 10 to 14)', () => {
     await own.getByTestId('upvote').click()
     await expect(own.getByTestId('vote-count')).toHaveText('0')
     await expect(own.getByTestId('upvote')).toHaveAttribute('aria-pressed', 'false')
-  })
-
-  test('a signed-out visitor sees no vote buttons', async ({ page }) => {
-    await page.goto('/#/map')
-    await page.waitForFunction(() => window.__poopal?.map() != null, undefined, { timeout: 20_000 })
-    await openList(page)
-    await expect(page.getByTestId('upvote')).toHaveCount(0)
   })
 
   test('the vote buttons fit a 360 pixel row with the text', async ({ page }) => {

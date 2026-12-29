@@ -129,11 +129,31 @@ test('entries survive a reload, and the screen keeps working with no network', a
   await expect(rows(page)).toHaveCount(ENTRIES.length - 1)
 })
 
-test('an empty history points to Log new entry', async ({ page }) => {
+test('an empty history points to Log new entry, centered in a box as tall as 5 rows (FR-009a)', async ({
+  page,
+}) => {
   await open(page, [])
   await expect(count(page)).toHaveText('0')
-  await expect(page.getByText('No entries yet')).toContainText('Log new entry')
+  const message = page.getByText('No entries yet')
+  await expect(message).toContainText('Log new entry')
   await expect(page.getByRole('button', { name: 'Log new entry' })).toBeVisible()
+  const box = (await page.getByTestId('history-list').boundingBox())!
+  expect(box.height).toBeGreaterThan(296)
+  expect(box.height).toBeLessThan(306)
+  const text = (await message.boundingBox())!
+  expect(Math.abs(text.y + text.height / 2 - (box.y + box.height / 2))).toBeLessThan(4)
+})
+
+test('with fewer than 5 entries the history is still as tall as 5 rows, with the rows at the top (FR-009a)', async ({
+  page,
+}) => {
+  await open(page, ENTRIES.slice(0, 2))
+  await expect(rows(page)).toHaveCount(2)
+  const box = (await page.getByTestId('history-list').boundingBox())!
+  const rowHeight = (await rows(page).first().boundingBox())!.height
+  expect(Math.abs(box.height - rowHeight * 5)).toBeLessThan(rowHeight / 2)
+  const first = (await rows(page).first().boundingBox())!
+  expect(first.y - box.y).toBeLessThan(3)
 })
 
 // The history, its 5-row height, View More, and the full history drawer (FR-009 to FR-009d, US1 scenarios 8 to
