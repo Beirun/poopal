@@ -115,10 +115,15 @@ describe('applying a decision (scenarios 9 and 10)', () => {
       await call(app, '/v1/locations?bbox=-152.6,-32.6,-152.4,-32.4')
     ).json()) as { items: { id: string }[] }
     expect(map.items.some((i) => i.id === id)).toBe(false)
+    // It leaves the list of pending suggestions, and its submitter can still open it (Suggestion History).
     const list = (await (
       await call(app, '/v1/locations/list?limit=100', { headers: bearer(maker.token) })
     ).json()) as { items: { id: string; status: string }[] }
-    expect(list.items.find((i) => i.id === id)?.status).toBe('disapproved')
+    expect(list.items.some((i) => i.id === id)).toBe(false)
+    const own = (await (
+      await call(app, `/v1/locations/${id}`, { headers: bearer(maker.token) })
+    ).json()) as { status: string }
+    expect(own.status).toBe('disapproved')
   })
 
   test('the pending count of the submitter goes down by one', async () => {
@@ -202,8 +207,8 @@ describe('what is announced, and to whom', () => {
     await decide(id, 'approve', boss.token)
     await settle()
 
-    // Every signed-in list shows pending suggestions, so every signed-in viewer hears the decision.
-    for (const l of [forMaker, forAdmin, forBystander])
+    // Every list shows pending suggestions, signed out included, so everyone hears the decision.
+    for (const l of [forMaker, forAdmin, forBystander, signedOut])
       expect(l.of('location.decided')[0]?.data).toMatchObject({ id, status: 'approved' })
     for (const l of [signedOut, forMaker, forBystander, forAdmin])
       expect(l.of('location.approved')[0]?.data).toMatchObject({
@@ -213,8 +218,7 @@ describe('what is announced, and to whom', () => {
         lng: -152.5,
       })
     expect(forMaker.of('quota.changed')[0]?.data).toEqual({ pending: 0, limit: 5 })
-    // Private events stay private.
-    expect(signedOut.of('location.decided')).toHaveLength(0)
+    // The count of waiting suggestions stays private.
     expect(forBystander.of('quota.changed')).toHaveLength(0)
     expect(forAdmin.of('quota.changed')).toHaveLength(0)
     for (const l of [signedOut, forMaker, forBystander, forAdmin]) l.stop()
@@ -228,7 +232,7 @@ describe('what is announced, and to whom', () => {
     const forMaker = listen({ userId: maker.user!.id })
     await decide(id, 'disapprove', boss.token)
     await settle()
-    expect(signedOut.seen).toHaveLength(0)
+    expect(signedOut.of('location.approved')).toHaveLength(0)
     expect(forMaker.of('location.decided')[0]?.data).toMatchObject({ id, status: 'disapproved' })
     expect(forMaker.of('location.approved')).toHaveLength(0)
     expect(forMaker.of('quota.changed')[0]?.data).toEqual({ pending: 0, limit: 5 })

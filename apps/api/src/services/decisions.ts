@@ -52,8 +52,8 @@ export async function decideLocation(
     await publishEvent(tx, {
       type: 'location.decided',
       data: { id: row.id, status, decidedAt: new Date(row.decided_at).toISOString() },
-      // Every signed-in list shows pending suggestions, so a decision changes all of them (FR-049).
-      to: { signedIn: true },
+      // Every list shows pending suggestions, signed out included, so a decision changes all of them (FR-049).
+      to: { public: true },
     })
     // Everyone's map gains an approved toilet. A disapproved one is never announced publicly.
     if (status === 'approved')

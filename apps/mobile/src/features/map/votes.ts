@@ -13,8 +13,8 @@ export function withVote(item: ListItem, choice: VoteChoice): ListItem {
 }
 
 /**
- * Whether this viewer may vote on the row: signed in, not an admin, not their own suggestion, and only
- * while it waits for review (FR-052b, FR-052c).
+ * Whether this viewer may vote on the row: signed in, not an admin, and only while it waits for review. A
+ * submitter votes on their own suggestion like anyone (FR-052a to FR-052c).
  */
 export const canVote = (item: ListItem, viewer: { signedIn: boolean; admin: boolean }) =>
-  viewer.signedIn && !viewer.admin && !item.isOwn && item.status === 'pending'
+  viewer.signedIn && !viewer.admin && item.status === 'pending'

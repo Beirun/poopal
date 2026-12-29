@@ -63,8 +63,7 @@ const approveButton = (n: number) =>
   one(`[data-id="${id(n)}"] [data-testid="approve-button"]`) as HTMLElement
 const disapproveButton = (n: number) =>
   one(`[data-id="${id(n)}"] [data-testid="disapprove-button"]`) as HTMLElement
-const statusOf = (n: number) =>
-  one(`[data-id="${id(n)}"] [data-testid="row-status"]`)?.textContent ?? null
+const rowOf = (n: number) => one(`[data-id="${id(n)}"]`)
 
 beforeEach(async () => {
   setActivePinia(createPinia())
@@ -130,7 +129,7 @@ describe('asking (scenarios 4 and 5)', () => {
 })
 
 describe('Proceed, Cancel, and running out of time (scenarios 6 to 8)', () => {
-  test('Proceed applies the decision, closes the dialog, and the row shows its new status', async () => {
+  test('Proceed applies the decision, closes the dialog, and the row leaves the list', async () => {
     const { post } = await openList()
     approveButton(1).click()
     await flushPromises()
@@ -138,18 +137,17 @@ describe('Proceed, Cancel, and running out of time (scenarios 6 to 8)', () => {
     await flushPromises()
     expect(post).toHaveBeenCalledWith(`/v1/locations/${id(1)}/decision`, { decision: 'approve' })
     expect(one('[role="alertdialog"]')).toBeNull()
-    expect(statusOf(1)).toBe('Approved')
-    expect(approveButton(1)).toBeNull()
-    expect(statusOf(2)).toBeNull()
+    expect(rowOf(1)).toBeNull()
+    expect(rowOf(2)).not.toBeNull()
   })
 
-  test('a disapproval shows Disapproved', async () => {
+  test('a disapproval takes the row off the list too', async () => {
     await openList()
     disapproveButton(2).click()
     await flushPromises()
     button('Proceed').click()
     await flushPromises()
-    expect(statusOf(2)).toBe('Disapproved')
+    expect(rowOf(2)).toBeNull()
   })
 
   test('Cancel closes it and the suggestion stays pending', async () => {
@@ -187,7 +185,7 @@ describe('Proceed, Cancel, and running out of time (scenarios 6 to 8)', () => {
     button('Proceed').click()
     await flushPromises()
     expect(post).toHaveBeenCalledTimes(1)
-    expect(statusOf(2)).toBe('Disapproved')
+    expect(rowOf(2)).toBeNull()
   })
 })
 
@@ -199,7 +197,7 @@ describe('when it does not go through (scenario 11)', () => {
     const { get } = await openList()
     const lists = () => get.mock.calls.filter(([p]) => String(p).startsWith('/v1/locations/list'))
     const before = lists().length
-    rows[0]!.status = 'approved'
+    rows.splice(0, 1)
     approveButton(1).click()
     await flushPromises()
     button('Proceed').click()
@@ -207,7 +205,7 @@ describe('when it does not go through (scenario 11)', () => {
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/already decided/i))
     expect(one('[role="alertdialog"]')).toBeNull()
     await vi.waitFor(() => expect(lists().length).toBeGreaterThan(before))
-    await vi.waitFor(() => expect(statusOf(1)).toBe('Approved'))
+    await vi.waitFor(() => expect(rowOf(1)).toBeNull())
   })
 
   test('being offline says so and leaves the suggestion pending', async () => {
@@ -223,13 +221,13 @@ describe('when it does not go through (scenario 11)', () => {
     expect(approveButton(1)).not.toBeNull()
   })
 
-  test('another admin deciding while this dialog is open does not close it, and the row follows', async () => {
+  test('another admin deciding while this dialog is open does not close it, and the row leaves', async () => {
     await openList()
     approveButton(1).click()
     await flushPromises()
-    rows[0]!.status = 'disapproved'
+    rows.splice(0, 1)
     notifyListChanged()
-    await vi.waitFor(() => expect(statusOf(1)).toBe('Disapproved'))
+    await vi.waitFor(() => expect(rowOf(1)).toBeNull())
     expect(one('[role="alertdialog"]')).not.toBeNull()
   })
 })

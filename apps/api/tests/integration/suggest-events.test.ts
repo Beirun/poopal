@@ -40,7 +40,7 @@ function listen(who: { userId?: string; isAdmin?: boolean }) {
 const settle = () => sleep(250)
 
 describe('a regular user’s suggestion', () => {
-  test('tells every signed-in viewer, and the person who made it their new count of waiting suggestions (scenario 14)', async () => {
+  test('tells every open list, and the person who made it their new count of waiting suggestions (scenario 14)', async () => {
     const maker = await signUp(app)
     const adminUser = await signUp(app)
     await sql`update "user" set role = 'admin' where id = ${adminUser.user!.id}`
@@ -53,16 +53,16 @@ describe('a regular user’s suggestion', () => {
     const created = await (await suggest(maker.token, 1)).json()
     await settle()
 
-    // Every signed-in list shows pending suggestions now, so they all hear about a new one (FR-049).
-    for (const listener of [forMaker, forAdmin, forBystander]) {
+    // Every list shows pending suggestions now, signed out included, so they all hear about a new one (FR-049).
+    for (const listener of [forMaker, forAdmin, forBystander, signedOut]) {
       const [submitted] = listener.of('location.submitted')
       expect(submitted?.data).toMatchObject({ id: created.id, status: 'pending' })
     }
     expect(forMaker.of('quota.changed')[0]?.data).toEqual({ pending: 1, limit: 5 })
 
-    // The count is private, and nobody hears about anything signed out.
+    // The count of waiting suggestions is private.
     expect(forBystander.of('quota.changed')).toHaveLength(0)
-    expect(signedOut.seen).toHaveLength(0)
+    expect(signedOut.of('quota.changed')).toHaveLength(0)
     expect(forAdmin.of('quota.changed')).toHaveLength(0)
     for (const l of [signedOut, forMaker, forAdmin, forBystander]) l.stop()
   })

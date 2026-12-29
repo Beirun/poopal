@@ -17,9 +17,9 @@ The API pushes live updates over server-sent events from `GET /v1/events` (see [
 |-------|-----------|----------------|-------|
 | `location.approved` | Yes | Yes | Yes |
 | `ping` | Yes | Yes | Yes |
-| `location.submitted` | No | Yes, for every suggestion | Yes, for every suggestion |
-| `location.decided` | No | Yes, for every decision | Yes, for every decision |
-| `location.voted` | No | Yes, for every vote | Yes, for every vote |
+| `location.submitted` | Yes | Yes | Yes |
+| `location.decided` | Yes | Yes | Yes |
+| `location.voted` | Yes | Yes | Yes |
 | `quota.changed` | No | Yes, for themselves | No |
 | `entries.changed` | No | Yes, for their own entries | Yes, for their own entries |
 
@@ -42,7 +42,7 @@ A location became visible on the map. The app adds it to the map data and refres
 
 ### `location.submitted`
 
-A new suggestion was saved as pending. For admins it adds a row to the top of the review list and raises the pending count. Every signed-in list shows pending suggestions (FR-049), so every signed-in app refreshes its open list.
+A new suggestion was saved as pending. For admins it adds a row to the top of the review list and raises the pending count. Every User Suggested Locations list shows pending suggestions, signed out included (FR-049), so every app refreshes its open list.
 
 ```json
 {
@@ -56,7 +56,7 @@ A new suggestion was saved as pending. For admins it adds a row to the top of th
 
 ### `location.decided`
 
-An admin approved or disapproved a suggestion. The row's status changes and, for other admins, the check and X buttons disappear. This is how the second of two admins learns the location was already decided. A regular user's list drops someone else's suggestion once it is disapproved, and turns its vote buttons off once it is approved.
+An admin approved or disapproved a suggestion. The row's status changes and, for other admins, the check and X buttons disappear. This is how the second of two admins learns the location was already decided. Every open User Suggested Locations list drops the row, and the submitter's Suggestion History shows the new status.
 
 ```json
 {

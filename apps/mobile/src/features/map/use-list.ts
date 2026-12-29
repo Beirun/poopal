@@ -121,11 +121,12 @@ export function useLocationsList() {
     await loadDetails(id)
   }
 
-  /** A decision this device just made: show it at once, before the server's own announcement arrives. */
+  /**
+   * A decision this device just made: the suggestion leaves the list at once (FR-049), before the server's
+   * own announcement arrives. Open details stay until the user goes back.
+   */
   function applyDecision(decided: LocationDetails) {
-    items.value = items.value.map((i) =>
-      i.id === decided.id ? { ...i, status: decided.status } : i,
-    )
+    items.value = items.value.filter((i) => i.id !== decided.id)
     if (selectedId.value === decided.id) details.value = decided
   }
 

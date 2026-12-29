@@ -41,14 +41,17 @@ describe('POST /dev/reset-suggestions', () => {
     expect(seeded[0]?.n).toBe(SEED_PENDING.length)
   })
 
-  test('takes back the votes tests cast on the seeded suggestions (FR-052a)', async () => {
+  test('puts the votes on the seeded suggestions back to only their submitters’ own upvotes (FR-052a)', async () => {
     const { user } = await signUp(app)
     const target = SEED_PENDING[0]!.id
     await sql`insert into location_vote (location_id, user_id, value) values (${target}, ${user!.id}, 1)`
+    await sql`delete from location_vote where location_id = ${SEED_PENDING[1]!.id}`
     expect((await reset()).status).toBe(200)
-    const left =
-      await sql`select count(*)::int as n from location_vote where location_id in ${sql(SEED_PENDING.map((p) => p.id))}`
-    expect(left[0]?.n).toBe(0)
+    const votes = await sql`select v.location_id, v.value, v.user_id = l.submitted_by as own
+      from location_vote v join toilet_location l on l.id = v.location_id
+      where v.location_id in ${sql(SEED_PENDING.map((p) => p.id))}`
+    expect(votes).toHaveLength(SEED_PENDING.length)
+    expect(votes.every((v) => v.own === true && v.value === 1)).toBe(true)
   })
 
   test('leaves approved seed toilets and entries alone', async () => {

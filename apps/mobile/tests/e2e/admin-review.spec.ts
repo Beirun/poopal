@@ -44,7 +44,6 @@ async function openList(page: Page) {
 }
 
 const row = (page: Page, id: string) => page.locator(`[data-id="${id}"]`)
-const status = (page: Page, id: string) => row(page, id).getByTestId('row-status')
 const dialog = (page: Page) => page.getByRole('alertdialog')
 
 async function token(email: string) {
@@ -69,7 +68,7 @@ const onMap = async (id: string) =>
   ).items.some((i) => i.id === id)
 
 test.describe('the rows (scenarios 1 to 3)', () => {
-  test('pending ones come first with a check and an X, and decided ones only a label', async ({
+  test('only pending suggestions are listed, each with a check and an X (scenarios 1 and 2)', async ({
     page,
   }) => {
     await signIn(page, ADMIN_A)
@@ -77,15 +76,11 @@ test.describe('the rows (scenarios 1 to 3)', () => {
     const statuses = await page
       .getByTestId('list-row')
       .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-status')))
-    const firstDecided = statuses.findIndex((s) => s !== 'pending')
-    expect(firstDecided).toBeGreaterThan(0)
-    expect(statuses.slice(firstDecided)).not.toContain('pending')
-    // Seven pending suggestions are seeded, and each has both buttons.
+    expect(statuses).toHaveLength(7)
+    expect(statuses.every((s) => s === 'pending')).toBe(true)
     await expect(page.getByTestId('approve-button')).toHaveCount(7)
     await expect(page.getByTestId('disapprove-button')).toHaveCount(7)
-    const decided = page.locator('[data-testid="list-row"][data-status="approved"]').first()
-    await expect(decided.getByTestId('approve-button')).toHaveCount(0)
-    await expect(decided.getByTestId('row-status')).toHaveText('Approved')
+    await expect(page.getByTestId('row-status')).toHaveCount(0)
   })
 
   test('the buttons fit beside long text without pushing it off the screen', async ({ page }) => {
@@ -108,7 +103,7 @@ test.describe('the rows (scenarios 1 to 3)', () => {
   }) => {
     await signIn(page, MAKER)
     await openList(page)
-    await expect(page.getByTestId('row-status').first()).toBeVisible()
+    await expect(page.getByTestId('list-row').first()).toBeVisible()
     await expect(page.getByTestId('approve-button')).toHaveCount(0)
     await expect(page.getByTestId('disapprove-button')).toHaveCount(0)
 
@@ -175,7 +170,7 @@ test.describe('the dialog (scenarios 4 to 8)', () => {
 })
 
 test.describe('deciding (scenarios 6, 9, and 10)', () => {
-  test('Proceed approves: the row, the map for everyone, and the submitter’s list and count all follow', async ({
+  test('Proceed approves: the row leaves every list, it goes on the map for everyone, and the count follows', async ({
     page,
     browser,
     baseURL,
@@ -183,7 +178,7 @@ test.describe('deciding (scenarios 6, 9, and 10)', () => {
     const maker = await openWindow(browser, baseURL)
     await signIn(maker.page, MAKER)
     await openList(maker.page)
-    await expect(status(maker.page, ONE.id)).toHaveText('Pending')
+    await expect(row(maker.page, ONE.id)).toHaveCount(1)
     expect(await pendingOf(MAKER)).toBe(2)
 
     await signIn(page, ADMIN_A)
@@ -191,16 +186,16 @@ test.describe('deciding (scenarios 6, 9, and 10)', () => {
     await row(page, ONE.id).getByTestId('approve-button').click()
     await dialog(page).getByRole('button', { name: 'Proceed' }).click()
     await expect(dialog(page)).toHaveCount(0)
-    await expect(status(page, ONE.id)).toHaveText('Approved')
+    await expect(row(page, ONE.id)).toHaveCount(0)
     await expect(row(page, ONE.id).getByTestId('approve-button')).toHaveCount(0)
 
-    await expect(status(maker.page, ONE.id)).toHaveText('Approved', { timeout: 2000 })
+    await expect(row(maker.page, ONE.id)).toHaveCount(0, { timeout: 2000 })
     expect(await onMap(ONE.id)).toBe(true)
     expect(await pendingOf(MAKER)).toBe(1)
     await maker.context.close()
   })
 
-  test('Proceed on an X disapproves: it stays off the map and the submitter sees Disapproved', async ({
+  test('Proceed on an X disapproves: it leaves every list and stays off the map', async ({
     page,
     browser,
     baseURL,
@@ -212,8 +207,8 @@ test.describe('deciding (scenarios 6, 9, and 10)', () => {
     await openList(page)
     await row(page, TWO.id).getByTestId('disapprove-button').click()
     await dialog(page).getByRole('button', { name: 'Proceed' }).click()
-    await expect(status(page, TWO.id)).toHaveText('Disapproved')
-    await expect(status(maker.page, TWO.id)).toHaveText('Disapproved', { timeout: 2000 })
+    await expect(row(page, TWO.id)).toHaveCount(0)
+    await expect(row(maker.page, TWO.id)).toHaveCount(0, { timeout: 2000 })
     expect(await onMap(TWO.id)).toBe(false)
     await maker.context.close()
   })
@@ -239,14 +234,14 @@ test.describe('deciding (scenarios 6, 9, and 10)', () => {
     await openList(page)
     await row(page, ONE.id).getByTestId('approve-button').click()
     await dialog(page).getByRole('button', { name: 'Proceed' }).click()
-    await expect(status(page, ONE.id)).toHaveText('Approved')
+    await expect(row(page, ONE.id)).toHaveCount(0)
     await expect.poll(placed, { timeout: 4000 }).not.toBeNull()
     await visitor.context.close()
   })
 })
 
 test.describe('two admins (scenario 11)', () => {
-  test('the second sees the new status at once, and confirming gets "already decided" and changes nothing', async ({
+  test('the row leaves the second admin’s list at once, and confirming gets "already decided" and changes nothing', async ({
     page,
     browser,
     baseURL,
@@ -265,10 +260,10 @@ test.describe('two admins (scenario 11)', () => {
     // The first admin approves it.
     await row(page, ONE.id).getByTestId('approve-button').click()
     await dialog(page).getByRole('button', { name: 'Proceed' }).click()
-    await expect(status(page, ONE.id)).toHaveText('Approved')
+    await expect(row(page, ONE.id)).toHaveCount(0)
 
     // The second admin's row follows, and the dialog is still there.
-    await expect(status(second.page, ONE.id)).toHaveText('Approved', { timeout: 2000 })
+    await expect(row(second.page, ONE.id)).toHaveCount(0, { timeout: 2000 })
     await expect(dialog(second.page)).toBeVisible()
 
     await dialog(second.page).getByRole('button', { name: 'Proceed' }).click()
@@ -276,12 +271,12 @@ test.describe('two admins (scenario 11)', () => {
       /already decided/i,
     )
     await expect(dialog(second.page)).toHaveCount(0)
-    await expect(status(second.page, ONE.id)).toHaveText('Approved')
+    await expect(row(second.page, ONE.id)).toHaveCount(0)
     expect(await onMap(ONE.id)).toBe(true)
     await second.context.close()
   })
 
-  test('a decision made by someone else shows on the other admin’s row within two seconds', async ({
+  test('a decision made by someone else takes the row off the other admin’s list within two seconds', async ({
     page,
     browser,
     baseURL,
@@ -293,7 +288,7 @@ test.describe('two admins (scenario 11)', () => {
     await openList(second.page)
     await row(second.page, TWO.id).getByTestId('disapprove-button').click()
     await dialog(second.page).getByRole('button', { name: 'Proceed' }).click()
-    await expect(status(page, TWO.id)).toHaveText('Disapproved', { timeout: 2000 })
+    await expect(row(page, TWO.id)).toHaveCount(0, { timeout: 2000 })
     await expect(row(page, TWO.id).getByTestId('approve-button')).toHaveCount(0)
     await second.context.close()
   })
@@ -308,7 +303,7 @@ test.describe('time to decide (SC-012)', () => {
     await openList(page)
     await row(page, TWO.id).getByTestId('approve-button').click()
     await dialog(page).getByRole('button', { name: 'Proceed' }).click()
-    await expect(status(page, TWO.id)).toHaveText('Approved')
+    await expect(row(page, TWO.id)).toHaveCount(0)
     expect(Date.now() - started).toBeLessThan(30_000)
   })
 })

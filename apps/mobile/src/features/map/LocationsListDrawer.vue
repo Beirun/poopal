@@ -3,10 +3,8 @@ import type { ListItem, LocationDetails, VoteChoice } from '@poopal/shared'
 import { ArrowBigDown, ArrowBigUp, ArrowLeft, Check, Toilet, X } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import TimedBanner from '@/components/TimedBanner.vue'
-import { Badge } from '@/components/ui/badge'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import ListDetailsView from './ListDetailsView.vue'
-import { statusBadge } from './list-labels'
 import type { ListDetailsProblem, ListStatus } from './use-list'
 import { canVote, nextVote } from './votes'
 
@@ -111,12 +109,10 @@ const selectedTitle = computed(
           </button>
           <div class="min-w-0 flex-1">
             <DrawerTitle class="text-lg font-semibold">{{
-              selectedId ? 'Details' : 'Locations'
+              selectedId ? 'Details' : 'User Suggested Locations'
             }}</DrawerTitle>
             <DrawerDescription class="sr-only">{{
-              selectedId
-                ? 'Everything known about this toilet'
-                : 'Approved toilets and suggestions waiting for review'
+              selectedId ? 'Everything known about this toilet' : 'Suggestions waiting for review'
             }}</DrawerDescription>
           </div>
         </header>
@@ -160,9 +156,16 @@ const selectedTitle = computed(
                 role="status"
                 class="px-4 py-3 text-sm text-muted-foreground"
               >
-                No locations to show yet. Approved toilets and suggestions appear here.
+                No suggestions are waiting for review.
               </p>
 
+              <p
+                v-if="!signedIn && !isAdmin && items.length"
+                data-testid="sign-in-to-vote"
+                class="px-4 py-2 text-sm text-muted-foreground"
+              >
+                Sign in to vote on these suggestions.
+              </p>
               <ul v-if="items.length" class="divide-y">
                 <li v-for="item in items" :key="item.id">
                   <div
@@ -174,23 +177,14 @@ const selectedTitle = computed(
                     <button
                       type="button"
                       data-testid="row-open"
-                      :aria-label="`${item.addressText}, ${statusBadge(item.status).label}`"
+                      :aria-label="item.addressText"
                       class="touch-target flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left"
-                      :class="signedIn || isAdmin ? '' : 'pr-4'"
                       @click="emit('select', item.id)"
                     >
                       <Toilet class="size-5 shrink-0" aria-hidden="true" />
                       <span data-testid="row-text" class="min-w-0 flex-1 truncate text-sm">{{
                         item.addressText
                       }}</span>
-                      <!-- The status is part of the row's tap area, so a tap on it opens the details too. -->
-                      <Badge
-                        v-if="!(isAdmin && item.status === 'pending')"
-                        data-testid="row-status"
-                        :variant="statusBadge(item.status).variant"
-                        class="shrink-0"
-                        >{{ statusBadge(item.status).label }}</Badge
-                      >
                     </button>
                     <div
                       v-if="isAdmin && item.status === 'pending'"
@@ -224,18 +218,18 @@ const selectedTitle = computed(
                       </button>
                     </div>
                     <div
-                      v-else-if="signedIn || isAdmin"
+                      v-else
                       class="flex shrink-0 items-center py-2 pl-2"
-                      :class="isAdmin ? 'pr-4' : 'pr-2'"
+                      :class="signedIn && !isAdmin ? 'pr-2' : 'pr-4'"
                     >
                       <!-- The count, then an upvote and a downvote button, as the request put it (FR-050).
-                         Admins see the count only (FR-052c), and signed-out visitors neither. -->
+                         Signed-out visitors see the count only (FR-052c). Every row is pending, so there is
+                         no status label. -->
                       <span
-                        v-if="signedIn || isAdmin"
                         data-testid="vote-count"
                         :aria-label="`${item.voteCount} votes`"
                         class="min-w-6 text-center text-sm tabular-nums"
-                        :class="isAdmin ? 'text-muted-foreground' : ''"
+                        :class="signedIn && !isAdmin ? '' : 'text-muted-foreground'"
                         >{{ item.voteCount }}</span
                       >
                       <template v-if="signedIn && !isAdmin">

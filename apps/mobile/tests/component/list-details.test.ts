@@ -87,7 +87,8 @@ describe('the details (scenario 5)', () => {
     expect(text).toContain('Floor 3')
     expect(text).toContain('Next to the food court')
     expect(text).toContain('Key at the desk')
-    expect(one('[data-testid="details-status"]')!.textContent).toBe('Approved')
+    // Everything in this list is pending, so the details carry no status label (FR-051).
+    expect(one('[data-testid="details-status"]')).toBeNull()
     expect(one('img[alt="Photo of the toilet"]')!.getAttribute('src')).toBe(
       'http://localhost:9000/p1.jpg',
     )
@@ -110,12 +111,22 @@ describe('the details (scenario 5)', () => {
     expect(one('img')).toBeNull()
   })
 
-  test.each([
-    ['pending', 'Pending'],
-    ['disapproved', 'Disapproved'],
-  ] as const)('a %s location says %s', async (status, label) => {
-    await open({ selectedId: id(2), details: details({ status }) })
-    expect(one('[data-testid="details-status"]')!.textContent).toBe(label)
+  test('the details view shows a status pill only when asked to, as Suggestion History does', async () => {
+    const { default: ListDetailsView } = await import('../../src/features/map/ListDetailsView.vue')
+    for (const [status, label] of [
+      ['pending', 'Pending'],
+      ['approved', 'Approved'],
+      ['disapproved', 'Disapproved'],
+    ] as const) {
+      const view = mount(ListDetailsView, {
+        props: { details: details({ status }), problem: null, title: 'x', showStatus: true },
+        attachTo: document.body,
+      })
+      mounted.push(view)
+      expect(view.get('[data-testid="details-status"]').text()).toBe(label)
+      view.unmount()
+      mounted.pop()
+    }
   })
 
   test('the list is covered and out of reach while the details are shown', async () => {

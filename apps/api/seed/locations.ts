@@ -2,7 +2,7 @@
 // use the same position. Fixed ids make the seed safe to run more than once.
 import { eq, sql } from 'drizzle-orm'
 import type { Db } from '../src/db/client'
-import { toiletLocation, user } from '../src/db/schema'
+import { locationVote, toiletLocation, user } from '../src/db/schema'
 
 export interface SeedLocation {
   id: string
@@ -224,5 +224,14 @@ export async function seedPending(db: Db) {
         submittedBy: owner.id,
       })
       .onConflictDoNothing({ target: toiletLocation.id })
+    await seedOwnUpvote(db, suggestion.id, owner.id)
   }
+}
+
+/** A new suggestion starts with its submitter's upvote (FR-045), and so does a seeded one. */
+export async function seedOwnUpvote(db: Db, locationId: string, userId: string) {
+  await db
+    .insert(locationVote)
+    .values({ locationId, userId, value: 1 })
+    .onConflictDoNothing({ target: [locationVote.locationId, locationVote.userId] })
 }

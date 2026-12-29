@@ -8,7 +8,14 @@ import { bearer, call, signUp } from '../helpers'
 const app = buildApp()
 const TAG = `list-${crypto.randomUUID().slice(0, 8)}`
 
-type Item = { id: string; addressText: string; status: string; lat: number; lng: number }
+type Item = {
+  id: string
+  addressText: string
+  status: string
+  lat: number
+  lng: number
+  isOwn?: boolean
+}
 type Page = { items: Item[]; nextCursor: string | null }
 
 const get = (query = '', token?: string | null) =>
@@ -68,57 +75,18 @@ describe('GET /v1/locations/list', () => {
     await location('disapproved-by-other', 'disapproved', other.id)
   })
 
-  test('a signed-out caller reads approved locations only (scenario 9)', async () => {
-    const items = mine(await everything(null))
-    expect(items.map((i) => i.status)).toEqual(['approved', 'approved'])
-    expect(labels(items).sort()).toEqual(['approved-by-other', 'approved-by-owner'])
+  test('everyone sees the pending suggestions only, signed out included (FR-049)', async () => {
+    for (const token of [null, owner.token, other.token, admin.token]) {
+      const items = mine(await everything(token))
+      expect(labels(items).sort()).toEqual(['pending-by-other', 'pending-by-owner'])
+      expect(items.every((i) => i.status === 'pending')).toBe(true)
+    }
   })
 
-  test('a regular user sees approved ones, everyone’s pending ones, and only their own disapproved ones (scenario 2)', async () => {
-    const items = await everything(owner.token)
-    expect(labels(items).sort()).toEqual([
-      'approved-by-other',
-      'approved-by-owner',
-      'disapproved-by-owner',
-      'pending-by-other',
-      'pending-by-owner',
-    ])
-  })
-
-  test('another user gets the mirror image: both pending ones, but only their own disapproved one', async () => {
-    const items = await everything(other.token)
-    expect(labels(items)).toContain('pending-by-owner')
-    expect(labels(items)).not.toContain('disapproved-by-owner')
-    expect(labels(items)).toContain('pending-by-other')
-    expect(labels(items)).toContain('disapproved-by-other')
-  })
-
-  test('an admin sees every location, and the pending ones come first', async () => {
-    const items = await everything(admin.token)
-    expect(labels(items).sort()).toEqual([
-      'approved-by-other',
-      'approved-by-owner',
-      'disapproved-by-other',
-      'disapproved-by-owner',
-      'pending-by-other',
-      'pending-by-owner',
-    ])
-    const firstOther = items.findIndex((i) => i.status !== 'pending')
-    expect(firstOther).toBeGreaterThan(-1)
-    expect(items.slice(firstOther).some((i) => i.status === 'pending')).toBe(false)
-  })
-
-  test('newest first within a status group', async () => {
+  test('newest first', async () => {
     const items = mine(await everything(owner.token))
-    // Created in this order: approved-by-owner, approved-by-other, pending-by-owner, disapproved-by-owner,
-    // pending-by-other.
-    expect(items.map((i) => i.addressText.replace(`${TAG} `, ''))).toEqual([
-      'pending-by-other',
-      'disapproved-by-owner',
-      'pending-by-owner',
-      'approved-by-other',
-      'approved-by-owner',
-    ])
+    // pending-by-owner was made before pending-by-other.
+    expect(labels(items)).toEqual(['pending-by-other', 'pending-by-owner'])
   })
 
   test('paging never repeats or skips a row, whatever the page size', async () => {
@@ -126,7 +94,7 @@ describe('GET /v1/locations/list', () => {
       const items = await everything(admin.token, limit)
       const ids = items.map((i) => i.id)
       expect(new Set(ids).size).toBe(ids.length)
-      expect(mine(items)).toHaveLength(6)
+      expect(mine(items)).toHaveLength(2)
     }
     const whole = (await everything(admin.token, 100)).map((i) => i.id)
     expect((await everything(admin.token, 2)).map((i) => i.id)).toEqual(whole)
@@ -169,6 +137,7 @@ describe('GET /v1/locations/list', () => {
 
   test('an invalid token reads as signed out', async () => {
     const items = mine(await everything('nonsense'))
-    expect(items.every((i) => i.status === 'approved')).toBe(true)
+    expect(items.map((i) => i.id)).toEqual(mine(await everything(null)).map((i) => i.id))
+    expect(items.every((i) => !i.isOwn)).toBe(true)
   })
 })

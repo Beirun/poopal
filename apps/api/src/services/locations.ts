@@ -118,8 +118,8 @@ type DetailsRow = {
 }
 
 /**
- * Everything the details drawer shows. A pending location is visible to every signed-in user, and a
- * disapproved one only to the person who suggested it and to admins. `viewer` is null for a signed-out caller. Admins have no personal
+ * Everything the details drawer shows. A pending location is visible to everyone, and a disapproved one
+ * only to the person who suggested it and to admins. `viewer` is null for a signed-out caller. Admins have no personal
  * tracking, so `viewerHasEntered` is never true for them (FR-035).
  */
 export async function locationDetails(
@@ -143,12 +143,12 @@ export async function locationDetails(
   `)) as unknown as DetailsRow[]
   const row = rows[0]
   if (!row) return null
-  // Any signed-in user may open a pending suggestion, since they can vote on it (FR-049). A disapproved
-  // one stays with its submitter and admins.
+  // Anyone may open a pending suggestion, since the list shows it to everyone (FR-049). A disapproved one
+  // stays with its submitter and admins.
   const visible =
     row.status === 'approved' ||
     viewer?.role === 'admin' ||
-    (viewer !== null && row.status === 'pending') ||
+    row.status === 'pending' ||
     (viewer !== null && row.submitted_by === viewer.id)
   if (!visible) return null
 
@@ -252,8 +252,7 @@ export const voteName = (value: number | null | undefined): MyVote =>
   value === 1 ? 'up' : value === -1 ? 'down' : null
 
 /**
- * What the list drawer shows (FR-049). Signed out: approved only. A regular user: approved, every pending
- * suggestion (so they can vote on it), and their own disapproved ones. An admin: everything, pending first.
+ * What the User Suggested Locations list shows (FR-049): every pending suggestion, for everyone, newest first.
  * Each row carries its vote count, the viewer's own vote, and whether the viewer suggested it. Newest first inside each group, and the cursor is a
  * position, not an offset, so rows added while the user pages do not repeat or hide a row.
  */
@@ -262,7 +261,6 @@ export async function listLocations(
   viewer: { id: string; role: Role } | null,
   page: { cursor: ListCursor | null; limit: number },
 ): Promise<{ items: ListItem[]; nextCursor: string | null }> {
-  const isAdmin = viewer?.role === 'admin'
   const viewerId = viewer?.id ?? null
   const after = page.cursor
     ? sql`where rank > ${page.cursor.rank}
@@ -279,12 +277,10 @@ export async function listLocations(
       select l.id, l.address_text, l.status, l.created_at,
              ST_Y(l.geom::geometry) as lat,
              ST_X(l.geom::geometry) as lng,
-             case when ${isAdmin}::boolean and l.status = 'pending' then 0 else 1 end as rank,
+             0 as rank,
              (${viewerId}::text is not null and l.submitted_by is not distinct from ${viewerId}::text) as is_own
       from toilet_location l
-      where l.status = 'approved'
-         or ${isAdmin}::boolean
-         or (${viewerId}::text is not null and (l.status = 'pending' or l.submitted_by = ${viewerId}::text))
+      where l.status = 'pending'
     ) visible
     ${after}
     order by rank, created_at desc, id desc
