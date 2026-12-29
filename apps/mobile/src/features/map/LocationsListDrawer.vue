@@ -3,6 +3,7 @@ import type { ListItem, LocationDetails, VoteChoice } from '@poopal/shared'
 import { ArrowBigDown, ArrowBigUp, ArrowLeft, Check, Toilet, X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import TimedBanner from '@/components/TimedBanner.vue'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import ListDetailsView from './ListDetailsView.vue'
 import type { ListDetailsProblem, ListStatus } from './use-list'
@@ -46,11 +47,12 @@ const viewer = computed(() => ({
   admin: props.isAdmin === true,
 }))
 /** The row whose grayed-out arrow a signed-out visitor tapped, so it says why (FR-050). */
-const signInTip = ref<{ id: string } | null>(null)
+const signInTip = ref<{ id: string; dir: 'up' | 'down' } | null>(null)
+const DIRECTIONS = ['up', 'down'] as const
 
 function tapVote(item: ListItem, tapped: 'up' | 'down') {
   if (!props.signedIn) {
-    signInTip.value = { id: item.id }
+    signInTip.value = { id: item.id, dir: tapped }
     return
   }
   emit('vote', item.id, nextVote(item.myVote, tapped))
@@ -191,119 +193,117 @@ const selectedTitle = computed(
                 No suggestions are waiting for review.
               </p>
 
-              <ul v-if="items.length" class="divide-y">
-                <li v-for="item in items" :key="item.id">
-                  <div
-                    data-testid="list-row"
-                    :data-id="item.id"
-                    :data-status="item.status"
-                    class="flex w-full items-center overflow-hidden"
-                  >
-                    <button
-                      type="button"
-                      data-testid="row-open"
-                      :aria-label="item.addressText"
-                      class="touch-target flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left"
-                      @click="emit('select', item.id)"
-                    >
-                      <Toilet class="size-5 shrink-0" aria-hidden="true" />
-                      <span data-testid="row-text" class="min-w-0 flex-1 truncate text-sm">{{
-                        item.addressText
-                      }}</span>
-                    </button>
+              <TooltipProvider :delay-duration="0">
+                <ul v-if="items.length" class="divide-y">
+                  <li v-for="item in items" :key="item.id">
                     <div
-                      v-if="isAdmin && item.status === 'pending'"
-                      class="flex shrink-0 items-center gap-2 py-2 pr-4 pl-3"
+                      data-testid="list-row"
+                      :data-id="item.id"
+                      :data-status="item.status"
+                      class="flex w-full items-center overflow-hidden"
                     >
-                      <span
-                        data-testid="vote-count"
-                        :aria-label="`${item.voteCount} votes`"
-                        class="min-w-6 text-center text-sm tabular-nums text-muted-foreground"
-                        >{{ item.voteCount }}</span
-                      >
                       <button
                         type="button"
-                        data-testid="approve-button"
-                        :aria-label="`Approve ${item.addressText}`"
-                        :disabled="deciding === item.id"
-                        class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full border disabled:opacity-50"
-                        @click="emit('review', item.id, 'approve')"
+                        data-testid="row-open"
+                        :aria-label="item.addressText"
+                        class="touch-target flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left"
+                        @click="emit('select', item.id)"
                       >
-                        <Check class="size-5" aria-hidden="true" />
+                        <Toilet class="size-5 shrink-0" aria-hidden="true" />
+                        <span data-testid="row-text" class="min-w-0 flex-1 truncate text-sm">{{
+                          item.addressText
+                        }}</span>
                       </button>
-                      <button
-                        type="button"
-                        data-testid="disapprove-button"
-                        :aria-label="`Disapprove ${item.addressText}`"
-                        :disabled="deciding === item.id"
-                        class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full border disabled:opacity-50"
-                        @click="emit('review', item.id, 'disapprove')"
+                      <div
+                        v-if="isAdmin && item.status === 'pending'"
+                        class="flex shrink-0 items-center gap-2 py-2 pr-4 pl-3"
                       >
-                        <X class="size-5" aria-hidden="true" />
-                      </button>
-                    </div>
-                    <div
-                      v-else
-                      class="relative flex shrink-0 items-center py-2 pl-2"
-                      :class="isAdmin ? 'pr-4' : 'pr-2'"
-                    >
-                      <!-- The count, then an upvote and a downvote button, as the request put it (FR-050).
+                        <span
+                          data-testid="vote-count"
+                          :aria-label="`${item.voteCount} votes`"
+                          class="min-w-6 text-center text-sm tabular-nums text-muted-foreground"
+                          >{{ item.voteCount }}</span
+                        >
+                        <button
+                          type="button"
+                          data-testid="approve-button"
+                          :aria-label="`Approve ${item.addressText}`"
+                          :disabled="deciding === item.id"
+                          class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full border disabled:opacity-50"
+                          @click="emit('review', item.id, 'approve')"
+                        >
+                          <Check class="size-5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="disapprove-button"
+                          :aria-label="`Disapprove ${item.addressText}`"
+                          :disabled="deciding === item.id"
+                          class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full border disabled:opacity-50"
+                          @click="emit('review', item.id, 'disapprove')"
+                        >
+                          <X class="size-5" aria-hidden="true" />
+                        </button>
+                      </div>
+                      <div
+                        v-else
+                        class="relative flex shrink-0 items-center py-2 pl-2"
+                        :class="isAdmin ? 'pr-4' : 'pr-2'"
+                      >
+                        <!-- The count, then an upvote and a downvote button, as the request put it (FR-050).
                          Signed out, the arrows are grayed out and a tap explains why. Every row is pending, so
                          there is no status label. -->
-                      <span
-                        v-if="signInTip?.id === item.id"
-                        data-testid="vote-tooltip"
-                        role="tooltip"
-                        class="pointer-events-none absolute top-1/2 right-full z-10 -translate-y-1/2 rounded-md bg-foreground px-2 py-1 text-xs whitespace-nowrap text-background shadow-md"
-                        >Sign in to vote</span
-                      >
-                      <span
-                        data-testid="vote-count"
-                        :aria-label="`${item.voteCount} votes`"
-                        class="min-w-6 text-center text-sm tabular-nums"
-                        :class="isAdmin ? 'text-muted-foreground' : ''"
-                        >{{ item.voteCount }}</span
-                      >
-                      <template v-if="!isAdmin">
-                        <button
-                          type="button"
-                          data-testid="upvote"
-                          :aria-label="`Upvote ${item.addressText}`"
-                          :aria-pressed="item.myVote === 'up' ? 'true' : 'false'"
-                          :disabled="signedIn && !canVote(item, viewer)"
-                          :aria-disabled="signedIn ? undefined : 'true'"
-                          class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
-                          :class="signedIn ? '' : 'opacity-40'"
-                          @click="tapVote(item, 'up')"
+                        <span
+                          data-testid="vote-count"
+                          :aria-label="`${item.voteCount} votes`"
+                          class="min-w-6 text-center text-sm tabular-nums"
+                          :class="isAdmin ? 'text-muted-foreground' : ''"
+                          >{{ item.voteCount }}</span
                         >
-                          <ArrowBigUp
-                            class="size-5"
-                            :class="item.myVote === 'up' ? 'fill-current' : ''"
-                            aria-hidden="true"
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="downvote"
-                          :aria-label="`Downvote ${item.addressText}`"
-                          :aria-pressed="item.myVote === 'down' ? 'true' : 'false'"
-                          :disabled="signedIn && !canVote(item, viewer)"
-                          :aria-disabled="signedIn ? undefined : 'true'"
-                          class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
-                          :class="signedIn ? '' : 'opacity-40'"
-                          @click="tapVote(item, 'down')"
-                        >
-                          <ArrowBigDown
-                            class="size-5"
-                            :class="item.myVote === 'down' ? 'fill-current' : ''"
-                            aria-hidden="true"
-                          />
-                        </button>
-                      </template>
+                        <template v-if="!isAdmin">
+                          <Tooltip
+                            v-for="dir in DIRECTIONS"
+                            :key="dir"
+                            :open="signInTip?.id === item.id && signInTip.dir === dir"
+                            @update:open="() => {}"
+                          >
+                            <TooltipTrigger as-child>
+                              <button
+                                type="button"
+                                :data-testid="`${dir}vote`"
+                                :aria-label="`${dir === 'up' ? 'Upvote' : 'Downvote'} ${item.addressText}`"
+                                :aria-pressed="item.myVote === dir ? 'true' : 'false'"
+                                :disabled="signedIn && !canVote(item, viewer)"
+                                :aria-disabled="signedIn ? undefined : 'true'"
+                                class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
+                                :class="signedIn ? '' : 'opacity-40'"
+                                @click="tapVote(item, dir)"
+                              >
+                                <ArrowBigUp
+                                  v-if="dir === 'up'"
+                                  class="size-5"
+                                  :class="item.myVote === 'up' ? 'fill-current' : ''"
+                                  aria-hidden="true"
+                                />
+                                <ArrowBigDown
+                                  v-else
+                                  class="size-5"
+                                  :class="item.myVote === 'down' ? 'fill-current' : ''"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </TooltipTrigger>
+                            <!-- Signed out, a tap on a grayed-out arrow says why (FR-050). -->
+                            <TooltipContent data-testid="vote-tooltip" side="top" :side-offset="4">
+                              Sign in to vote
+                            </TooltipContent>
+                          </Tooltip>
+                        </template>
+                      </div>
                     </div>
-                  </div>
-                </li>
-              </ul>
+                  </li>
+                </ul>
+              </TooltipProvider>
 
               <div v-if="hasMore" class="flex justify-center p-4">
                 <button

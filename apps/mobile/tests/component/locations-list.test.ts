@@ -256,7 +256,10 @@ describe('votes for a signed-out visitor (scenario 9; FR-050)', () => {
     expect(tooltip()).toBeNull()
     inRow(1, 'upvote')!.click()
     await flushPromises()
-    expect(tooltip()!.textContent?.trim()).toBe('Sign in to vote')
+    // Reka repeats the text in a hidden copy for screen readers, so the text is read as contained.
+    expect(tooltip()!.textContent).toContain('Sign in to vote')
+    // It is the shadcn-vue tooltip, like the add button's.
+    expect(tooltip()!.getAttribute('data-slot')).toBe('tooltip-content')
     expect(wrapper.emitted('vote')).toBeUndefined()
   })
 
