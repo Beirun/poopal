@@ -22,15 +22,21 @@ const { default: SuggestionHistoryView } =
   await import('../../src/features/settings/SuggestionHistoryView.vue')
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
-const HOUR = 3_600_000
 const now = new Date()
-const item = (n: number, status: string, hoursAgo: number) => ({
+/** A minute past the start of a local day, `daysAgo` days back, so the day never depends on the hour. */
+const item = (n: number, status: string, daysAgo: number) => ({
   id: id(n),
   addressText: `Toilet number ${n}`,
   status,
   lat: 14.6 + n / 1000,
   lng: 121,
-  createdAt: new Date(now.getTime() - hoursAgo * HOUR).toISOString(),
+  createdAt: new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - daysAgo,
+    0,
+    1,
+  ).toISOString(),
 })
 const details = (n: number, status: string) => ({
   id: id(n),
@@ -84,7 +90,7 @@ afterEach(() => {
 })
 
 describe('the list (scenarios 1 to 3)', () => {
-  const items = [item(1, 'pending', 1), item(2, 'approved', 26), item(3, 'disapproved', 24 * 10)]
+  const items = [item(1, 'pending', 0), item(2, 'approved', 1), item(3, 'disapproved', 10)]
 
   test('has a title and a way back to Settings', async () => {
     await open(items)
@@ -100,7 +106,7 @@ describe('the list (scenarios 1 to 3)', () => {
       'Toilet number 3',
     ])
     const labels = all('[data-testid="day-label"]').map((l) => l.textContent?.trim())
-    expect(labels[0]).toBe('Today')
+    expect(labels.slice(0, 2)).toEqual(['Today', 'Yesterday'])
     expect(labels).toHaveLength(3)
   })
 
@@ -129,7 +135,7 @@ describe('the list (scenarios 1 to 3)', () => {
 
 describe('details and View in Map (scenarios 5 to 7)', () => {
   test('tapping a row slides in its details, with the pill and View in Map', async () => {
-    await open([item(1, 'approved', 2)])
+    await open([item(1, 'approved', 0)])
     one('[data-testid="history-row"]')!.click()
     await flushPromises()
     expect(one('[data-testid="details-slide"]')).not.toBeNull()
@@ -138,7 +144,7 @@ describe('details and View in Map (scenarios 5 to 7)', () => {
   })
 
   test('back from the details shows the list again', async () => {
-    await open([item(1, 'approved', 2)])
+    await open([item(1, 'approved', 0)])
     one('[data-testid="history-row"]')!.click()
     await flushPromises()
     one('button[aria-label="Back to the list"]')!.click()
@@ -147,7 +153,7 @@ describe('details and View in Map (scenarios 5 to 7)', () => {
   })
 
   test('View in Map opens the Map tab on that pin, and remembers which details to come back to', async () => {
-    const { router } = await open([item(1, 'pending', 2)])
+    const { router } = await open([item(1, 'pending', 0)])
     one('[data-testid="history-row"]')!.click()
     await flushPromises()
     one('[data-testid="view-in-map"]')!.click()
@@ -166,7 +172,7 @@ describe('details and View in Map (scenarios 5 to 7)', () => {
   })
 
   test('opening with ?open= shows those details straight away', async () => {
-    await open([item(1, 'pending', 2)], `/settings/suggestions?open=${id(1)}`)
+    await open([item(1, 'pending', 0)], `/settings/suggestions?open=${id(1)}`)
     expect(one('[data-testid="details-slide"]')).not.toBeNull()
     expect(one('[data-testid="list-details"]')!.textContent).toContain('Toilet number 1')
   })

@@ -240,7 +240,8 @@ onBeforeUnmount(() => {
 
 /** Suggestion History asked for a pin with `?view=<id>&lat=..&lng=..&from=suggestions` (FR-052g). */
 function viewFromRoute(): boolean {
-  const { view, lat, lng, from } = route.query
+  // Some screens and tests show the map with no router, so there is no query to read.
+  const { view, lat, lng, from } = route?.query ?? {}
   const place = { lat: Number(lat), lng: Number(lng) }
   if (typeof view !== 'string' || !Number.isFinite(place.lat) || !Number.isFinite(place.lng))
     return false
