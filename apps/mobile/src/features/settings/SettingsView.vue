@@ -32,7 +32,7 @@ const signOut = useSignOut()
         data-testid="account-row"
         class="touch-target flex items-center justify-between rounded-xl border px-4 py-3"
       >
-        <span>Account settings</span>
+        <span>Account Settings</span>
         <ChevronRight class="size-5 text-muted-foreground" aria-hidden="true" />
       </RouterLink>
 

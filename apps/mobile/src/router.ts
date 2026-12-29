@@ -28,6 +28,18 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/settings/account/personal',
+    name: 'personal-info',
+    component: () => import('./features/settings/PersonalInfoView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/settings/account/password',
+    name: 'change-password',
+    component: () => import('./features/settings/ChangePasswordView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/settings/suggestions',
     name: 'suggestions',
     component: () => import('./features/settings/SuggestionHistoryView.vue'),
