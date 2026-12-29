@@ -36,6 +36,8 @@
 
 **Update 13**: "fix its hands", then "can you make it not dotted. and then add tall grass behind the mascot", "make the grass not just lines, but outlines", "remove the ones between its feet", then "check the poopal-empty-state.png in the ~/Downloads convert that to svg and then use that", and finally "now, change only the expression, leave everything else".
 
+**Update 14**: "for the darkmode of the empty state mascot. dont just invert the color. use this method: https://youtube.com/shorts/yRavle7OdkI" and "remove the color between its feet". The video ("Convert the black logo to white", Let's Design) shows a black line logo turned light for a dark background by filling its silhouette and cutting the lines out of it with Pathfinder, instead of recoloring the lines.
+
 ## Clarifications
 
 ### Session 2026-12-23
@@ -390,7 +392,7 @@ A signed-in regular user opens Suggestion History from the Settings tab and sees
 - **FR-004a**: Banners, the short messages that float over a screen (for example "Sign in to add a toilet." or "Can't load toilets right now."), MUST appear at the top of the screen, below the search bar where there is one, never at the bottom.
 - **FR-004b**: A banner MUST close by itself about 5 seconds after it appears, and MUST show a thin progress bar along its edge that empties over those 5 seconds. Its actions (such as Sign in or Try again) MUST work until it closes, and the user MUST be able to close it sooner. Showing the same banner again MUST start a fresh 5 seconds.
 - **FR-004c**: Drawers MUST NOT have an X button for closing. A drawer MUST close by being swiped down by its handle, with the device's back button or gesture, with Escape on a keyboard, or through its own actions (such as Save entry or Add Location). X icons that do something else stay: the admin's disapprove button, the button that removes a chosen photo, and the button that closes a banner early.
-- **FR-004d**: The empty state of every list (the Dashboard history, the User Suggested Locations list, and Suggestion History) MUST show a line drawing of the Poopal mascot above its message, shrugging in tall grass with a question mark beside it and an unsure look, drawn in the muted text color so it follows light and dark mode. It MUST be decoration only, hidden from screen readers, since the message says the same.
+- **FR-004d**: The empty state of every list (the Dashboard history, the User Suggested Locations list, and Suggestion History) MUST show a line drawing of the Poopal mascot above its message, shrugging in tall grass with a question mark beside it and an unsure look, drawn in the muted text color. In dark mode it MUST NOT be the lines inverted: the mascot MUST be a filled shape in that color with its lines cut out, so the eyes and lines stay dark as in light mode, while the grass, the question mark, and the motion lines around it stay as lines, and the gap between its feet stays empty. It MUST be decoration only, hidden from screen readers, since the message says the same.
 
 **Dashboard for regular and signed-out users: tracking**
 

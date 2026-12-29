@@ -1,6 +1,7 @@
 // The empty-state drawing that sits on empty lists, traced from poopal-empty-state.png (FR-004d).
 import { mount } from '@vue/test-utils'
 import { describe, expect, test } from 'vitest'
+import { defineComponent, h } from 'vue'
 import EmptyMascot from '../../src/components/EmptyMascot.vue'
 
 const lines = (wrapper: ReturnType<typeof mount>) => wrapper.get('defs > g')
@@ -56,11 +57,14 @@ describe('EmptyMascot', () => {
   })
 
   test('two drawings on one screen do not share ids', () => {
-    const ids = (w: ReturnType<typeof mount>) => w.findAll('[id]').map((el) => el.attributes('id'))
-    const a = ids(mount(EmptyMascot))
-    const b = ids(mount(EmptyMascot))
-    expect(a.length).toBe(3)
-    expect(a.filter((id) => b.includes(id))).toEqual([])
+    const screen = mount(
+      defineComponent({ render: () => h('div', [h(EmptyMascot), h(EmptyMascot)]) }),
+    )
+    const [a, b] = screen
+      .findAll('svg')
+      .map((svg) => svg.findAll('[id]').map((el) => el.attributes('id')))
+    expect(a).toHaveLength(3)
+    expect(a!.filter((id) => b!.includes(id))).toEqual([])
   })
 
   test('is decoration only, since the message next to it says the same', () => {
