@@ -29,11 +29,18 @@
     <path d="M77 99Q84 93 92 97" />
     <path d="M108 98Q115 97 122 100" />
     <circle cx="100" cy="134" r="4.5" />
-    <!-- A shrug: both arms out, palms up. -->
-    <path d="M38 128C27 128 20 121 18 111" />
-    <path d="M11 110Q18 102 25 109" />
-    <path d="M162 128C173 128 180 121 182 111" />
-    <path d="M175 109Q182 102 189 110" />
+    <!-- A shrug: each arm is a short tube from the body, ending in an open mitten with the palm up, the
+         fingers pointing out, and the thumb raised. -->
+    <path d="M41 122C33 124 27 120 24 113" />
+    <path d="M40 132C30 134 21 128 18 118" />
+    <path
+      d="M18 118C12 119 6 117 5 114C4 111 7 109 11 109C15 109 18.5 108 19.5 105.5C20.5 101.5 25 100.5 26 104C27 107 26 110 24 113"
+    />
+    <path d="M159 122C167 124 173 120 176 113" />
+    <path d="M160 132C170 134 179 128 182 118" />
+    <path
+      d="M182 118C188 119 194 117 195 114C196 111 193 109 189 109C185 109 181.5 108 180.5 105.5C179.5 101.5 175 100.5 174 104C173 107 174 110 176 113"
+    />
     <!-- Feet, and a dotted ground line. -->
     <path d="M78 153V158A8 8 0 0 0 94 158V154" />
     <path d="M106 154V158A8 8 0 0 0 122 158V153" />
