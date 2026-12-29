@@ -257,6 +257,8 @@ describe('votes for a signed-out visitor (scenario 9; FR-050)', () => {
     inRow(1, 'upvote')!.click()
     await flushPromises()
     expect(tooltip()!.textContent?.trim()).toBe('Sign in to vote')
+    // It is the shadcn-vue tooltip, like the add button's.
+    expect(tooltip()!.getAttribute('data-slot')).toBe('tooltip-content')
     expect(wrapper.emitted('vote')).toBeUndefined()
   })
 
