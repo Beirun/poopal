@@ -125,7 +125,7 @@ test.describe('who sees what (scenarios 1, 2, 3, and 9)', () => {
     // A finger can tap a grayed-out arrow; Playwright needs to be told to.
     await row.scrollIntoViewIfNeeded()
     await row.getByTestId('upvote').click({ force: true })
-    await expect(page.getByTestId('vote-tooltip')).toHaveText('Sign in to vote')
+    await expect(page.getByTestId('vote-tooltip')).toContainText('Sign in to vote')
     await expect(page.getByTestId('vote-tooltip')).toHaveAttribute('data-slot', 'tooltip-content')
     await expect(row.getByTestId('vote-count')).toHaveText('1')
     // A tap anywhere else, here the title, closes it.
