@@ -34,6 +34,8 @@
 
 **Update 12**: "create an svg for the empty state. make it an outline of the mascot. change the expression and pose, you decide on what. use this svg on empty states of lists"
 
+**Update 13**: "fix its hands", then "can you make it not dotted. and then add tall grass behind the mascot", "make the grass not just lines, but outlines", "remove the ones between its feet", then "check the poopal-empty-state.png in the ~/Downloads convert that to svg and then use that", and finally "now, change only the expression, leave everything else".
+
 ## Clarifications
 
 ### Session 2026-12-23
@@ -388,7 +390,7 @@ A signed-in regular user opens Suggestion History from the Settings tab and sees
 - **FR-004a**: Banners, the short messages that float over a screen (for example "Sign in to add a toilet." or "Can't load toilets right now."), MUST appear at the top of the screen, below the search bar where there is one, never at the bottom.
 - **FR-004b**: A banner MUST close by itself about 5 seconds after it appears, and MUST show a thin progress bar along its edge that empties over those 5 seconds. Its actions (such as Sign in or Try again) MUST work until it closes, and the user MUST be able to close it sooner. Showing the same banner again MUST start a fresh 5 seconds.
 - **FR-004c**: Drawers MUST NOT have an X button for closing. A drawer MUST close by being swiped down by its handle, with the device's back button or gesture, with Escape on a keyboard, or through its own actions (such as Save entry or Add Location). X icons that do something else stay: the admin's disapprove button, the button that removes a chosen photo, and the button that closes a banner early.
-- **FR-004d**: The empty state of every list (the Dashboard history, the User Suggested Locations list, and Suggestion History) MUST show an outline drawing of the Poopal mascot above its message, shrugging with a puzzled look, drawn in the muted text color so it follows light and dark mode. It MUST be decoration only, hidden from screen readers, since the message says the same.
+- **FR-004d**: The empty state of every list (the Dashboard history, the User Suggested Locations list, and Suggestion History) MUST show a line drawing of the Poopal mascot above its message, shrugging in tall grass with a question mark beside it and an unsure look, drawn in the muted text color so it follows light and dark mode. It MUST be decoration only, hidden from screen readers, since the message says the same.
 
 **Dashboard for regular and signed-out users: tracking**
 
