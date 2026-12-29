@@ -110,7 +110,7 @@ export function buildApp(options: AppOptions = {}) {
     '*',
     cors({
       origin: (origin) => (config.allowedOrigins.includes(origin) ? origin : null),
-      allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowHeaders: ['authorization', 'content-type'],
       exposeHeaders: ['set-auth-token'],
       maxAge: 600,

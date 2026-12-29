@@ -42,6 +42,8 @@ async function signUp(page: Page, email: string, name = 'Sam Test', password = P
   await page.getByRole('checkbox', { name: /I agree/ }).click()
   await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page).toHaveURL(/#\/dashboard/)
+  // The Dashboard finishes loading before the next screen, so the screen change is not cut short.
+  await expect(count(page)).toBeVisible()
 }
 async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.goto('/#/sign-in')
@@ -276,7 +278,7 @@ test.describe('account settings (scenarios 8 and 18 to 23)', () => {
       'aria-checked',
       'true',
     )
-    await expect(page.getByRole('radio', { name: 'Male' })).toBeDisabled()
+    await expect(page.getByRole('radio', { name: 'Male', exact: true })).toBeDisabled()
     await expect(page.getByLabel('Birthdate')).toBeEnabled()
   })
 
@@ -308,7 +310,7 @@ test.describe('signing up (scenarios 24 and 25)', () => {
     await page.goto('/#/sign-up')
     await page.getByLabel('First Name').fill('Sam')
     await page.getByLabel('Last Name').fill('Test')
-    await page.getByRole('radio', { name: 'Male' }).click()
+    await page.getByRole('radio', { name: 'Male', exact: true }).click()
     await page.getByLabel('Birthdate').fill('1995-05-17')
     await page.getByLabel('Email').fill(unique())
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD)

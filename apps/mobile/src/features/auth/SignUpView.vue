@@ -186,7 +186,7 @@ async function submit() {
           {{ errors.password }}
         </p>
       </div>
-      <div data-testid="accept-terms-row" class="flex items-start gap-3">
+      <div data-testid="accept-terms-row" class="flex min-h-11 items-center gap-3">
         <Checkbox
           id="accept-terms"
           v-model="agreed"
