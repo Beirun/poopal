@@ -101,7 +101,7 @@ const scopes: Scope[] = [
   },
   {
     name: 'location details in the list',
-    ready: '[data-testid="details-status"]',
+    ready: '[data-testid="view-in-map"]',
     open: async (p) => {
       await p.goto('/#/dashboard')
       await openMap(p)
