@@ -123,11 +123,12 @@ test.describe('who sees what (scenarios 1, 2, 3, and 9)', () => {
     await expect(row.getByTestId('vote-count')).toHaveText('1')
     await expect(row.getByTestId('upvote')).toHaveAttribute('aria-disabled', 'true')
     // A finger can tap a grayed-out arrow; Playwright needs to be told to.
+    await row.scrollIntoViewIfNeeded()
     await row.getByTestId('upvote').click({ force: true })
     await expect(page.getByTestId('vote-tooltip')).toHaveText('Sign in to vote')
     await expect(row.getByTestId('vote-count')).toHaveText('1')
-    // A tap anywhere else closes it.
-    await page.mouse.click(180, 100)
+    // A tap anywhere else, here the title, closes it.
+    await page.locator('[data-slot="drawer-title"]').click()
     await expect(page.getByTestId('vote-tooltip')).toHaveCount(0)
     await rowFor(page, 'Escolta Arcade').click()
     await expect(page.getByTestId('list-details')).toContainText('Inside the arcade')

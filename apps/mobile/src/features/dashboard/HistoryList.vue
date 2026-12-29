@@ -16,17 +16,21 @@ const emit = defineEmits<{ delete: [id: string]; more: [] }>()
 <template>
   <section data-testid="history" aria-labelledby="history-title" class="flex flex-col gap-2">
     <h2 id="history-title" class="text-base font-semibold">History</h2>
-    <p
+    <!-- Always as tall as 5 rows (FR-009a). Fewer rows sit at the top with blank space below, the empty
+         message sits in the middle, and more than 5 scroll inside the list, not the page. Each row is 3.75rem. -->
+    <div
       v-if="entries.length === 0"
-      class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
+      data-testid="history-list"
+      class="flex h-[18.75rem] items-center justify-center rounded-xl border border-dashed p-4"
     >
-      No entries yet. Tap Log new entry to add one.
-    </p>
-    <!-- As tall as 5 rows; the rest scrolls inside the list, not the page (FR-009a). Each row is 3.75rem. -->
+      <p class="text-center text-sm text-muted-foreground">
+        No entries yet. Tap Log new entry to add one.
+      </p>
+    </div>
     <ul
       v-else
       data-testid="history-list"
-      class="flex max-h-[18.75rem] flex-col divide-y overflow-y-auto overscroll-contain rounded-xl border"
+      class="flex h-[18.75rem] flex-col divide-y overflow-y-auto overscroll-contain rounded-xl border"
     >
       <li
         v-for="entry in entries"

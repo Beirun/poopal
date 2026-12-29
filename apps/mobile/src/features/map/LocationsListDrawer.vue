@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ListItem, LocationDetails, VoteChoice } from '@poopal/shared'
 import { ArrowBigDown, ArrowBigUp, ArrowLeft, Check, Toilet, X } from '@lucide/vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import TimedBanner from '@/components/TimedBanner.vue'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import ListDetailsView from './ListDetailsView.vue'
@@ -45,8 +45,40 @@ const viewer = computed(() => ({
   signedIn: props.signedIn === true,
   admin: props.isAdmin === true,
 }))
-const tapVote = (item: ListItem, tapped: 'up' | 'down') =>
+/** The row whose grayed-out arrow a signed-out visitor tapped, so it says why (FR-050). */
+const signInTip = ref<{ id: string } | null>(null)
+
+function tapVote(item: ListItem, tapped: 'up' | 'down') {
+  if (!props.signedIn) {
+    signInTip.value = { id: item.id }
+    return
+  }
   emit('vote', item.id, nextVote(item.myVote, tapped))
+}
+
+// A tap anywhere but on an arrow closes the tooltip. A tap on an arrow is handled by tapVote.
+function onOutside(event: Event) {
+  if (!signInTip.value) return
+  const target = event.target
+  if (
+    target instanceof Element &&
+    target.closest('[data-testid="upvote"], [data-testid="downvote"]')
+  )
+    return
+  signInTip.value = null
+}
+watch(signInTip, (tip) =>
+  tip
+    ? document.addEventListener('pointerdown', onOutside, true)
+    : document.removeEventListener('pointerdown', onOutside, true),
+)
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside, true))
+watch(
+  () => props.open,
+  (open) => {
+    if (!open) signInTip.value = null
+  },
+)
 
 const scroller = ref<HTMLElement | null>(null)
 let savedTop = 0
@@ -159,13 +191,6 @@ const selectedTitle = computed(
                 No suggestions are waiting for review.
               </p>
 
-              <p
-                v-if="!signedIn && !isAdmin && items.length"
-                data-testid="sign-in-to-vote"
-                class="px-4 py-2 text-sm text-muted-foreground"
-              >
-                Sign in to vote on these suggestions.
-              </p>
               <ul v-if="items.length" class="divide-y">
                 <li v-for="item in items" :key="item.id">
                   <div
@@ -219,27 +244,36 @@ const selectedTitle = computed(
                     </div>
                     <div
                       v-else
-                      class="flex shrink-0 items-center py-2 pl-2"
-                      :class="signedIn && !isAdmin ? 'pr-2' : 'pr-4'"
+                      class="relative flex shrink-0 items-center py-2 pl-2"
+                      :class="isAdmin ? 'pr-4' : 'pr-2'"
                     >
                       <!-- The count, then an upvote and a downvote button, as the request put it (FR-050).
-                         Signed-out visitors see the count only (FR-052c). Every row is pending, so there is
-                         no status label. -->
+                         Signed out, the arrows are grayed out and a tap explains why. Every row is pending, so
+                         there is no status label. -->
+                      <span
+                        v-if="signInTip?.id === item.id"
+                        data-testid="vote-tooltip"
+                        role="tooltip"
+                        class="pointer-events-none absolute top-1/2 right-full z-10 -translate-y-1/2 rounded-md bg-foreground px-2 py-1 text-xs whitespace-nowrap text-background shadow-md"
+                        >Sign in to vote</span
+                      >
                       <span
                         data-testid="vote-count"
                         :aria-label="`${item.voteCount} votes`"
                         class="min-w-6 text-center text-sm tabular-nums"
-                        :class="signedIn && !isAdmin ? '' : 'text-muted-foreground'"
+                        :class="isAdmin ? 'text-muted-foreground' : ''"
                         >{{ item.voteCount }}</span
                       >
-                      <template v-if="signedIn && !isAdmin">
+                      <template v-if="!isAdmin">
                         <button
                           type="button"
                           data-testid="upvote"
                           :aria-label="`Upvote ${item.addressText}`"
                           :aria-pressed="item.myVote === 'up' ? 'true' : 'false'"
-                          :disabled="!canVote(item, viewer)"
+                          :disabled="signedIn && !canVote(item, viewer)"
+                          :aria-disabled="signedIn ? undefined : 'true'"
                           class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
+                          :class="signedIn ? '' : 'opacity-40'"
                           @click="tapVote(item, 'up')"
                         >
                           <ArrowBigUp
@@ -253,8 +287,10 @@ const selectedTitle = computed(
                           data-testid="downvote"
                           :aria-label="`Downvote ${item.addressText}`"
                           :aria-pressed="item.myVote === 'down' ? 'true' : 'false'"
-                          :disabled="!canVote(item, viewer)"
+                          :disabled="signedIn && !canVote(item, viewer)"
+                          :aria-disabled="signedIn ? undefined : 'true'"
                           class="touch-target flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
+                          :class="signedIn ? '' : 'opacity-40'"
                           @click="tapVote(item, 'down')"
                         >
                           <ArrowBigDown

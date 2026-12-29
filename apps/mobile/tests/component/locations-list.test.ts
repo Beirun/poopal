@@ -79,7 +79,11 @@ describe('rows (scenario 3)', () => {
     const rows = find('[data-testid="list-row"]')
     expect(rows).toHaveLength(3)
     const first = rows[0]!.element as HTMLElement
-    const kids = Array.from(first.querySelectorAll('svg, [data-testid="row-text"]'))
+    const kids = Array.from(
+      first
+        .querySelector('[data-testid="row-open"]')!
+        .querySelectorAll('svg, [data-testid="row-text"]'),
+    )
     expect(kids.map((k) => k.getAttribute('data-testid') ?? k.tagName.toLowerCase())).toEqual([
       'svg',
       'row-text',
