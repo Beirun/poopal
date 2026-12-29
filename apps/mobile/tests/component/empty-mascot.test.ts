@@ -1,41 +1,25 @@
-// The outline mascot that sits on empty lists (FR-004d).
+// The empty-state drawing that sits on empty lists, traced from poopal-empty-state.png (FR-004d).
 import { mount } from '@vue/test-utils'
 import { describe, expect, test } from 'vitest'
 import EmptyMascot from '../../src/components/EmptyMascot.vue'
 
 describe('EmptyMascot', () => {
-  test('is a scalable outline drawn in the current text color', () => {
+  test('is a scalable SVG traced from the drawing', () => {
     const svg = mount(EmptyMascot).get('svg')
-    expect(svg.attributes('viewBox')).toBeTruthy()
+    expect(svg.attributes('viewBox')).toBe('0 0 1170 808')
     expect(svg.attributes('width')).toBeUndefined()
-    expect(svg.attributes('fill')).toBe('none')
-    expect(svg.attributes('stroke')).toBe('currentColor')
-    // Only the pupils and the question mark's dot are filled, and in the same color. The mask that hides the
-    // grass behind the body is not drawn.
-    const filled = mount(EmptyMascot)
-      .findAll('[fill]')
-      .filter((el) => !el.element.closest('mask'))
-      .map((el) => el.attributes('fill'))
-      .filter((fill) => fill !== 'none')
-    expect(new Set(filled)).toEqual(new Set(['currentColor']))
+    expect(svg.attributes('height')).toBeUndefined()
+    expect(mount(EmptyMascot).findAll('path').length).toBeGreaterThan(5)
   })
 
-  test('stands on a solid ground line with tall grass outlines behind it', () => {
-    const wrapper = mount(EmptyMascot)
-    expect(wrapper.find('[stroke-dasharray]').exists()).toBe(false)
-    expect(wrapper.find('[data-part="ground"]').exists()).toBe(true)
-    const grass = wrapper.find('[data-part="grass"]')
-    expect(grass.findAll('path').length).toBeGreaterThanOrEqual(2)
-    // The grass is masked by the body, so it reads as behind the mascot.
-    const mask = grass.attributes('mask')
-    expect(mask).toMatch(/^url\(#.+\)$/)
-    expect(wrapper.find(`mask#${mask!.slice(5, -1)}`).exists()).toBe(true)
-  })
-
-  test('two mascots on one screen do not share a mask id', () => {
-    const a = mount(EmptyMascot).get('mask').attributes('id')
-    const b = mount(EmptyMascot).get('mask').attributes('id')
-    expect(a).not.toBe(b)
+  test('is drawn in the current text color, so it follows light and dark mode', () => {
+    const svg = mount(EmptyMascot).get('svg')
+    expect(svg.attributes('fill')).toBe('currentColor')
+    const colors = mount(EmptyMascot)
+      .findAll('path')
+      .map((p) => p.attributes('fill'))
+      .filter((fill) => fill !== undefined)
+    expect(colors).toEqual([])
   })
 
   test('is decoration only, since the message next to it says the same', () => {
@@ -45,7 +29,7 @@ describe('EmptyMascot', () => {
   })
 
   test('takes a size and a color from its classes', () => {
-    const svg = mount(EmptyMascot, { attrs: { class: 'size-24 text-muted-foreground' } }).get('svg')
-    expect(svg.classes()).toEqual(expect.arrayContaining(['size-24', 'text-muted-foreground']))
+    const svg = mount(EmptyMascot, { attrs: { class: 'h-28 text-muted-foreground' } }).get('svg')
+    expect(svg.classes()).toEqual(expect.arrayContaining(['h-28', 'text-muted-foreground']))
   })
 })
