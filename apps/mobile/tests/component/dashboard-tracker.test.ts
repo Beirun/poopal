@@ -184,6 +184,8 @@ describe('an empty history (scenario 5)', () => {
     expect(count(wrapper)).toBe(0)
     expect(wrapper.text()).toContain('Log new entry')
     expect(rows(wrapper)).toHaveLength(0)
+    // The outline mascot sits above the message (FR-004d).
+    expect(wrapper.find('[data-testid="history"] [data-testid="empty-mascot"]').exists()).toBe(true)
   })
 })
 

@@ -130,6 +130,7 @@ describe('what is shown before and instead of rows (scenario 8)', () => {
   test('an empty list says so, and shows no rows', async () => {
     await open({ items: [] })
     expect(one('[data-testid="list-empty"]')!.textContent).toMatch(/no suggestions are waiting/i)
+    expect(one('[data-testid="list-empty"] [data-testid="empty-mascot"]')).not.toBeNull()
     expect(find('[data-testid="list-row"]')).toHaveLength(0)
   })
 
