@@ -20,6 +20,15 @@ export const call = (app: Requestable, path: string, init?: RequestInit) =>
 
 export const bearer = (token: string | null | undefined) => ({ authorization: `Bearer ${token}` })
 
+/** The personal details and the policy agreement every sign-up needs (FR-072a, FR-072b). */
+export const SIGN_UP_DETAILS = {
+  firstName: 'Test',
+  lastName: 'User',
+  gender: 'female',
+  birthdate: '1995-05-17',
+  acceptTerms: true,
+}
+
 export async function signUp(
   app: Requestable,
   email = `u-${rand()}@poopal.test`,
@@ -28,7 +37,7 @@ export async function signUp(
   const res = await call(
     app,
     '/api/auth/sign-up/email',
-    json({ email, password, name: 'Test User' }),
+    json({ email, password, name: 'Test User', ...SIGN_UP_DETAILS }),
   )
   const body = (await res.json()) as { user?: { id: string; role?: string; email: string } }
   return { res, token: res.headers.get('set-auth-token'), user: body.user, email, password }
