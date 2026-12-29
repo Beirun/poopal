@@ -63,6 +63,24 @@ const signOut = useSignOut()
         />
       </div>
 
+      <!-- Below dark mode, for everyone, signed in or not (FR-069, FR-076a). -->
+      <RouterLink
+        to="/settings/privacy"
+        data-testid="privacy-row"
+        class="touch-target flex items-center justify-between rounded-xl border px-4 py-3"
+      >
+        <span>Privacy Policy</span>
+        <ChevronRight class="size-5 text-muted-foreground" aria-hidden="true" />
+      </RouterLink>
+      <RouterLink
+        to="/settings/terms"
+        data-testid="terms-row"
+        class="touch-target flex items-center justify-between rounded-xl border px-4 py-3"
+      >
+        <span>Terms and Conditions</span>
+        <ChevronRight class="size-5 text-muted-foreground" aria-hidden="true" />
+      </RouterLink>
+
       <div v-if="session.isSignedIn" data-testid="logout-row">
         <Button
           type="button"

@@ -79,8 +79,14 @@ describe('a signed-in user (scenario 3)', () => {
     const order = Array.from(
       document.body.querySelectorAll('[data-testid="settings-list"] > *'),
     ).map((el) => el.getAttribute('data-testid'))
-    expect(order.slice(0, 3)).toEqual(['account-row', 'suggestions-row', 'dark-row'])
-    expect(order.at(-1)).toBe('logout-row')
+    expect(order).toEqual([
+      'account-row',
+      'suggestions-row',
+      'dark-row',
+      'privacy-row',
+      'terms-row',
+      'logout-row',
+    ])
   })
 
   test('Suggestion History opens its own screen (US10 scenario 1)', async () => {
@@ -122,6 +128,16 @@ describe('someone who is not signed in (scenario 4)', () => {
   test('can still use dark mode', async () => {
     await open(null)
     expect(one('[data-testid="dark-mode-switch"]')).not.toBeNull()
+  })
+
+  test('still reads the Privacy Policy and the Terms and Conditions, below dark mode (FR-069)', async () => {
+    await open(null)
+    const order = Array.from(
+      document.body.querySelectorAll('[data-testid="settings-list"] > *'),
+    ).map((el) => el.getAttribute('data-testid'))
+    expect(order).toEqual(['dark-row', 'privacy-row', 'terms-row', 'auth-row'])
+    expect(button('Privacy Policy')!.getAttribute('href')).toBe('/settings/privacy')
+    expect(button('Terms and Conditions')!.getAttribute('href')).toBe('/settings/terms')
   })
 })
 
