@@ -96,6 +96,18 @@ describe('CORS', () => {
     const res = await preflight('http://evil.test')
     expect(res.headers.get('access-control-allow-origin')).toBeNull()
   })
+
+  test('the browser may send PATCH, which Personal Info uses to save (FR-074a)', async () => {
+    const res = await call(app, '/v1/me/profile', {
+      method: 'OPTIONS',
+      headers: {
+        origin: ORIGIN,
+        'access-control-request-method': 'PATCH',
+        'access-control-request-headers': 'authorization, content-type',
+      },
+    })
+    expect(res.headers.get('access-control-allow-methods')).toMatch(/PATCH/)
+  })
 })
 
 describe('password reset (FR-073)', () => {
