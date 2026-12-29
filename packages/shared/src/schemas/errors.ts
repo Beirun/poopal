@@ -7,6 +7,7 @@ export const ERROR_CODES = [
   'validation_failed',
   'suggestion_limit_reached',
   'already_decided',
+  'field_locked',
   'search_unavailable',
 ] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]

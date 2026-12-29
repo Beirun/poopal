@@ -12,6 +12,10 @@ export type LocationStatus = (typeof LOCATION_STATUSES)[number]
 export const VOTES = ['up', 'down', 'none'] as const
 export type VoteChoice = (typeof VOTES)[number]
 
+/** data-model.md user.gender. `unspecified` is "Prefer not to say" (FR-074b). */
+export const GENDERS = ['male', 'female', 'unspecified'] as const
+export type Gender = (typeof GENDERS)[number]
+
 export const DECISIONS = ['approve', 'disapprove'] as const
 export type Decision = (typeof DECISIONS)[number]
 

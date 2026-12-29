@@ -35,4 +35,11 @@ export const LIMITS = {
   nearbyMaxLength: 200,
   /** data-model.md toilet_location.other_details */
   otherDetailsMaxLength: 1000,
+  /** data-model.md user.first_name, user.last_name, user.name (FR-074a) */
+  nameMaxLength: 50,
+  /** data-model.md user.birthdate: the earliest year, and the youngest age (FR-074a). */
+  birthYearMin: 1900,
+  minimumAge: 13,
+  /** Gender and birthdate can be changed again this many days after a change (FR-074c). */
+  profileLockDays: 60,
 } as const

@@ -1,5 +1,5 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi'
-import { LIMITS, MeSchema } from '@poopal/shared'
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
+import { LIMITS, MeSchema, ProfileSchema, ProfileUpdateSchema } from '@poopal/shared'
 import { and, count, eq } from 'drizzle-orm'
 import { cors } from 'hono/cors'
 import { secureHeaders } from 'hono/secure-headers'
@@ -52,6 +52,7 @@ import {
 import { resetPageRoutes } from './routes/reset-page'
 import { createAnalytics } from './services/analytics'
 import { defaultGeocoder, type Geocoder } from './services/geocoder'
+import { readProfile, updateProfile } from './services/profile'
 import { hub as defaultHub, type Hub } from './services/realtime'
 
 const meRoute = createRoute({
@@ -62,6 +63,21 @@ const meRoute = createRoute({
     200: {
       description: 'Profile, role, and suggestion quota',
       content: { 'application/json': { schema: MeSchema } },
+    },
+  },
+})
+
+const profileRoute = createRoute({
+  method: 'patch',
+  path: '/v1/me/profile',
+  middleware: [requireUser] as const,
+  request: {
+    body: { content: { 'application/json': { schema: ProfileUpdateSchema } }, required: true },
+  },
+  responses: {
+    200: {
+      description: 'The personal details after the change',
+      content: { 'application/json': { schema: ProfileSchema.extend({ name: z.string() }) } },
     },
   },
 })
@@ -143,9 +159,14 @@ export function buildApp(options: AppOptions = {}) {
           email: user.email,
           role: user.role,
           suggestions: { pending, limit: user.role === 'admin' ? null : LIMITS.suggestionPending },
+          profile: await readProfile(db, user.id),
         },
         200,
       )
+    })
+    .openapi(profileRoute, async (c) => {
+      const { profile, name } = await updateProfile(db, c.get('user').id, c.req.valid('json'))
+      return c.json({ ...profile, name }, 200)
     })
 
   app.route(

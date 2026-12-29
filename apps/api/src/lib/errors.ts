@@ -7,6 +7,7 @@ const STATUS: Record<ErrorCode, 401 | 403 | 404 | 409 | 422 | 503> = {
   validation_failed: 422,
   suggestion_limit_reached: 409,
   already_decided: 409,
+  field_locked: 409,
   search_unavailable: 503,
 }
 
