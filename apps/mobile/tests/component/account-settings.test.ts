@@ -1,4 +1,4 @@
-// Account settings: name, password, and deleting the account (US9 scenarios 8, 11, 12, 13; FR-074, FR-075).
+// Account Settings: its Profile and Security sections, and deleting the account (US9 scenarios 8, 11, 12, 13; FR-074, FR-075).
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -84,126 +84,47 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('the display name (scenario 8)', () => {
-  test('shows the current name and the email, which cannot be edited here', async () => {
+describe('the sections (scenario 8; FR-074)', () => {
+  const section = (title: string) =>
+    Array.from(document.body.querySelectorAll('[data-testid="settings-section"]')).find(
+      (el) => el.querySelector('h2')?.textContent?.trim() === title,
+    ) as HTMLElement | undefined
+
+  test('has a Profile section and a Security section, each with a title and a description', async () => {
     await open()
-    expect((one('#display-name') as HTMLInputElement).value).toBe('Sam')
-    expect(document.body.textContent).toContain('sam@poopal.test')
-    expect(one('#display-name')!.tagName).toBe('INPUT')
-    expect(
-      document.body.querySelector('input[type="email"]:not([readonly]):not([disabled])'),
-    ).toBeNull()
+    expect(one('h1')!.textContent?.trim()).toBe('Account Settings')
+    const titles = Array.from(
+      document.body.querySelectorAll('[data-testid="settings-section"] h2'),
+    ).map((h) => h.textContent?.trim())
+    expect(titles).toEqual(['Profile', 'Security'])
+    for (const title of titles)
+      expect(section(title!)!.querySelector('p')!.textContent!.length).toBeGreaterThan(10)
   })
 
-  test('saving sends the new name and shows it everywhere', async () => {
-    const { auth, session } = await open()
-    await type('#display-name', '  Sam Reyes  ')
-    button('Save name')!.click()
-    await flushPromises()
-    expect(auth.updateUser).toHaveBeenCalledWith({ name: 'Sam Reyes' })
-    expect(session.user?.name).toBe('Sam Reyes')
-    expect(toast.success).toHaveBeenCalled()
-  })
-
-  test.each([
-    ['', /enter your name/i],
-    ['x'.repeat(61), /60/],
-  ])('a name of %j is refused before anything is sent', async (value, message) => {
-    const { auth, session } = await open()
-    await type('#display-name', value)
-    button('Save name')!.click()
-    await flushPromises()
-    expect(auth.updateUser).not.toHaveBeenCalled()
-    expect(alerts().join(' ')).toMatch(message)
-    expect(session.user?.name).toBe('Sam')
-  })
-
-  test('does nothing when the name did not change', async () => {
-    const { auth } = await open()
-    button('Save name')!.click()
-    await flushPromises()
-    expect(auth.updateUser).not.toHaveBeenCalled()
-  })
-
-  test('a failure is explained and the old name stays', async () => {
-    const { session } = await open('user', {
-      update: { data: null, error: { message: 'Nope', status: 500 } },
-    })
-    await type('#display-name', 'Someone else')
-    button('Save name')!.click()
-    await flushPromises()
-    expect(alerts().join(' ')).toMatch(/could not save|try again/i)
-    expect(session.user?.name).toBe('Sam')
-  })
-
-  test('with no connection it says so', async () => {
-    const { session } = await open()
-    online = false
-    await type('#display-name', 'Someone else')
-    button('Save name')!.click()
-    await flushPromises()
-    expect(alerts().join(' ')).toMatch(/connection|offline/i)
-    expect(session.user?.name).toBe('Sam')
-  })
-})
-
-describe('the password (scenario 8)', () => {
-  const fill = async (current: string, next: string, again = next) => {
-    await type('#current-password', current)
-    await type('#new-password', next)
-    await type('#confirm-password', again)
-  }
-
-  test('changing it sends the old and the new one, and clears the form', async () => {
-    const { auth } = await open()
-    await fill('old-password-1', 'new-password-1')
-    button('Change password')!.click()
-    await flushPromises()
-    expect(auth.changePassword).toHaveBeenCalledWith({
-      currentPassword: 'old-password-1',
-      newPassword: 'new-password-1',
-      revokeOtherSessions: false,
-    })
-    expect(toast.success).toHaveBeenCalled()
-    expect((one('#current-password') as HTMLInputElement).value).toBe('')
-    expect((one('#new-password') as HTMLInputElement).value).toBe('')
-  })
-
-  test.each([
-    ['', 'new-password-1', 'new-password-1', /current password/i],
-    ['old-password-1', 'short', 'short', /at least 8/i],
-    ['old-password-1', 'new-password-1', 'something-else-1', /do not match/i],
-  ])('is refused before sending: %j %j %j', async (current, next, again, message) => {
-    const { auth } = await open()
-    await fill(current, next, again)
-    button('Change password')!.click()
-    await flushPromises()
-    expect(auth.changePassword).not.toHaveBeenCalled()
-    expect(alerts().join(' ')).toMatch(message)
-  })
-
-  test('a wrong current password is said plainly', async () => {
-    await open('user', {
-      password: {
-        data: null,
-        error: { message: 'Invalid password', status: 400, code: 'INVALID_PASSWORD' },
-      },
-    })
-    await fill('wrong-password-1', 'new-password-1')
-    button('Change password')!.click()
-    await flushPromises()
-    expect(alerts().join(' ')).toMatch(/current password is wrong/i)
-    expect(toast.success).not.toHaveBeenCalled()
-  })
-
-  test('with no connection it says so and keeps what was typed', async () => {
+  test('Profile has a Personal Info row that opens its own screen', async () => {
     await open()
-    online = false
-    await fill('old-password-1', 'new-password-1')
-    button('Change password')!.click()
-    await flushPromises()
-    expect(alerts().join(' ')).toMatch(/connection|offline/i)
-    expect((one('#new-password') as HTMLInputElement).value).toBe('new-password-1')
+    const row = section('Profile')!.querySelector<HTMLAnchorElement>('a')!
+    expect(row.textContent).toContain('Personal Info')
+    expect(row.getAttribute('href')).toBe('/settings/account/personal')
+    expect(row.querySelector('svg')).not.toBeNull()
+  })
+
+  test('Security has Change Password, which opens its own screen, then Delete account', async () => {
+    await open()
+    const rows = Array.from(section('Security')!.querySelectorAll('a, button')).map((r) =>
+      r.textContent?.trim(),
+    )
+    expect(rows).toEqual(['Change Password', 'Delete account'])
+    expect(section('Security')!.querySelector('a')!.getAttribute('href')).toBe(
+      '/settings/account/password',
+    )
+  })
+
+  test('the rows sit in one rounded card, divided by lines', async () => {
+    await open()
+    const card = section('Security')!.querySelector('[data-testid="settings-card"]')!
+    expect(card.className).toMatch(/rounded-/)
+    expect(card.className).toMatch(/divide-y/)
   })
 })
 
@@ -307,10 +228,10 @@ describe('deleting the account (scenarios 11 to 13)', () => {
 })
 
 describe('an admin', () => {
-  test('can change the name and the password, but is not offered Delete account', async () => {
+  test('gets Personal Info and Change Password, but is not offered Delete account', async () => {
     await open('admin')
-    expect(button('Save name')).toBeTruthy()
-    expect(button('Change password')).toBeTruthy()
+    expect(document.body.textContent).toContain('Personal Info')
+    expect(document.body.textContent).toContain('Change Password')
     expect(button('Delete account')).toBeUndefined()
     expect(document.body.textContent).not.toMatch(/delete account/i)
   })

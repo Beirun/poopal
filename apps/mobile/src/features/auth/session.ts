@@ -1,4 +1,4 @@
-import type { Me, Role } from '@poopal/shared'
+import type { Gender, Me, Profile, Role } from '@poopal/shared'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { NetworkError } from '@/lib/api-client'
@@ -14,6 +14,26 @@ export interface SessionUser {
 }
 
 export type AuthOutcome = { ok: true } | { ok: false; message: string }
+
+/** What the sign-up form sends (FR-072a, FR-072b). */
+export interface SignUpInput {
+  name: string
+  email: string
+  password: string
+  firstName: string
+  lastName: string
+  gender: Gender
+  birthdate: string
+}
+
+const EMPTY_PROFILE: Profile = {
+  firstName: null,
+  lastName: null,
+  gender: null,
+  birthdate: null,
+  genderLockedUntil: null,
+  birthdateLockedUntil: null,
+}
 
 const PROFILE_KEY = 'poopal.profile'
 
@@ -51,6 +71,8 @@ function friendly(error: AuthError): string {
 export const useSessionStore = defineStore('session', () => {
   const user = ref<SessionUser | null>(null)
   const suggestions = ref<Me['suggestions']>({ pending: 0, limit: 5 })
+  /** The personal details shown in Personal Info (FR-074a). */
+  const profile = ref<Profile>({ ...EMPTY_PROFILE })
   /** False until the saved session has been checked once at startup. */
   const ready = ref(false)
 
@@ -73,6 +95,7 @@ export const useSessionStore = defineStore('session', () => {
       await carryOverLocalEntries(await openLocalDb(), me.id)
     user.value = { id: me.id, name: me.name, email: me.email, role: me.role }
     suggestions.value = me.suggestions
+    profile.value = me.profile ?? { ...EMPTY_PROFILE }
     writeProfile(user.value)
   }
 
@@ -112,8 +135,9 @@ export const useSessionStore = defineStore('session', () => {
     return { ok: true }
   }
 
-  async function signUp(name: string, email: string, password: string): Promise<AuthOutcome> {
-    const result = await services().auth.signUp.email({ name, email, password })
+  async function signUp(input: SignUpInput): Promise<AuthOutcome> {
+    // The agreement is only sent once the form's box was ticked (FR-072b).
+    const result = await services().auth.signUp.email({ ...input, acceptTerms: true } as never)
     if (result.error) return { ok: false, message: friendly(result.error) }
     await loadProfile({ carryOver: true })
     return { ok: true }
@@ -138,6 +162,7 @@ export const useSessionStore = defineStore('session', () => {
     writeProfile(null)
     user.value = null
     suggestions.value = { pending: 0, limit: 5 }
+    profile.value = { ...EMPTY_PROFILE }
     if (owner) await purgeAccountData(await openLocalDb(), owner)
   }
 
@@ -148,9 +173,16 @@ export const useSessionStore = defineStore('session', () => {
     writeProfile(user.value)
   }
 
+  /** Takes the personal details the server answered with after a change (FR-074a). */
+  function setProfile(next: Profile) {
+    profile.value = next
+  }
+
   return {
     user,
     suggestions,
+    profile,
+    setProfile,
     ready,
     isSignedIn,
     isAdmin,

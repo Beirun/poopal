@@ -15,6 +15,13 @@
       "when": 1798463676744,
       "tag": "0001_location_votes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798503240375,
+      "tag": "0002_personal_details",
+      "breakpoints": true
     }
   ]
 }

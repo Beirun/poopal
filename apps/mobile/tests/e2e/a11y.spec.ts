@@ -55,12 +55,28 @@ const scopes: Scope[] = [
     ready: '[data-testid="dark-mode-switch"]',
   },
   {
-    name: 'Account settings',
-    ready: '#display-name',
+    name: 'Account Settings',
+    ready: '[data-testid="settings-card"]',
     open: async (p) => {
       await signIn(p, 'user@poopal.test')
       await p.goto('/#/settings/account')
       await expect(p.getByRole('button', { name: 'Delete account' })).toBeVisible()
+    },
+  },
+  {
+    name: 'Personal Info',
+    ready: 'input[name="firstName"]',
+    open: async (p) => {
+      await signIn(p, 'user@poopal.test')
+      await p.goto('/#/settings/account/personal')
+    },
+  },
+  {
+    name: 'Change Password',
+    ready: '#current-password',
+    open: async (p) => {
+      await signIn(p, 'user@poopal.test')
+      await p.goto('/#/settings/account/password')
     },
   },
   {

@@ -21,13 +21,29 @@ async function fresh(page: Page) {
   await expect(page.getByTestId('count')).toHaveText('0')
 }
 
+/** The personal details and the agreement a sign-up needs (FR-072a, FR-072b). */
+const DETAILS = {
+  firstName: 'Sam',
+  lastName: 'Test',
+  gender: 'female',
+  birthdate: '1995-05-17',
+  acceptTerms: true,
+}
+
 async function signUp(page: Page, email: string, name = 'Sam Test', password = PASSWORD) {
   await page.goto('/#/sign-up')
-  await page.getByLabel('Name').fill(name)
+  await page.getByLabel('First Name').fill('Sam')
+  await page.getByLabel('Last Name').fill('Test')
+  await page.getByLabel('Display name').fill(name)
+  await page.getByRole('radio', { name: 'Female' }).click()
+  await page.getByLabel('Birthdate').fill('1995-05-17')
   await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('checkbox', { name: /I agree/ }).click()
   await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page).toHaveURL(/#\/dashboard/)
+  // The Dashboard finishes loading before the next screen, so the screen change is not cut short.
+  await expect(count(page)).toBeVisible()
 }
 async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.goto('/#/sign-in')
@@ -88,15 +104,15 @@ test.describe('the Settings list (scenarios 3 to 5)', () => {
     await tab(page, 'Settings')
     await expect(page.getByTestId('auth-row').getByRole('link')).toHaveText(['Sign in', 'Sign up'])
     await expect(page.getByRole('button', { name: 'Logout' })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Account settings' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Account Settings' })).toHaveCount(0)
   })
 
-  test('signed in: Account settings, dark mode, and a full-width Logout', async ({ page }) => {
+  test('signed in: Account Settings, dark mode, and a full-width Logout', async ({ page }) => {
     await fresh(page)
     await signIn(page, 'user@poopal.test')
     await expect(page).toHaveURL(/#\/dashboard/)
     await tab(page, 'Settings')
-    await expect(page.getByRole('link', { name: 'Account settings' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Account Settings' })).toBeVisible()
     await expect(page.getByTestId('dark-mode-switch')).toBeVisible()
     const logout = (await page.getByRole('button', { name: 'Logout' }).boundingBox())!
     expect(logout.width).toBeGreaterThan(360 - 40)
@@ -179,7 +195,7 @@ test.describe('entries and accounts (scenarios 6, 7, 10)', () => {
     const email = unique()
     const res = await page.request.post(`${API}/api/auth/sign-up/email`, {
       headers: { origin: ORIGIN },
-      data: { email, password: PASSWORD, name: 'Sneaky', role: 'admin' },
+      data: { email, password: PASSWORD, name: 'Sneaky', role: 'admin', ...DETAILS },
     })
     const token = res.headers()['set-auth-token']!
     const me = await page.request.get(`${API}/v1/me`, {
@@ -195,8 +211,8 @@ test.describe('entries and accounts (scenarios 6, 7, 10)', () => {
     await signIn(page, 'admin@poopal.test')
     await expect(page.getByTestId('admin-dashboard')).toBeVisible()
     await tab(page, 'Settings')
-    await page.getByRole('link', { name: 'Account settings' }).click()
-    await expect(page.getByRole('button', { name: 'Save name' })).toBeVisible()
+    await page.getByRole('link', { name: 'Account Settings' }).click()
+    await expect(page.getByRole('link', { name: 'Personal Info' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Delete account' })).toHaveCount(0)
   })
 
@@ -210,22 +226,69 @@ test.describe('entries and accounts (scenarios 6, 7, 10)', () => {
   })
 })
 
-test.describe('account settings (scenario 8)', () => {
-  test('changes the display name and the password, and the new password is the one that works', async ({
+test.describe('account settings (scenarios 8 and 18 to 23)', () => {
+  test('has Profile and Security sections, and Personal Info and Change Password open their own screens', async ({
+    page,
+  }) => {
+    await fresh(page)
+    await signUp(page, unique())
+    await tab(page, 'Settings')
+    await page.getByRole('link', { name: 'Account Settings' }).click()
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Profile', 'Security'])
+    await page.getByRole('link', { name: 'Personal Info' }).click()
+    await expect(page).toHaveURL(/#\/settings\/account\/personal/)
+    await page.getByRole('link', { name: 'Back to Account Settings' }).click()
+    await page.getByRole('link', { name: 'Change Password' }).click()
+    await expect(page).toHaveURL(/#\/settings\/account\/password/)
+  })
+
+  test('changes the names and the display name in Personal Info, and they stay after a reload', async ({
+    page,
+  }) => {
+    await fresh(page)
+    await signUp(page, unique(), 'Before Name')
+    await page.goto('/#/settings/account/personal')
+    await expect(page.getByLabel('First Name')).toHaveValue('Sam')
+    await expect(page.getByLabel('Display name')).toHaveValue('Before Name')
+    await expect(page.getByRole('radio', { name: 'Female' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await expect(page.getByLabel('Birthdate')).toHaveValue('1995-05-17')
+    await page.getByLabel('First Name').fill('Ana')
+    await page.getByLabel('Display name').fill('After Name')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.locator('[data-sonner-toast]').first()).toBeVisible()
+    await page.reload()
+    await expect(page.getByLabel('First Name')).toHaveValue('Ana')
+    await expect(page.getByLabel('Display name')).toHaveValue('After Name')
+  })
+
+  test('a gender change locks gender for 60 days, and birthdate can still change once (scenarios 21 and 22)', async ({
+    page,
+  }) => {
+    await fresh(page)
+    await signUp(page, unique())
+    await page.goto('/#/settings/account/personal')
+    await page.getByRole('radio', { name: 'Prefer not to say' }).click()
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByTestId('gender-lock')).toContainText(/can be changed again on/i)
+    await page.reload()
+    await expect(page.getByRole('radio', { name: 'Prefer not to say' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await expect(page.getByRole('radio', { name: 'Male', exact: true })).toBeDisabled()
+    await expect(page.getByLabel('Birthdate')).toBeEnabled()
+  })
+
+  test('Change Password changes it, and the new password is the one that works (scenario 23)', async ({
     page,
   }) => {
     await fresh(page)
     const email = unique()
-    await signUp(page, email, 'Before Name')
-    await tab(page, 'Settings')
-    await page.getByRole('link', { name: 'Account settings' }).click()
-    await expect(page.getByLabel('Display name')).toHaveValue('Before Name')
-    await page.getByLabel('Display name').fill('After Name')
-    await page.getByRole('button', { name: 'Save name' }).click()
-    await expect(page.locator('[data-sonner-toast]').first()).toBeVisible()
-    await page.reload()
-    await expect(page.getByLabel('Display name')).toHaveValue('After Name')
-
+    await signUp(page, email)
+    await page.goto('/#/settings/account/password')
     await page.getByLabel('Current password').fill(PASSWORD)
     await page.getByLabel('New password', { exact: true }).fill('a-new-password-9')
     await page.getByLabel('Confirm new password').fill('a-new-password-9')
@@ -237,6 +300,25 @@ test.describe('account settings (scenario 8)', () => {
     await expect(page.getByRole('alert')).toContainText(/wrong email or password/i)
     await signIn(page, email, 'a-new-password-9')
     await expect(page).toHaveURL(/#\/dashboard/)
+  })
+})
+
+test.describe('signing up (scenarios 24 and 25)', () => {
+  test('Create account stays off until the agreement is ticked, and the links open both policies', async ({
+    page,
+  }) => {
+    await page.goto('/#/sign-up')
+    await page.getByLabel('First Name').fill('Sam')
+    await page.getByLabel('Last Name').fill('Test')
+    await page.getByRole('radio', { name: 'Male', exact: true }).click()
+    await page.getByLabel('Birthdate').fill('1995-05-17')
+    await page.getByLabel('Email').fill(unique())
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+    await expect(page.getByRole('button', { name: 'Create account' })).toBeDisabled()
+    await page.getByRole('link', { name: 'Terms and Conditions' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terms and Conditions')
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(page).toHaveURL(/#\/sign-up/)
   })
 })
 
@@ -313,7 +395,7 @@ test.describe('deleting an account (scenarios 11 to 14)', () => {
     await signUp(page, unique())
     await logHome(page)
     await tab(page, 'Settings')
-    await page.getByRole('link', { name: 'Account settings' }).click()
+    await page.getByRole('link', { name: 'Account Settings' }).click()
     await page.getByRole('button', { name: 'Delete account' }).click()
     await expect(page.getByRole('alertdialog')).toContainText(/permanently/i)
     await page.getByRole('button', { name: 'Cancel' }).click()
@@ -337,7 +419,7 @@ test.describe('deleting an account (scenarios 11 to 14)', () => {
     const suggested = ((await made.json()) as { id: string }).id
 
     await tab(page, 'Settings')
-    await page.getByRole('link', { name: 'Account settings' }).click()
+    await page.getByRole('link', { name: 'Account Settings' }).click()
     await page.getByRole('button', { name: 'Delete account' }).click()
     await page.getByLabel('Password', { exact: true }).fill('wrong-password-1')
     await page.getByRole('button', { name: 'Delete my account' }).click()

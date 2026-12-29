@@ -43,6 +43,14 @@ function fakeServices(options: { signIn?: AuthResult; signUp?: AuthResult; me?: 
     email: 'sam@poopal.test',
     role: 'user',
     suggestions: { pending: 0, limit: 5 },
+    profile: {
+      firstName: 'Sam',
+      lastName: 'Cruz',
+      gender: 'female',
+      birthdate: '1995-05-17',
+      genderLockedUntil: null,
+      birthdateLockedUntil: null,
+    },
   }
   const api = { get: vi.fn(async () => me), post: vi.fn(), put: vi.fn(), delete: vi.fn() }
   setServices({ tokenStorage: tokens, auth, api } as never)
@@ -129,31 +137,109 @@ describe('SignInView', () => {
   })
 })
 
-describe('SignUpView', () => {
-  test('creates a regular user and opens the Dashboard', async () => {
+describe('SignUpView (US9 scenarios 24 and 25; FR-072a, FR-072b)', () => {
+  const details = {
+    firstName: 'Sam',
+    lastName: 'Cruz',
+    name: 'Sammy',
+    email: 'sam@poopal.test',
+    password: 'password-123',
+    birthdate: '1995-05-17',
+  }
+  const pick = async (wrapper: ReturnType<typeof mount>, gender: string) =>
+    wrapper.get(`[role="radio"][data-gender="${gender}"]`).trigger('click')
+  const agree = async (wrapper: ReturnType<typeof mount>) =>
+    wrapper.get('[role="checkbox"]#accept-terms').trigger('click')
+  const submit = (wrapper: ReturnType<typeof mount>) => wrapper.get('button[type="submit"]')
+
+  test('asks for every detail, with no way to choose a role', async () => {
+    fakeServices()
+    const { wrapper } = await mountView(SignUpView, '/sign-up')
+    for (const name of ['firstName', 'lastName', 'name', 'birthdate', 'email', 'password'])
+      expect(wrapper.find(`input[name="${name}"]`).exists(), name).toBe(true)
+    expect(wrapper.get('input[name="birthdate"]').attributes('type')).toBe('date')
+    expect(wrapper.find('select[name="role"], input[name="role"]').exists()).toBe(false)
+  })
+
+  test('offers Male, Female, and Prefer not to say, each with its icon', async () => {
+    fakeServices()
+    const { wrapper } = await mountView(SignUpView, '/sign-up')
+    const options = wrapper.findAll('[role="radio"]')
+    expect(options.map((o) => o.text())).toEqual(['Male', 'Female', 'Prefer not to say'])
+    for (const gender of ['male', 'female', 'unspecified'])
+      expect(wrapper.find(`[data-testid="gender-icon-${gender}"]`).exists(), gender).toBe(true)
+    await pick(wrapper, 'female')
+    expect(wrapper.get('[data-gender="female"]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.get('[data-gender="male"]').attributes('aria-checked')).toBe('false')
+  })
+
+  test('the agreement links open both policies', async () => {
+    fakeServices()
+    const { wrapper } = await mountView(SignUpView, '/sign-up')
+    const label = wrapper.get('[data-testid="accept-terms-row"]')
+    expect(label.text()).toMatch(/I agree to the Terms and Conditions and the Privacy Policy/)
+    const links = label.findAll('a').map((a) => a.attributes('href'))
+    expect(links).toEqual(['/settings/terms', '/settings/privacy'])
+  })
+
+  test('Sign up stays off until the agreement is ticked', async () => {
+    fakeServices()
+    const { wrapper } = await mountView(SignUpView, '/sign-up')
+    await fill(wrapper, details)
+    await pick(wrapper, 'female')
+    expect(submit(wrapper).attributes('disabled')).toBeDefined()
+    await agree(wrapper)
+    expect(submit(wrapper).attributes('disabled')).toBeUndefined()
+  })
+
+  test('creates a regular user with every detail and opens the Dashboard', async () => {
     const { auth } = fakeServices()
     const { wrapper, router } = await mountView(SignUpView, '/sign-up')
-    expect(wrapper.find('select[name="role"], input[name="role"]').exists()).toBe(false)
-    await fill(wrapper, { name: 'Sam', email: 'sam@poopal.test', password: 'password-123' })
+    await fill(wrapper, details)
+    await pick(wrapper, 'female')
+    await agree(wrapper)
     await wrapper.get('form').trigger('submit')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/dashboard'), {
       timeout: 5000,
     })
     expect(auth.signUp.email).toHaveBeenCalledWith({
-      name: 'Sam',
+      name: 'Sammy',
       email: 'sam@poopal.test',
       password: 'password-123',
+      firstName: 'Sam',
+      lastName: 'Cruz',
+      gender: 'female',
+      birthdate: '1995-05-17',
+      acceptTerms: true,
     })
     expect(useSessionStore().isAdmin).toBe(false)
   })
 
-  test('checks the name and password length', async () => {
+  test('an empty display name becomes the first and last name together', async () => {
     const { auth } = fakeServices()
     const { wrapper } = await mountView(SignUpView, '/sign-up')
-    await fill(wrapper, { name: '', email: 'sam@poopal.test', password: 'short' })
+    await fill(wrapper, { ...details, name: '' })
+    await pick(wrapper, 'male')
+    await agree(wrapper)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
-    expect(wrapper.findAll('[role="alert"]').length).toBeGreaterThanOrEqual(2)
+    expect(auth.signUp.email).toHaveBeenCalledWith(expect.objectContaining({ name: 'Sam Cruz' }))
+  })
+
+  test.each([
+    ['a missing first name', { firstName: '' }, true],
+    ['a short password', { password: 'short' }, true],
+    ['a birthdate that makes the user younger than 13', { birthdate: '2020-01-01' }, true],
+    ['no gender', {}, false],
+  ])('explains %s next to its field, and sends nothing', async (_label, over, withGender) => {
+    const { auth } = fakeServices()
+    const { wrapper } = await mountView(SignUpView, '/sign-up')
+    await fill(wrapper, { ...details, ...over })
+    if (withGender) await pick(wrapper, 'female')
+    await agree(wrapper)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.findAll('[role="alert"]').length).toBeGreaterThanOrEqual(1)
     expect(auth.signUp.email).not.toHaveBeenCalled()
   })
 
@@ -165,7 +251,9 @@ describe('SignUpView', () => {
       },
     })
     const { wrapper } = await mountView(SignUpView, '/sign-up')
-    await fill(wrapper, { name: 'Sam', email: 'sam@poopal.test', password: 'password-123' })
+    await fill(wrapper, details)
+    await pick(wrapper, 'female')
+    await agree(wrapper)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.text()).toMatch(/already exists/i)

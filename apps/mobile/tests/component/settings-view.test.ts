@@ -64,17 +64,17 @@ afterEach(() => {
 })
 
 describe('a signed-in user (scenario 3)', () => {
-  test('sees Account settings, a dark mode switch, and a full-width Logout', async () => {
+  test('sees Account Settings, a dark mode switch, and a full-width Logout', async () => {
     await open('user')
-    expect(button('Account settings')).toBeTruthy()
-    expect(button('Account settings')!.getAttribute('href')).toBe('/settings/account')
+    expect(button('Account Settings')).toBeTruthy()
+    expect(button('Account Settings')!.getAttribute('href')).toBe('/settings/account')
     expect(one('[data-testid="dark-mode-switch"]')).not.toBeNull()
     const logout = button('Logout')!
     expect(logout.className).toContain('w-full')
     expect(one('[data-testid="auth-row"]')).toBeNull()
   })
 
-  test('the list reads Account settings, then Suggestion History, then dark mode (FR-069)', async () => {
+  test('the list reads Account Settings, then Suggestion History, then dark mode (FR-069)', async () => {
     await open('user')
     const order = Array.from(
       document.body.querySelectorAll('[data-testid="settings-list"] > *'),
@@ -96,7 +96,7 @@ describe('a signed-in user (scenario 3)', () => {
 
   test('an admin gets the same list without Suggestion History', async () => {
     await open('admin')
-    expect(button('Account settings')).toBeTruthy()
+    expect(button('Account Settings')).toBeTruthy()
     expect(button('Logout')).toBeTruthy()
     expect(button('Suggestion History')).toBeUndefined()
   })
@@ -119,9 +119,9 @@ describe('someone who is not signed in (scenario 4)', () => {
     expect(button('Sign up')!.getAttribute('href')).toBe('/sign-up')
   })
 
-  test('has no Account settings or Suggestion History, since there is no account', async () => {
+  test('has no Account Settings or Suggestion History, since there is no account', async () => {
     await open(null)
-    expect(button('Account settings')).toBeUndefined()
+    expect(button('Account Settings')).toBeUndefined()
     expect(button('Suggestion History')).toBeUndefined()
   })
 

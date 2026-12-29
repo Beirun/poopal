@@ -222,7 +222,15 @@ describe('in the session store', () => {
     fakeServices('user')
     await local(20)
     const session = useSessionStore()
-    await session.signUp('Sam', 'sam@poopal.test', 'password-123')
+    await session.signUp({
+      name: 'Sam',
+      email: 'sam@poopal.test',
+      password: 'password-123',
+      firstName: 'Sam',
+      lastName: 'Cruz',
+      gender: 'female',
+      birthdate: '1995-05-17',
+    })
     expect(await countPending(db, 'user-1')).toBe(1)
   })
 

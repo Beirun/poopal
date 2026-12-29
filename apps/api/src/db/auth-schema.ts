@@ -1,5 +1,6 @@
 import { relations } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { pgTable, text, timestamp, boolean, index, date, check } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -13,7 +14,18 @@ export const user = pgTable("user", {
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
   role: text("role").default("user"),
-});
+  // data-model.md user.first_name to user.terms_accepted_at (FR-072a, FR-072b, FR-074a to FR-074c).
+  // Added by hand after generating; accounts made before Update 10 have none of these yet.
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  gender: text("gender"),
+  birthdate: date("birthdate", { mode: "string" }),
+  genderChangedAt: timestamp("gender_changed_at", { withTimezone: true }),
+  birthdateChangedAt: timestamp("birthdate_changed_at", { withTimezone: true }),
+  termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
+}, (t) => [
+  check("user_gender_check", sql`${t.gender} in ('male', 'female', 'unspecified')`),
+]);
 
 export const session = pgTable(
   "session",

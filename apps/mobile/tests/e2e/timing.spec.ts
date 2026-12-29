@@ -85,7 +85,16 @@ test('a forgotten password is reset in under 3 minutes, not counting the wait fo
   const email = `timing-${crypto.randomUUID().slice(0, 8)}@poopal.test`
   const signUp = await page.request.post(`${API}/api/auth/sign-up/email`, {
     headers: { origin: 'http://localhost:1420' },
-    data: { email, password: PASSWORD, name: 'Timing Test' },
+    data: {
+      email,
+      password: PASSWORD,
+      name: 'Timing Test',
+      firstName: 'Timing',
+      lastName: 'Test',
+      gender: 'male',
+      birthdate: '1990-01-01',
+      acceptTerms: true,
+    },
   })
   expect(signUp.ok()).toBe(true)
 

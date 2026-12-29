@@ -2,7 +2,7 @@ import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { bearer } from 'better-auth/plugins'
-import { LIMITS } from '@poopal/shared'
+import { LIMITS, SignUpDetailsSchema } from '@poopal/shared'
 import { db } from '../db/client'
 import * as schema from '../db/schema'
 import { config } from '../lib/config'
@@ -47,22 +47,63 @@ export function createAuth(options: { rateLimit?: { enabled: boolean } } = {}) {
       },
     },
     hooks: {
-      // FR-075: deleting an account always asks for the password again, even in a session that is still
-      // "fresh" from signing in, because deleting cannot be undone.
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path !== '/delete-user') return
-        const password = (ctx.body as { password?: unknown } | undefined)?.password
-        if (typeof password !== 'string' || password === '')
-          throw new APIError('BAD_REQUEST', {
-            message: 'Enter your password to delete your account',
-          })
+        const body = (ctx.body ?? {}) as Record<string, unknown>
+        // FR-072a, FR-072b: a sign-up carries the personal details and the agreement to both policies.
+        if (ctx.path === '/sign-up/email') {
+          const details = SignUpDetailsSchema.safeParse(body)
+          if (!details.success)
+            throw new APIError('BAD_REQUEST', {
+              message: details.error.issues[0]?.message ?? 'Some details are missing',
+            })
+        }
+        // FR-074c: personal details change only through PATCH /v1/me/profile, which keeps the 60-day lock.
+        if (ctx.path === '/update-user') {
+          const blocked = Object.keys(body).filter((key) => key !== 'name' && key !== 'image')
+          if (blocked.length)
+            throw new APIError('BAD_REQUEST', {
+              message: 'Change personal details in Personal Info',
+            })
+        }
+        // FR-075: deleting an account always asks for the password again, even in a session that is still
+        // "fresh" from signing in, because deleting cannot be undone.
+        if (ctx.path === '/delete-user') {
+          const password = body.password
+          if (typeof password !== 'string' || password === '')
+            throw new APIError('BAD_REQUEST', {
+              message: 'Enter your password to delete your account',
+            })
+        }
       }),
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          // The sign-up hook above already checked the details, so the agreement was given now.
+          before: async (user) => ({
+            data: {
+              ...user,
+              firstName: (user as { firstName?: string }).firstName?.trim(),
+              lastName: (user as { lastName?: string }).lastName?.trim(),
+              termsAcceptedAt: new Date(),
+            },
+          }),
+        },
+      },
     },
     plugins: [bearer()],
     user: {
       additionalFields: {
         // data-model.md user.role: clients can never set it (FR-028).
         role: { type: 'string', required: false, defaultValue: 'user', input: false },
+        // data-model.md user.first_name, last_name, gender, birthdate: given at sign-up (FR-072a).
+        firstName: { type: 'string', required: false, input: true },
+        lastName: { type: 'string', required: false, input: true },
+        gender: { type: 'string', required: false, input: true },
+        birthdate: { type: 'string', required: false, input: true },
+        genderChangedAt: { type: 'date', required: false, input: false },
+        birthdateChangedAt: { type: 'date', required: false, input: false },
+        termsAcceptedAt: { type: 'date', required: false, input: false },
       },
       deleteUser: {
         enabled: true,

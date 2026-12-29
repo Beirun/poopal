@@ -21,7 +21,7 @@ user ──< poop_entry >── toilet_location ──< photo
 
 ### user (Better Auth, extended)
 
-Better Auth owns the `user`, `session`, `account`, and `verification` tables. We add one column.
+Better Auth owns the `user`, `session`, `account`, and `verification` tables. We add the role and the personal details.
 
 | Field | Meaning and rules |
 |-------|-------------------|
@@ -30,6 +30,13 @@ Better Auth owns the `user`, `session`, `account`, and `verification` tables. We
 | email | Unique. Used to sign in and to send reset links. |
 | role | `user` or `admin`. Defaults to `user`. Clients can never set it, and sign-up always creates `user` (FR-028). Admins are created by the team (seed script or SQL). |
 | created_at | Drives "new users today" and the registered-users chart. |
+| first_name, last_name | 1 to 50 characters once trimmed. Required at sign-up, null for accounts made before Update 10 until set in Personal Info (FR-072a, FR-074a). |
+| gender | `male`, `female`, or `unspecified` (Prefer not to say). Required at sign-up (FR-074b). |
+| birthdate | A past day, not before 1900, giving an age of at least 13. Required at sign-up (FR-074a). |
+| gender_changed_at, birthdate_changed_at | When each was last changed in Personal Info. Null after sign-up, so the first change is open at once. A change is refused until 60 days after the last one (FR-074c). Setting the value it already has is not a change. |
+| terms_accepted_at | When the user agreed to the Terms and Conditions and the Privacy Policy at sign-up (FR-072b). |
+
+Personal details change only through `PATCH /v1/me/profile`, which locks the row while it checks the 60-day rule. Better Auth's own update route accepts only the display name and image.
 
 Deleting a user cascades to `session`, `account`, `poop_entry`, and `activity_record`. On `toilet_location`, `submitted_by` and `decided_by` become null instead (FR-075).
 

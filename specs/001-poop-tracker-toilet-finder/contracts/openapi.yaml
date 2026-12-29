@@ -36,7 +36,11 @@ paths:
     post:
       tags: [Auth]
       summary: Create a regular user account
-      description: Always creates role `user`. The request cannot set a role (FR-028).
+      description: |
+        Always creates role `user`. The request cannot set a role (FR-028). It must carry the
+        personal details and `acceptTerms: true` (FR-072a, FR-072b), and the time of the
+        agreement is recorded. The app sends the first and last name as `name` when the display
+        name is left empty.
       security: []
       requestBody:
         required: true
@@ -44,14 +48,24 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, password, name]
+              required: [email, password, name, firstName, lastName, gender, birthdate, acceptTerms]
               properties:
                 email: { type: string, format: email }
                 password: { type: string, minLength: 8, maxLength: 128 }
-                name: { type: string, minLength: 1, maxLength: 60 }
+                name: { type: string, minLength: 1, maxLength: 50 }
+                firstName: { type: string, minLength: 1, maxLength: 50 }
+                lastName: { type: string, minLength: 1, maxLength: 50 }
+                gender: { type: string, enum: [male, female, unspecified] }
+                birthdate:
+                  type: string
+                  format: date
+                  description: A past day, not before 1900, giving an age of at least 13.
+                acceptTerms: { type: boolean, const: true }
       responses:
         '200':
           description: Account created. The `set-auth-token` response header carries the bearer token.
+        '400':
+          description: A detail is missing or invalid, or the policies were not agreed to.
         '422':
           description: Email already used or input invalid.
   /api/auth/sign-in/email:
@@ -158,6 +172,51 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+  /v1/me/profile:
+    patch:
+      tags: [Locations]
+      summary: Change the personal details shown in Personal Info
+      description: |
+        Any of first name, last name, display name, gender, and birthdate (FR-074a). Gender and
+        birthdate each lock for 60 days after a change, and setting one to the value it already
+        has is not a change (FR-074c). A locked field returns 409 `field_locked` with `details`
+        naming the field and the time it opens again, and nothing in the request is saved.
+        These details can only be changed here: the sign-in system's own update route refuses
+        them.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                firstName: { type: string, minLength: 1, maxLength: 50 }
+                lastName: { type: string, minLength: 1, maxLength: 50 }
+                name: { type: string, minLength: 1, maxLength: 50 }
+                gender: { type: string, enum: [male, female, unspecified] }
+                birthdate:
+                  type: string
+                  format: date
+                  description: A past day, not before 1900, giving an age of at least 13.
+      responses:
+        '200':
+          description: The details after the change.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Profile'
+                  - type: object
+                    required: [name]
+                    properties:
+                      name: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409':
+          description: Gender or birthdate is locked (`field_locked`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   # ------------------------------------------------------------------ Locations
   /v1/locations:
@@ -689,13 +748,28 @@ components:
             - validation_failed
             - suggestion_limit_reached
             - already_decided
+            - field_locked
             - search_unavailable
         message: { type: string }
         details: { type: object, additionalProperties: true }
 
+    Profile:
+      type: object
+      required: [firstName, lastName, gender, birthdate, genderLockedUntil, birthdateLockedUntil]
+      properties:
+        firstName: { type: [string, 'null'] }
+        lastName: { type: [string, 'null'] }
+        gender: { type: [string, 'null'], enum: [male, female, unspecified, null] }
+        birthdate: { type: [string, 'null'], format: date }
+        genderLockedUntil:
+          type: [string, 'null']
+          format: date-time
+          description: When gender can be changed again, or null when it can be changed now.
+        birthdateLockedUntil: { type: [string, 'null'], format: date-time }
+
     Me:
       type: object
-      required: [id, name, email, role, suggestions]
+      required: [id, name, email, role, suggestions, profile]
       properties:
         id: { type: string }
         name: { type: string }
@@ -709,6 +783,7 @@ components:
             limit:
               type: [integer, 'null']
               description: 5 for regular users, null for admins.
+        profile: { $ref: '#/components/schemas/Profile' }
 
     MapPoint:
       type: object

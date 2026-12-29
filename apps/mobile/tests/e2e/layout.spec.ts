@@ -101,12 +101,20 @@ const screens: Screen[] = [
     ready: (p) => expect(p.getByRole('button', { name: 'Logout' })).toBeVisible(),
   },
   {
-    name: 'Account settings',
+    name: 'Account Settings',
     open: async (p) => {
       await signIn(p, 'user@poopal.test')
       await p.goto('/#/settings/account')
     },
     ready: (p) => expect(p.getByRole('button', { name: 'Delete account' })).toBeVisible(),
+  },
+  {
+    name: 'Personal Info',
+    open: async (p) => {
+      await signIn(p, 'user@poopal.test')
+      await p.goto('/#/settings/account/personal')
+    },
+    ready: (p) => expect(p.getByRole('radio', { name: 'Prefer not to say' })).toBeVisible(),
   },
   {
     name: 'Sign in',
